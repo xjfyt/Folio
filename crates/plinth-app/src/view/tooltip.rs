@@ -462,7 +462,22 @@ pub(in crate::view) fn panel_tooltip(app: &App) -> Option<(Rect, String)> {
                         plinth_editor::display_name(root).into_owned(),
                     )
                 }),
-                MoreFolders => Some((nav.more, t!("workspace-notebook-more-folders").to_owned())),
+                OpenFolder => Some((
+                    nav.open_folder,
+                    t!("workspace-notebook-open-folder").to_owned(),
+                )),
+                ParentFolder => Some((nav.parent_folder, t!("browser-up").to_owned())),
+                RefreshFolder => Some((
+                    nav.refresh_folder,
+                    t!("workspace-tree-tool-refresh").to_owned(),
+                )),
+                BrowseEntry(i) => app.panels.sidebar.browser.as_ref().and_then(|folder| {
+                    let entry = folder.entries.get(i)?;
+                    Some((
+                        app.tree_rows().row(i).0,
+                        plinth_editor::display_path(&entry.path, None),
+                    ))
+                }),
                 Settings => Some((nav.settings, t!("workspace-tip-settings").to_owned())),
                 _ => None,
             }
@@ -517,6 +532,14 @@ pub(in crate::view) fn panel_tooltip(app: &App) -> Option<(Rect, String)> {
             let rect = app.hits.terminal.iter().find(|(_, h)| *h == hit)?.0;
             Some((rect, t!("workspace-tip-collapse").to_owned()))
         }
+        Hover::Status(item @ crate::app::StatusItem::Sidebar) => {
+            let rect = app.hits.status.iter().find(|(_, i)| *i == item)?.0;
+            Some((rect, t!("cmd-toggle-sidebar").to_owned()))
+        }
+        Hover::Status(item @ crate::app::StatusItem::SourceMode) => {
+            let rect = app.hits.status.iter().find(|(_, i)| *i == item)?.0;
+            Some((rect, t!("cmd-markdown-source-mode").to_owned()))
+        }
         Hover::Status(item @ crate::app::StatusItem::ReadOnly) => {
             let rect = app.hits.status.iter().find(|(_, i)| *i == item)?.0;
             Some((rect, t!("workspace-tip-readonly").to_owned()))
@@ -559,7 +582,16 @@ pub(in crate::view) fn panel_tooltip(app: &App) -> Option<(Rect, String)> {
         }
         Hover::Status(item @ crate::app::StatusItem::SpellCheck) => {
             let rect = app.hits.status.iter().find(|(_, i)| *i == item)?.0;
-            Some((rect, t!("workspace-status-spell-tip").to_owned()))
+            let count = app.active_spell_issue_count();
+            let mut label = t!("workspace-status-spell-tip").to_owned();
+            if count > 0 {
+                label.push_str(" · ");
+                label.push_str(&t!("workspace-status-spell-issues", count = count));
+            } else if app.config.markdown_spell_check == Some(true) {
+                label.push_str(" · ");
+                label.push_str(t!("workspace-status-spell-clean"));
+            }
+            Some((rect, label))
         }
         Hover::Status(item @ crate::app::StatusItem::FocusMode) => {
             let rect = app.hits.status.iter().find(|(_, i)| *i == item)?.0;

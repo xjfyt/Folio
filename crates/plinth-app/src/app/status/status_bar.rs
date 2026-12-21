@@ -15,6 +15,10 @@ use crate::app::workspace::watch::DiskBack;
 /// 状态栏右侧可点击的项。
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum StatusItem {
+    /// 显示或收起侧栏。
+    Sidebar,
+    /// 在 Markdown 编辑器和源码之间切换。
+    SourceMode,
     /// 缩进：空格还是制表符，以及缩进宽度。
     Indent,
     /// 换行符：`LF` 或 `CRLF`。
@@ -69,6 +73,13 @@ impl App {
     /// 分支名弹出的是提交视图里同一个分支选择器（往上展开），不另做一套菜单：切换、新建、同步都
     /// 在一处。
     pub(in crate::app) fn open_status_menu(&mut self, item: StatusItem) {
+        if item == StatusItem::Sidebar {
+            return self.toggle_sidebar();
+        }
+        if item == StatusItem::SourceMode {
+            self.run_action(crate::keymap::Action::MarkdownSourceMode);
+            return;
+        }
         if item == StatusItem::Settings {
             return self.open_settings();
         }
@@ -102,7 +113,10 @@ impl App {
         };
         let right_side = matches!(
             item,
-            StatusItem::Words | StatusItem::TextDirection | StatusItem::Zoom
+            StatusItem::Words
+                | StatusItem::SpellCheck
+                | StatusItem::TextDirection
+                | StatusItem::Zoom
         );
         let anchor = if right_side {
             (rect.right(), rect.y - 4.0)
@@ -154,7 +168,9 @@ impl App {
             (StatusItem::Language, Some(id)) => MenuTarget::Language(id),
             (StatusItem::ReadOnly, Some(id)) => MenuTarget::ReadOnly(id),
             (
-                StatusItem::Settings
+                StatusItem::Sidebar
+                | StatusItem::SourceMode
+                | StatusItem::Settings
                 | StatusItem::Update
                 | StatusItem::Words
                 | StatusItem::Zoom

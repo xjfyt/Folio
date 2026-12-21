@@ -149,11 +149,11 @@ impl App {
     }
 
     pub(crate) fn status_bar_show_save_state(&self) -> bool {
-        self.config.status_bar_show_save_state.unwrap_or(true)
+        self.config.status_bar_show_save_state.unwrap_or(false)
     }
 
     pub(crate) fn status_bar_show_spell_check(&self) -> bool {
-        self.config.status_bar_show_spell_check.unwrap_or(false)
+        self.config.status_bar_show_spell_check.unwrap_or(true)
     }
 
     pub(crate) fn status_bar_show_encoding(&self) -> bool {
@@ -169,7 +169,7 @@ impl App {
     }
 
     pub(crate) fn status_bar_show_read_time(&self) -> bool {
-        self.config.status_bar_show_read_time.unwrap_or(true)
+        self.config.status_bar_show_read_time.unwrap_or(false)
     }
 
     pub(crate) fn status_bar_show_backlinks(&self) -> bool {

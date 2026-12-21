@@ -73,7 +73,7 @@ fn draw_window(frame: &mut Frame<'_>, app: &App, window: Rect, mode: StatusBarMo
             ink.alpha(0.22),
         );
     }
-    // 位置、保存标记与字数以和编辑器相同的左右关系排列。
+    // 侧栏开关、源码、拼写和字数与编辑器使用相同的顺序。
     match mode {
         StatusBarMode::Hidden => {}
         StatusBarMode::Bar => {
@@ -84,7 +84,23 @@ fn draw_window(frame: &mut Frame<'_>, app: &App, window: Rect, mode: StatusBarMo
                 0.0,
                 clip,
             );
-            icons::check(frame, (window.x + 10.0, y + 7.5), 2.8, p.accent, clip);
+            icons::chevron(
+                frame,
+                (window.x + 9.0, y + 7.5),
+                5.0,
+                icons::Direction::Left,
+                p.accent,
+                clip,
+            );
+            icons::ui(
+                frame,
+                icons::UiIcon::CodeXml,
+                (window.x + 22.0, y + 7.5),
+                10.0,
+                p.accent,
+                clip,
+            );
+            icons::check(frame, (window.right() - 38.0, y + 7.5), 2.8, p.accent, clip);
             line(
                 frame,
                 window.right() - 30.0,

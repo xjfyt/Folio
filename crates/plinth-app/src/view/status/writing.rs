@@ -7,7 +7,7 @@ use plinth_i18n::t;
 use plinth_render::{Color, FontKind, Frame, Rect};
 
 use super::*;
-use crate::app::{StatusItem, StatusKey};
+use crate::app::StatusItem;
 use crate::icons::UiIcon;
 
 const FLOAT_MARGIN_X: f32 = 16.0;
@@ -30,20 +30,22 @@ struct WritingItem {
 #[derive(Clone, Copy)]
 enum StatusIcon {
     Icon(UiIcon),
+    Sidebar,
+    Source,
+    Spell,
+    WordSelector,
     Check,
     Lock,
     Dot,
 }
 
 fn measure_item(frame: &mut Frame<'_>, size: f32, icon: Option<StatusIcon>, text: &str) -> f32 {
-    let icon_w = if icon.is_some() {
-        if text.is_empty() {
-            11.0
-        } else {
-            STATUS_ITEM_ICON_W
-        }
-    } else {
-        0.0
+    let icon_w = match icon {
+        Some(StatusIcon::Sidebar | StatusIcon::Source | StatusIcon::Spell) => 18.0,
+        Some(StatusIcon::WordSelector) => 16.0,
+        Some(_) if text.is_empty() => 11.0,
+        Some(_) => STATUS_ITEM_ICON_W,
+        None => 0.0,
     };
     let text_w = if text.is_empty() {
         0.0
@@ -127,7 +129,6 @@ fn collect_writing_groups(
 
     let push_item = |list: &mut Vec<WritingItem>,
                      frame: &mut Frame<'_>,
-                     _key: crate::app::StatusKey,
                      icon: Option<StatusIcon>,
                      text: String,
                      item: Option<StatusItem>,
@@ -146,12 +147,37 @@ fn collect_writing_groups(
         });
     };
 
+    if app.status_bar_mode() == StatusBarMode::Bar
+        && !app.window.standalone_doc
+        && !app.is_start_home()
+    {
+        push_item(
+            &mut left,
+            frame,
+            Some(StatusIcon::Sidebar),
+            String::new(),
+            Some(StatusItem::Sidebar),
+            99,
+            false,
+            false,
+        );
+    }
     if let Some(doc) = active_doc.filter(|d| d.edits_text() && !d.is_pending()) {
         let is_md = doc.preview_kind() == Some(plinth_editor::PreviewKind::Markdown);
         let clickable = doc.title.is_none();
 
         if is_md {
             let source = doc.preview_mode() == plinth_editor::PreviewMode::Source;
+            push_item(
+                &mut left,
+                frame,
+                Some(StatusIcon::Source),
+                String::new(),
+                Some(StatusItem::SourceMode),
+                99,
+                source,
+                false,
+            );
             if source || app.status_bar_show_position() {
                 // 保留用户明确选择的标题跳转。源码模式默认只显示行列。
                 if let Some((_, heading)) = heading_summary {
@@ -169,7 +195,6 @@ fn collect_writing_groups(
                     push_item(
                         &mut left,
                         frame,
-                        StatusKey::HeadingOutline,
                         Some(StatusIcon::Icon(UiIcon::Hash)),
                         text,
                         Some(StatusItem::HeadingOutline),
@@ -181,7 +206,6 @@ fn collect_writing_groups(
                     push_item(
                         &mut left,
                         frame,
-                        StatusKey::Position,
                         None,
                         format_position_filtered(doc, app.status_bar_show_selection()),
                         Some(StatusItem::Position),
@@ -232,7 +256,6 @@ fn collect_writing_groups(
                 push_item(
                     &mut left,
                     frame,
-                    StatusKey::SaveState,
                     icon,
                     text,
                     Some(StatusItem::SaveState),
@@ -244,7 +267,6 @@ fn collect_writing_groups(
                 push_item(
                     &mut left,
                     frame,
-                    StatusKey::SaveState,
                     Some(StatusIcon::Lock),
                     t!("workspace-status-readonly").to_owned(),
                     Some(StatusItem::SaveState),
@@ -257,7 +279,6 @@ fn collect_writing_groups(
                 push_item(
                     &mut left,
                     frame,
-                    StatusKey::SaveState,
                     None,
                     t!("workspace-status-large-file").to_owned(),
                     None,
@@ -267,22 +288,15 @@ fn collect_writing_groups(
                 );
             }
 
-            let spell_enabled = app.config.markdown_spell_check == Some(true);
-            if app.status_bar_show_spell_check() && (spell_enabled || spell_issues > 0) {
-                let text = if spell_issues > 0 {
-                    t!("workspace-status-spell-issues", count = spell_issues)
-                } else {
-                    t!("workspace-status-spell-clean").to_owned()
-                };
+            if app.status_bar_show_spell_check() {
                 push_item(
-                    &mut left,
+                    &mut right,
                     frame,
-                    StatusKey::SpellCheck,
-                    None,
-                    text,
+                    Some(StatusIcon::Spell),
+                    String::new(),
                     Some(StatusItem::SpellCheck),
-                    10,
-                    false,
+                    99,
+                    app.config.markdown_spell_check == Some(true),
                     spell_issues > 0,
                 );
             }
@@ -292,7 +306,6 @@ fn collect_writing_groups(
                 push_item(
                     &mut left,
                     frame,
-                    StatusKey::EncodingEol,
                     None,
                     text,
                     clickable.then_some(StatusItem::EncodingEol),
@@ -308,7 +321,6 @@ fn collect_writing_groups(
                 push_item(
                     &mut right,
                     frame,
-                    StatusKey::CreatedDate,
                     Some(StatusIcon::Icon(UiIcon::Calendar)),
                     date,
                     None,
@@ -323,7 +335,6 @@ fn collect_writing_groups(
                 push_item(
                     &mut right,
                     frame,
-                    StatusKey::ModifiedDate,
                     Some(StatusIcon::Icon(UiIcon::Pencil)),
                     date,
                     None,
@@ -338,7 +349,6 @@ fn collect_writing_groups(
                 push_item(
                     &mut right,
                     frame,
-                    StatusKey::Backlinks,
                     Some(StatusIcon::Icon(UiIcon::Link)),
                     t!("workspace-status-backlinks", count = count),
                     Some(StatusItem::Backlinks),
@@ -359,7 +369,6 @@ fn collect_writing_groups(
                     push_item(
                         &mut right,
                         frame,
-                        StatusKey::Lines,
                         None,
                         t!("workspace-status-lines", count = doc.text().line_count()),
                         None,
@@ -372,7 +381,6 @@ fn collect_writing_groups(
                     push_item(
                         &mut right,
                         frame,
-                        StatusKey::ReadTime,
                         None,
                         t!("workspace-status-read-time", minutes = minutes),
                         Some(StatusItem::Words),
@@ -385,8 +393,7 @@ fn collect_writing_groups(
                     push_item(
                         &mut right,
                         frame,
-                        StatusKey::Words,
-                        None,
+                        Some(StatusIcon::WordSelector),
                         word_count_label(total, shown_selected, app.word_count_unit()),
                         Some(StatusItem::Words),
                         99,
@@ -400,7 +407,6 @@ fn collect_writing_groups(
                 push_item(
                     &mut right,
                     frame,
-                    StatusKey::FocusMode,
                     Some(StatusIcon::Icon(UiIcon::Eye)),
                     String::new(),
                     Some(StatusItem::FocusMode),
@@ -414,7 +420,6 @@ fn collect_writing_groups(
                 push_item(
                     &mut right,
                     frame,
-                    StatusKey::TypewriterMode,
                     Some(StatusIcon::Icon(UiIcon::Rows2)),
                     String::new(),
                     Some(StatusItem::TypewriterMode),
@@ -429,7 +434,6 @@ fn collect_writing_groups(
                 push_item(
                     &mut right,
                     frame,
-                    StatusKey::TextDirection,
                     Some(StatusIcon::Icon(UiIcon::ArrowLeftRight)),
                     dir.name().to_uppercase(),
                     Some(StatusItem::TextDirection),
@@ -442,7 +446,6 @@ fn collect_writing_groups(
             push_item(
                 &mut left,
                 frame,
-                StatusKey::Position,
                 None,
                 format_position_filtered(doc, app.status_bar_show_selection()),
                 Some(StatusItem::Position),
@@ -454,7 +457,6 @@ fn collect_writing_groups(
                 push_item(
                     &mut left,
                     frame,
-                    StatusKey::SaveState,
                     Some(StatusIcon::Dot),
                     state,
                     Some(StatusItem::SaveState),
@@ -466,7 +468,6 @@ fn collect_writing_groups(
             push_item(
                 &mut right,
                 frame,
-                StatusKey::EncodingEol,
                 None,
                 format!("{} · {}", doc.encoding.label(), doc.line_ending.label()),
                 clickable.then_some(StatusItem::EncodingEol),
@@ -477,7 +478,6 @@ fn collect_writing_groups(
             push_item(
                 &mut right,
                 frame,
-                StatusKey::Language,
                 None,
                 doc.highlighter.language().name.to_owned(),
                 clickable.then_some(StatusItem::Language),
@@ -492,7 +492,6 @@ fn collect_writing_groups(
             push_item(
                 &mut right,
                 frame,
-                StatusKey::Zoom,
                 None,
                 format!("{zoom}%"),
                 Some(StatusItem::Zoom),
@@ -502,14 +501,13 @@ fn collect_writing_groups(
             );
         }
     } else if !picture_entries.is_empty() || !pdf_entries.is_empty() {
-        for (key, text, item) in picture_entries.into_iter().chain(pdf_entries) {
-            push_item(&mut right, frame, key, None, text, item, 12, false, false);
+        for (_, text, item) in picture_entries.into_iter().chain(pdf_entries) {
+            push_item(&mut right, frame, None, text, item, 12, false, false);
         }
     } else if active_doc.is_none() {
         push_item(
             &mut right,
             frame,
-            StatusKey::WorkspaceInfo,
             None,
             t!("workspace-status-no-document").to_owned(),
             None,
@@ -523,7 +521,6 @@ fn collect_writing_groups(
         push_item(
             &mut right,
             frame,
-            StatusKey::Update,
             None,
             button.label,
             Some(StatusItem::Update),
@@ -533,6 +530,12 @@ fn collect_writing_groups(
         );
     }
 
+    // 自定义项和更新提示不能把拼写检查、统计入口从右端挤走。
+    right.sort_by_key(|entry| match entry.item {
+        Some(StatusItem::SpellCheck) => 1,
+        Some(StatusItem::Words) => 2,
+        _ => 0,
+    });
     (left, right)
 }
 
@@ -659,6 +662,39 @@ fn draw_writing_group(
                 tx + 5.0
             };
             match icon {
+                StatusIcon::Sidebar => {
+                    if app.sidebar_open() || app.panels.sidebar.peek {
+                        icons::chevron(frame, (cx, cy), 8.0, Direction::Left, icon_ink, container);
+                    } else {
+                        frame.stroke(
+                            &[plinth_render::Stroke::Circle(cx, cy, 4.5)],
+                            1.2,
+                            icon_ink,
+                            container,
+                        );
+                    }
+                }
+                StatusIcon::Source => {
+                    icons::ui(frame, UiIcon::CodeXml, (cx, cy), 16.0, icon_ink, container);
+                }
+                StatusIcon::Spell => {
+                    use plinth_render::Stroke::Line;
+                    frame.stroke(
+                        &[
+                            Line(cx - 6.0, cy + 2.0, cx - 3.0, cy - 5.0),
+                            Line(cx - 3.0, cy - 5.0, cx, cy + 2.0),
+                            Line(cx - 5.0, cy, cx - 1.0, cy),
+                            Line(cx, cy + 3.0, cx + 2.0, cy + 5.0),
+                            Line(cx + 2.0, cy + 5.0, cx + 6.0, cy),
+                        ],
+                        1.15,
+                        icon_ink,
+                        container,
+                    );
+                }
+                StatusIcon::WordSelector => {
+                    icons::up_down(frame, (x + entry.width - 6.0, cy), icon_ink, container);
+                }
                 StatusIcon::Icon(icon) => {
                     icons::with_emphasized(entry.accent || entry.error, || {
                         icons::ui(frame, icon, (cx, cy), 10.0, icon_ink, container);
@@ -676,7 +712,9 @@ fn draw_writing_group(
                     frame.rounded(Rect::new(cx - 2.5, cy - 2.5, 5.0, 5.0), icon_ink, 2.5);
                 }
             }
-            tx += STATUS_ITEM_ICON_W;
+            if !matches!(icon, StatusIcon::WordSelector) {
+                tx += STATUS_ITEM_ICON_W;
+            }
         }
         if !entry.text.is_empty() {
             let room = (container.right() - tx).max(0.0);
@@ -726,7 +764,8 @@ pub(super) fn draw_writing_bar(app: &mut App, frame: &mut Frame<'_>, p: &Palette
             &mut hits,
         );
         let right_w = group_width(&right, WRITING_STATUS_GAP);
-        let right_start = (bar.right() - BAR_PAD_X - right_w).max(left_end + 8.0);
+        // draw_writing_group 在最后一项之后已包含一个间距。
+        let right_start = (bar.right() - BAR_PAD_X - right_w).max(left_end);
         draw_writing_group(
             frame,
             app,

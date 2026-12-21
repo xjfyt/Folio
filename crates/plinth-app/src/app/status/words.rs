@@ -159,6 +159,10 @@ impl App {
     /// 新的结果出来之前显示这个文档上一次的结果。
     pub(crate) fn word_count(&self) -> Option<(usize, usize)> {
         let (id, ..) = self.words_key()?;
+        // 空白文稿不必等待后台任务，清空正文时也不会短暂显示旧字数。
+        if self.editor.active()?.text().rope()?.len_chars() == 0 {
+            return Some((0, 0));
+        }
         let ((done, ..), total, selected) = self.status.words.done?;
         (done == id).then_some((total, selected))
     }

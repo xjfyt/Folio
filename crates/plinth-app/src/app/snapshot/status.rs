@@ -122,6 +122,79 @@ fn clicking_words_zoom_and_backlinks_status_pills_opens_expected_targets() {
 }
 
 #[test]
+fn document_bar_keeps_source_and_sidebar_left_and_spelling_and_words_right() {
+    use crate::app::input::context_menu::MenuCommand;
+    use plinth_editor::PreviewMode;
+
+    let mut app = blank_app(false);
+    app.panels.sidebar.legacy_chrome = false;
+    app.config.ui_animations = Some(false);
+    app.new_file();
+    app.set_sidebar(true);
+    paint(&mut app);
+    assert_eq!(app.word_count(), Some((0, 0)));
+    assert!(!app.sidebar_button_shown());
+    let rect = |app: &App, item| {
+        app.hits
+            .status
+            .iter()
+            .find(|(_, i)| *i == item)
+            .unwrap_or_else(|| panic!("missing {item:?}"))
+            .0
+    };
+    let items = [
+        StatusItem::Sidebar,
+        StatusItem::SourceMode,
+        StatusItem::SpellCheck,
+        StatusItem::Words,
+    ];
+    let [sidebar, source, spelling, words] = items.map(|item| rect(&app, item));
+    assert!(
+        sidebar.right() < source.x && source.right() < spelling.x && spelling.right() < words.x
+    );
+    assert!(sidebar.x - app.layout.status.x < 20.0);
+    assert!(app.layout.status.right() - words.right() < 20.0);
+    assert!(
+        items
+            .into_iter()
+            .all(|item| Hover::Status(item).has_tooltip())
+    );
+
+    let press = |app: &mut App, item| {
+        let hit = rect(app, item);
+        click(app, (hit.x + hit.w / 2.0, hit.y + hit.h / 2.0));
+        paint(app);
+    };
+    press(&mut app, StatusItem::Sidebar);
+    assert!(!app.sidebar_open());
+    press(&mut app, StatusItem::Sidebar);
+    assert!(app.sidebar_open());
+    press(&mut app, StatusItem::SourceMode);
+    assert_eq!(
+        app.editor.active().unwrap().preview_mode(),
+        PreviewMode::Source
+    );
+    press(&mut app, StatusItem::SourceMode);
+    assert_eq!(
+        app.editor.active().unwrap().preview_mode(),
+        PreviewMode::Preview
+    );
+    press(&mut app, StatusItem::SpellCheck);
+    assert_eq!(
+        app.overlays.context_menu.as_ref().unwrap().target,
+        MenuTarget::StatusSpellCheck
+    );
+    app.run_menu_command(MenuCommand::StatusSpellToggle);
+    assert_eq!(app.config.markdown_spell_check, Some(true));
+    app.dismiss_popup();
+    press(&mut app, StatusItem::Words);
+    assert_eq!(
+        app.overlays.context_menu.as_ref().unwrap().target,
+        MenuTarget::StatusWords
+    );
+}
+
+#[test]
 fn status_style_picker_uses_the_whole_thumbnail_and_caption() {
     use plinth_config::StatusBarMode;
     for (theme, width, dark) in [("light", 720.0, false), ("dark", 620.0, true)] {
@@ -175,8 +248,13 @@ fn status_bar_styles_reading_time_auto_fade_and_reset_defaults() {
     app.track_words();
     paint(&mut app);
 
-    // 默认 Floating 模式：不占底部固定通栏高度，只在右下显示一个悬浮栏。
     assert!(app.status_bar_is_default());
+    assert_eq!(app.status_bar_mode(), StatusBarMode::Bar);
+    // 自选悬浮模式并开启保存状态、阅读时间，不占底部通栏高度。
+    app.config.status_bar_mode = Some(StatusBarMode::Floating);
+    app.config.status_bar_show_save_state = Some(true);
+    app.config.status_bar_show_read_time = Some(true);
+    paint(&mut app);
     assert_eq!(app.status_bar_mode(), StatusBarMode::Floating);
     assert_eq!(
         app.status_bar_date_format(),
@@ -312,8 +390,10 @@ fn status_bar_styles_reading_time_auto_fade_and_reset_defaults() {
             None
         );
     }
-    assert_eq!(app.status_bar_mode(), StatusBarMode::Floating);
-    assert!(app.status_bar_show_read_time());
+    assert_eq!(app.status_bar_mode(), StatusBarMode::Bar);
+    assert!(!app.status_bar_show_read_time());
+    assert!(app.status_bar_show_spell_check());
+    assert!(!app.status_bar_show_save_state());
     assert!(!app.status_bar_show_encoding());
     assert!(!app.status_bar_show_text_direction());
     assert_eq!(app.word_count_unit(), WordCountUnit::Words);
@@ -334,6 +414,7 @@ fn status_bar_popovers_narrow_degradation_and_text_direction_setting() {
     app.panels.sidebar.legacy_chrome = false;
     app.config.ui_layout_preset = Some(plinth_config::LayoutPreset::Workbench);
     app.relayout();
+    app.config.status_bar_show_save_state = Some(true);
     app.config.status_bar_show_position = Some(true);
     app.config.status_bar_show_encoding = Some(true);
     app.config.status_bar_show_focus = Some(true);

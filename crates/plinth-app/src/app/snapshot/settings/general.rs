@@ -95,14 +95,14 @@ fn external_file_open_choice_and_plan_route_correctly() {
 
     assert_eq!(
         app.settings_popup_label(Setting::ExternalFileOpen),
-        t!("settings-external-file-open-standalone")
+        t!("settings-external-file-open-new-window")
     );
     click_part(&mut app, SettingsPart::Action(Setting::ExternalFileOpen));
     assert_eq!(
         app.overlays.context_menu.as_ref().map(|m| &m.target),
         Some(&MenuTarget::ExternalFileOpen)
     );
-    assert!(app.menu_checked(MenuCommand::ExternalFileOpen(0)));
+    assert!(app.menu_checked(MenuCommand::ExternalFileOpen(2)));
 
     app.run_menu_command(MenuCommand::ExternalFileOpen(1));
     assert_eq!(
@@ -114,7 +114,7 @@ fn external_file_open_choice_and_plan_route_correctly() {
         t!("settings-external-file-open-new-tab")
     );
 
-    // 2. Plinth 路由策略验证：工作区内文件命中所属窗口；工作区外文件随设置切换。
+    // 已经打开的文件重用原文稿，其他文件遵循默认打开方式。
     let target = |path: &Path| crate::cli::Target {
         path: path.to_path_buf(),
         line: None,
@@ -128,15 +128,16 @@ fn external_file_open_choice_and_plan_route_correctly() {
     plinth.set_active(ws_key);
     plinth.settle_for_test();
 
-    // 默认（Standalone）：工作区内命中 ws_key；外部文件走独立窗口；未打开的已记录工作区走独立窗口。
+    // 默认使用带有常驻侧栏的普通窗口。
     assert_eq!(
         plinth.external_open_plan_for_test(&[target(&ws_canon.join("inside.md"))]),
         ExternalOpenPlan::ExistingWindow(ws_key)
     );
     assert_eq!(
         plinth.external_open_plan_for_test(&[target(&outside_canon)]),
-        ExternalOpenPlan::Standalone
+        ExternalOpenPlan::NewWindow
     );
+    plinth.app(ws_key).config.external_file_open = Some(ExternalFileOpen::Standalone);
     assert_eq!(
         plinth.external_open_plan_for_test(&[target(&recorded_canon)]),
         ExternalOpenPlan::Standalone
@@ -159,19 +160,19 @@ fn external_file_open_choice_and_plan_route_correctly() {
     solo_only.settle_for_test();
     assert_eq!(
         solo_only.external_open_plan_for_test(&[target(&outside_canon)]),
-        ExternalOpenPlan::NewWindow(None)
+        ExternalOpenPlan::NewWindow
     );
 
-    // NewWindow：纯外部文件新建空白窗口；已记录工作区中的文件新建并打开该工作区窗口。
+    // NewWindow：忽略旧版目录记录。
     plinth.app(ws_key).config.external_file_open = Some(ExternalFileOpen::NewWindow);
     plinth.settle_for_test();
     assert_eq!(
         plinth.external_open_plan_for_test(&[target(&outside_canon)]),
-        ExternalOpenPlan::NewWindow(None)
+        ExternalOpenPlan::NewWindow
     );
     assert_eq!(
         plinth.external_open_plan_for_test(&[target(&recorded_canon)]),
-        ExternalOpenPlan::NewWindow(Some(other_canon))
+        ExternalOpenPlan::NewWindow
     );
 
     let _ = std::fs::remove_dir_all(&dir);
