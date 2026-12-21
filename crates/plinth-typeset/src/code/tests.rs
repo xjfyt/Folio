@@ -384,6 +384,49 @@ fn focused_code_keeps_content_position_and_copy_without_container_indent() {
 }
 
 #[test]
+fn literal_delimiters_are_never_hidden_as_closers() {
+    for last in ["```", "~~~~", "```` comment", "    ````"] {
+        let block = format!("````md\nfirst\n{last}");
+        assert_eq!(super::block::fenced_body(&block), format!("first\n{last}"));
+    }
+    assert_eq!(super::block::fenced_body("~~~md\nfirst\n~~~~"), "first");
+}
+
+#[test]
+fn empty_shell_block_keeps_editable_body_without_fence_rows() {
+    for source in ["```shell\n\n```", "~~~shell\r\n\r\n~~~"] {
+        let parsed = plinth_markdown::parse(source);
+        let caret = source.find('\n').unwrap() + 1;
+        let raw = Raw::new(
+            source.into(),
+            0..source.len(),
+            source.len(),
+            caret,
+            false,
+            None,
+        );
+        crate::tests::draw_typeset(&(), 0.0, &plinth_theme::TypesetStyle::BUILTIN, |cx, env| {
+            let laid = cx.layout_block_with_options(
+                &parsed.blocks[0],
+                540.0,
+                env,
+                Some(&raw),
+                BlockLayoutOptions {
+                    code_toolbar: true,
+                    ..Default::default()
+                },
+            );
+            assert_eq!(laid.text(), "\n");
+            assert!(laid.items.iter().any(|it| matches!(it,
+                Item::Text { span: Some(span), text, .. } if text.is_empty() && span.source == Some(caret as u32)
+            )));
+            let line_h = (cx.base * cx.style.code_scale * cx.style.code_line_height).round();
+            assert!(laid.height - CODE_FOOTER < 2.0 * line_h);
+        });
+    }
+}
+
+#[test]
 fn code_toolbar_clears_the_first_line_in_preview_and_live_editing() {
     for source in [
         "```html\n<span style=\"color:red\">正文</span>\n```",
@@ -403,52 +446,22 @@ fn code_toolbar_clears_the_first_line_in_preview_and_live_editing() {
         );
         crate::tests::draw_typeset(&(), 0.0, &plinth_theme::TypesetStyle::BUILTIN, |cx, env| {
             cx.line_numbers = true;
-            // Unfocused: static top-right language label is emitted inside the code card.
-            let unfocused = cx.layout_block_with_options(
-                &parsed.blocks[0],
-                220.0,
-                env,
-                None,
-                BlockLayoutOptions {
-                    code_toolbar: true,
-                    ..Default::default()
-                },
-            );
-            let expected_lang = if source.contains("```txt") {
-                "txt"
-            } else {
-                "html"
+            let options = BlockLayoutOptions {
+                code_toolbar: true,
+                ..Default::default()
             };
-            assert!(
-                unfocused
-                    .items
-                    .iter()
-                    .any(|item| matches!(item, Item::Text { text, span: None, .. } if &**text == expected_lang)),
-                "expected static top-right label {expected_lang}"
-            );
-            // Focused: both opening and closing fence lines are shown and static label is omitted.
-            let focused = cx.layout_block_with_options(
-                &parsed.blocks[0],
-                220.0,
-                env,
-                Some(&raw),
-                BlockLayoutOptions {
-                    code_toolbar: true,
-                    ..Default::default()
-                },
-            );
-            assert!(
-                focused.text().contains(&format!("```{expected_lang}")),
-                "expected opening fence in focused code card: {}",
-                focused.text()
-            );
-            assert!(
-                !focused
-                    .items
-                    .iter()
-                    .any(|item| matches!(item, Item::Text { text, span: None, .. } if &**text == expected_lang)),
-                "static label should be hidden while focused"
-            );
+            let unfocused =
+                cx.layout_block_with_options(&parsed.blocks[0], 220.0, env, None, options);
+            let focused =
+                cx.layout_block_with_options(&parsed.blocks[0], 220.0, env, Some(&raw), options);
+            for laid in [&focused, &unfocused] {
+                assert!(!laid.text().contains("```"), "{source}");
+                assert!(laid.text().contains("color"), "{source}");
+                assert!(laid.items.iter().any(|it| matches!(it,
+                    Item::Code { lang, toolbar: true, .. } if matches!(&**lang, "txt" | "html")
+                )));
+            }
+            assert_eq!(focused.height, unfocused.height);
         });
     }
 }
@@ -549,7 +562,7 @@ fn adjacent_distinct_inline_code_runs_keep_separate_capsules() {
 }
 
 #[test]
-fn wrapped_fenced_code_first_line_clears_static_language_label() {
+fn wrapped_fenced_code_last_line_clears_language_button() {
     let source =
         "```rust\nlet very_long_identifier_line = \"alpha beta gamma delta epsilon zeta\";\n```\n";
     let parsed = plinth_markdown::parse(source);
@@ -565,36 +578,28 @@ fn wrapped_fenced_code_first_line_clears_static_language_label() {
                 ..Default::default()
             },
         );
-        let (_, label_baseline) = laid
+        let code = laid
             .items
             .iter()
             .find_map(|it| match it {
-                Item::Text {
-                    x,
-                    baseline,
-                    text,
-                    span: None,
+                Item::Code {
+                    rect,
+                    toolbar: true,
                     ..
-                } if text.as_ref() == "rust" => Some((*x, *baseline)),
+                } => Some(*rect),
                 _ => None,
             })
-            .expect("static language label must be emitted");
-        let first_code_baseline = laid
-            .items
-            .iter()
-            .filter_map(|it| match it {
-                Item::Text {
-                    baseline,
-                    span: Some(_),
-                    ..
-                } => Some(*baseline),
-                _ => None,
-            })
-            .fold(f32::INFINITY, f32::min);
-        assert!(
-            label_baseline < first_code_baseline - 8.0,
-            "static label ({label_baseline}) must sit in top fence slot above first code line ({first_code_baseline})"
-        );
+            .expect("code with a language selector");
+        let body_bottom = code.bottom() - CODE_FOOTER;
+        assert_eq!(code.bottom(), laid.height);
+        assert!(laid.items.iter().all(|it| match it {
+            Item::Text {
+                baseline,
+                span: Some(_),
+                ..
+            } => *baseline < body_bottom,
+            _ => true,
+        }));
     });
 }
 

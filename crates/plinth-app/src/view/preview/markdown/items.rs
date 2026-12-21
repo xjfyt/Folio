@@ -568,25 +568,22 @@ pub(super) fn draw_blocks(
                     Item::Spot { .. } => {}
                     Item::Code {
                         rect,
-                        text,
                         lang,
-                        fence,
-                        diagram,
+                        fence: Some(fence),
+                        toolbar: true,
+                        ..
                     } => {
-                        let r = at(rect);
-                        if block_in_damage && frame.intersects_damage(r) {
-                            draw_code_item(
-                                frame,
-                                ctx,
-                                i,
-                                (r, text, lang, *fence, *diagram),
-                                area,
-                                hits,
-                            );
-                        } else {
-                            hits.markdown_codes.push(r);
-                        }
+                        draw_code_item(
+                            frame,
+                            ctx,
+                            at(rect),
+                            lang,
+                            block_start.saturating_add(*fence as usize),
+                            area,
+                            hits,
+                        );
                     }
+                    Item::Code { rect, .. } => hits.markdown_codes.push(at(rect)),
                 }
             }
             if block_in_damage && let Some(tp) = table_plan {
@@ -874,15 +871,83 @@ fn draw_control_item(
 }
 
 fn draw_code_item(
-    _frame: &mut Frame<'_>,
-    _ctx: &BlockDrawCtx<'_>,
-    _block_idx: usize,
-    code: (Rect, &std::sync::Arc<str>, &str, Option<u32>, bool),
-    _area: Rect,
+    frame: &mut Frame<'_>,
+    ctx: &BlockDrawCtx<'_>,
+    rect: Rect,
+    language: &str,
+    fence: usize,
+    area: Rect,
     hits: &mut Hits,
 ) {
-    let (r, ..) = code;
-    hits.markdown_codes.push(r);
+    let p = ctx.palette;
+    let body = Rect::new(rect.x, rect.y, rect.w, rect.h - plinth_typeset::CODE_FOOTER);
+    hits.markdown_codes.push(body);
+    if frame.intersects_damage(body) && body.w > 8.0 && body.h > 8.0 {
+        let outline = body.inset(0.5, 0.5);
+        frame.stroke(
+            &plinth_render::rounded_outline(outline.x, outline.y, outline.w, outline.h, 3.0),
+            1.0,
+            p.group_border,
+            area,
+        );
+    }
+
+    // Keep the selector out of the text spans and the horizontal code scroller.
+    let width = body.w.min(180.0);
+    let button = Rect::new(
+        body.right() - width,
+        body.bottom() + 4.0,
+        width,
+        plinth_typeset::CODE_FOOTER - 4.0,
+    );
+    let visible = button.intersect(area);
+    if visible.w <= 0.0 || visible.h <= 0.0 {
+        return;
+    }
+    if ctx.live {
+        hits.push_control(
+            visible,
+            ControlHandle::CodeLanguageBadge(ByteOffset::range(fence..fence)),
+        );
+    }
+    if !frame.intersects_damage(visible) {
+        return;
+    }
+    let hover = ctx.live && button.contains(ctx.mouse.0, ctx.mouse.1);
+    frame.rect_clipped(
+        button,
+        p.text.alpha(if p.dark { 0.06 } else { 0.035 }),
+        3.0,
+        area,
+    );
+    if hover {
+        frame.rect_clipped(button, p.hover_fill(), 3.0, area);
+    }
+    frame.rect_clipped(
+        Rect::new(
+            button.x + 1.0,
+            button.bottom() - 1.0,
+            (width - 2.0).max(0.0),
+            1.0,
+        ),
+        if hover { p.accent } else { p.control_border },
+        0.0,
+        area,
+    );
+    let language = language.split([',', '{', '}']).next().unwrap_or_default();
+    let label = if language.is_empty() {
+        plinth_i18n::t!("preview-markdown-code-plain")
+    } else {
+        language
+    };
+    // Bound measurement of user-provided info strings even on a very long opening line.
+    let label = &label[..label.floor_char_boundary(96)];
+    let size = 12.0;
+    let m = frame.metrics(FontKind::Mono, size);
+    let w = frame.measure(FontKind::Mono, size, label);
+    let x = button.x + ((width - w) * 0.5).max(4.0);
+    let baseline = button.y + (button.h - m.ascent - m.descent) * 0.5 + m.ascent;
+    frame.text(FontKind::Mono, size, x, baseline, label, p.text, visible);
 }
 
 fn draw_property_delete(frame: &mut Frame<'_>, rect: Rect, color: Color, clip: Rect) {

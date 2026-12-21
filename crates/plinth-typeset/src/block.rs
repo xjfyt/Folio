@@ -982,10 +982,17 @@ pub(crate) fn table_row_images(row: &[Inline]) -> Option<u64> {
     })
 }
 
-/// `line` 是否为代码块或公式的围栏（三个以上的反引号或波浪号，或 `$$`）。
-pub(crate) fn is_fence(line: &str) -> bool {
-    let line = line.trim();
-    ["```", "~~~", "$$"].iter().any(|f| line.starts_with(f))
+/// The last code line can itself start with a delimiter. Only hide a matching
+/// closer at least as long as the opener and without any trailing content.
+pub(crate) fn is_fence(opening: &str, line: &str) -> bool {
+    let opening = opening.trim_start_matches(' ');
+    let line = line.trim_end();
+    let closing = line.trim_start_matches(' ');
+    let Some(mark) = opening.bytes().next() else {
+        return false;
+    };
+    let len = opening.bytes().take_while(|&c| c == mark).count();
+    line.len() - closing.len() <= 3 && closing.len() >= len && closing.bytes().all(|c| c == mark)
 }
 
 /// 返回围栏代码块正文（去掉首行围栏与可选末行围栏，零分配切片）。
@@ -994,8 +1001,8 @@ pub(crate) fn fenced_body(text: &str) -> &str {
         Some(nl) => {
             let rest = &text[nl + 1..];
             match rest.rfind('\n') {
-                Some(last_nl) if is_fence(&rest[last_nl + 1..]) => &rest[..last_nl],
-                None if is_fence(rest) => "",
+                Some(last_nl) if is_fence(&text[..nl], &rest[last_nl + 1..]) => &rest[..last_nl],
+                None if is_fence(&text[..nl], rest) => "",
                 _ => rest,
             }
         }

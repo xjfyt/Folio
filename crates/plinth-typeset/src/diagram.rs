@@ -360,6 +360,7 @@ impl Cx<'_, '_> {
         let diagram_rect = Rect::new(x, y, width, total_h);
         out.items.push(Item::Code {
             rect: diagram_rect,
+            toolbar: false,
             text: source.into(),
             lang: "mermaid".into(),
             fence,

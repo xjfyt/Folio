@@ -843,7 +843,7 @@ impl Cx<'_, '_> {
             skip
         };
         let last = text.rsplit('\n').next().unwrap_or_default();
-        let has_close = fenced && count > 1 && is_fence(&last[prefix(last)..]);
+        let has_close = fenced && count > 1 && is_fence(text, &last[prefix(last)..]);
         let body_lines = if fenced && count > 1 {
             count.saturating_sub(1 + usize::from(has_close)).max(1)
         } else {
@@ -863,7 +863,7 @@ impl Cx<'_, '_> {
             ascent: m.ascent,
             descent: m.descent,
         };
-        let (outer_pad_y, fence_slot) = code::code_vertical_pads(pad, line_h, fenced);
+        let outer_pad_y = code::code_padding(pad, fenced);
         let language = plinth_syntax::resolve_fence(lang);
         let mut state = plinth_syntax::LineState::default();
         let bg_at = out.items.len();
@@ -891,7 +891,15 @@ impl Cx<'_, '_> {
         } else {
             Vec::new()
         };
-        let hide_fence = raw.hide_syntax;
+        // Keep the source accessible when navigating onto a delimiter. Once the caret
+        // enters the body, expose only its mapped text and the separate language picker.
+        let toolbar = has_tools && out.options.code_toolbar;
+        let caret = raw.caret.saturating_sub(leaf.start);
+        let in_body = has_close
+            && text
+                .find('\n')
+                .is_some_and(|open| caret > open && caret < text.len() - last.len());
+        let hide_fence = raw.hide_syntax || (toolbar && in_body);
         let mut body_line_num: u32 = 0;
         let number_color = self.colors.muted.alpha(self.colors.muted.a * 0.6);
         for (i, line) in text.split('\n').enumerate() {
@@ -900,7 +908,7 @@ impl Cx<'_, '_> {
             let source = u32::try_from(start + skip).unwrap_or(0);
             let source_end = u32::try_from(start + line.len()).unwrap_or(0);
             start += line.len() + 1;
-            let line = &line[skip..];
+            let line = line[skip..].trim_end_matches('\r');
             let fence = fenced && count > 1 && (i == 0 || (i + 1 == count && has_close));
             let body_line = if fence {
                 0
@@ -913,8 +921,6 @@ impl Cx<'_, '_> {
             let tb_start = self.text.len();
             let ch_start = self.chars;
             if fence && hide_fence {
-                let slot_h = if fenced { line_h } else { 0.0 };
-                top += slot_h;
                 if record {
                     line_spans.push(block::CodeLineSpan {
                         items: item_start..item_start,
@@ -923,7 +929,7 @@ impl Cx<'_, '_> {
                         source_start: source,
                         source_end,
                         top: line_top,
-                        height: slot_h,
+                        height: 0.0,
                         end_state: state,
                         fence,
                         shown: false,
@@ -991,13 +997,9 @@ impl Cx<'_, '_> {
         } else {
             None
         };
-        let bottom_fence = if fenced && !has_close {
-            fence_slot
-        } else {
-            0.0
-        };
-        let height = top + bottom_fence + outer_pad_y - y;
-        let rect = Rect::new(x, y, width, height);
+        let body_height = top + outer_pad_y - y;
+        let height = body_height + if toolbar { CODE_FOOTER } else { 0.0 };
+        let rect = Rect::new(x, y, width, body_height);
         out.items[bg_at] = Item::Fill {
             rect,
             color: self.colors.code_block,
@@ -1019,14 +1021,15 @@ impl Cx<'_, '_> {
             };
             code_item = Some(out.items.len() as u32);
             out.items.push(Item::Code {
-                rect,
+                rect: Rect::new(x, y, width, height),
+                toolbar,
                 text: body,
                 lang: lang.into(),
                 fence: Some(u32::try_from(leaf.start).unwrap_or(0)),
                 diagram: false,
             });
         }
-        self.code_border(Rect::new(x, y, width, height), &mut out.items);
+        self.code_border(rect, &mut out.items);
         if record {
             out.patch = Some(Box::new(block::PatchIndex::CodeBox(block::CodeBoxPatch {
                 lang: lang.into(),

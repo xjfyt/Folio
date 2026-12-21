@@ -586,7 +586,7 @@ impl App {
         self.request_redraw();
     }
 
-    /// 点击代码块右上角语言徽标时，在按钮下方弹出语言选择列表（再点一次则收起）。
+    /// 点击代码块右下方语言徽标时，在按钮下方弹出语言选择列表（再点一次则收起）。
     pub(crate) fn open_code_language_picker(
         &mut self,
         fence_byte: usize,

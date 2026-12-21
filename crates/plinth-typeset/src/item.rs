@@ -90,12 +90,12 @@ pub enum Item {
         /// `[ ]` 在原文中的位置。
         source: u32,
     },
-    /// 代码块的范围和内容：鼠标悬停时右上角显示语言徽标和复制按钮。
-    ///
-    /// `diagram` 为真时表示 mermaid 图的范围和源码，复制按钮左侧另显示全屏按钮。
+    /// Code body and optional language selector.
     Code {
-        /// 范围。
+        /// Includes the footer so the selector remains visible when the body scrolls offscreen.
         rect: Rect,
+        /// Reserve the bottom CODE_FOOTER pixels for a language picker.
+        toolbar: bool,
         /// 代码或图的源码。
         text: Arc<str>,
         /// 代码块声明的语言标识；未声明时为空。

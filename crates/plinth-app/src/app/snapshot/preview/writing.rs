@@ -322,7 +322,7 @@ fn picked_media_and_files_insert_relative_markdown_links() {
 }
 
 #[test]
-fn code_tools_keep_the_document_still_and_scroll_by_pixels() {
+fn code_language_selector_keeps_the_body_still_on_focus() {
     use plinth_typeset::Item;
     let source = "# 工作台脚本\n\n4. 先检查变更，再应用到工作区。\n\n    ```bash\n    python3 工作台/flow_router.py --check\n    python3 工作台/flow_router.py --apply\n    ```\n\n### 处理结果\n\n```python\ndef report(count):\n    if count > 0:\n        print(\"Updated\", count)\n```\n";
     let (mut app, dir) = live_doc("md-code-tools", source);
@@ -333,14 +333,17 @@ fn code_tools_keep_the_document_still_and_scroll_by_pixels() {
         .find(|(_, _, b)| b.items().iter().any(|it| matches!(it, Item::Code { .. })))
         .map(|(i, _, _)| i)
         .expect("fenced code block present");
-    // Unfocused: static top-right language label is rendered inside the card, no overhanging toolbar.
-    assert!(
-        laid.block_at(code_block_idx)
-            .unwrap()
-            .items()
+    let selector = |app: &App| {
+        app.hits
+            .markdown_links
             .iter()
-            .any(|it| matches!(it, Item::Text { text, span: None, .. } if &**text == "bash"))
-    );
+            .find(|(_, url)| url.starts_with(plinth_richtext::layout::CODE_LANG))
+            .map(|(rect, _)| *rect)
+            .expect("language button")
+    };
+    let badge = selector(&app);
+    assert!(badge.y > block.bottom());
+    assert!((badge.right() - block.right()).abs() < 0.01);
     let point = |app: &App| {
         app.preview
             .markdown
@@ -354,7 +357,7 @@ fn code_tools_keep_the_document_still_and_scroll_by_pixels() {
     let start = point(&app);
     super::click(&mut app, (block.x + 56.0, block.y + block.h / 2.0));
     settle(&mut app);
-    // Focused: opening and closing fences are revealed inside the card without shifting body horizontally.
+    // Focusing the code body never exposes the delimiters or moves the first line.
     let focused_text = app
         .preview
         .markdown
@@ -366,23 +369,10 @@ fn code_tools_keep_the_document_still_and_scroll_by_pixels() {
         .unwrap()
         .text()
         .to_owned();
-    assert!(focused_text.contains("```bash"), "{focused_text}");
-    assert!(focused_text.contains("```"), "{focused_text}");
-    assert_eq!(start.0, point(&app).0);
-    // Static language label is hidden while focused.
-    assert!(
-        !app.preview
-            .markdown
-            .session
-            .layout
-            .as_ref()
-            .unwrap()
-            .block_at(code_block_idx)
-            .unwrap()
-            .items()
-            .iter()
-            .any(|it| matches!(it, Item::Text { text, span: None, .. } if &**text == "bash"))
-    );
+    assert!(!focused_text.contains("```"), "{focused_text}");
+    assert_eq!(start, point(&app));
+    assert_eq!(badge, selector(&app));
+    assert_eq!(doc_text(&app), source);
     assert!(app.hits.suggest_card.is_none());
     let _ = std::fs::remove_dir_all(&dir);
 }
@@ -390,20 +380,21 @@ fn code_tools_keep_the_document_still_and_scroll_by_pixels() {
 #[test]
 fn code_language_badge_keeps_attributes_on_an_empty_code_block() {
     let (mut app, dir) = live_doc("md-code-lang-empty-badge", "```rust {1}\n```\n");
-    let block = app.hits.markdown_codes[0];
-    super::click(&mut app, (block.x + 24.0, block.y + block.h / 2.0));
+    let badge = app
+        .hits
+        .markdown_links
+        .iter()
+        .find(|(_, url)| url.starts_with(plinth_richtext::layout::CODE_LANG))
+        .map(|(rect, _)| *rect)
+        .expect("language button");
+    super::click(&mut app, (badge.x + badge.w / 2.0, badge.y + badge.h / 2.0));
+    paint(&mut app);
+    assert!(app.hits.suggest_card.is_some());
+    assert_eq!(doc_text(&app), "```rust {1}\n```\n");
+    app.accept_suggest(0); // Plain text
     settle(&mut app);
-    let text = app
-        .preview
-        .markdown
-        .session
-        .layout
-        .as_ref()
-        .unwrap()
-        .block_at(0)
-        .unwrap()
-        .text();
-    assert!(text.contains("```rust {1}"), "{text}");
+    assert_eq!(doc_text(&app), "``` {1}\n```\n");
+    app.run(plinth_editor::Command::Undo);
     assert_eq!(doc_text(&app), "```rust {1}\n```\n");
 
     let _ = std::fs::remove_dir_all(&dir);

@@ -85,7 +85,7 @@ pub use source_drawer::{
 mod base_embed;
 mod block;
 mod code;
-pub use code::code_copy_button;
+pub use code::{CODE_FOOTER, code_copy_button};
 mod colors;
 mod diagram;
 mod inline;
@@ -212,7 +212,11 @@ impl Item {
             | Item::Spot { at: (_, s), .. } => {
                 *s = shift(*s);
             }
-            Item::Check { source, .. } => {
+            Item::Check { source, .. }
+            | Item::Code {
+                fence: Some(source),
+                ..
+            } => {
                 *source = shift(*source);
             }
             _ => {}
@@ -240,9 +244,14 @@ impl Item {
             | Item::Corners { rect, .. }
             | Item::Control { rect, .. }
             | Item::Link { rect, .. }
-            | Item::Code { rect, .. }
             | Item::Table { rect, .. } => {
                 rect.y += dy;
+            }
+            Item::Code { rect, fence, .. } => {
+                rect.y += dy;
+                if let Some(source) = fence {
+                    *source = shift_src(*source);
+                }
             }
             Item::Image { rect, at, .. } => {
                 rect.y += dy;
@@ -407,12 +416,14 @@ impl Item {
             },
             Item::Code {
                 rect: r,
+                toolbar,
                 text,
                 lang,
                 fence,
                 diagram,
             } => Item::Code {
                 rect: rect(r),
+                toolbar: *toolbar,
                 text: Arc::clone(text),
                 lang: Arc::clone(lang),
                 fence: *fence,

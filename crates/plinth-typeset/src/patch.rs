@@ -96,8 +96,6 @@ impl Cx<'_, '_> {
             || p.leaf_start != raw.leaf.start
             || !blanks(raw).is_empty()
             || p.lines.len() < 3
-            || p.lines[0].shown != !raw.hide_syntax
-            || p.lines.last().is_some_and(|l| l.shown != !raw.hide_syntax)
         {
             return false;
         }
@@ -105,7 +103,15 @@ impl Cx<'_, '_> {
             return false;
         };
         let Some(old_body) = (match laid.items.get(code_idx) {
-            Some(Item::Code { text, .. }) => Some(Arc::clone(text)),
+            Some(Item::Code { text, toolbar, .. }) => {
+                // Patches only apply to edits inside the body. If the previous caret
+                // revealed the delimiters, rebuild once to remove their rows.
+                let hide = raw.hide_syntax || *toolbar;
+                if p.lines[0].shown == hide || p.lines.last().is_some_and(|l| l.shown == hide) {
+                    return false;
+                }
+                Some(Arc::clone(text))
+            }
             _ => None,
         }) else {
             return false;
@@ -120,7 +126,7 @@ impl Cx<'_, '_> {
         let Some(close_nl) = trimmed.rfind('\n') else {
             return false;
         };
-        if close_nl <= open_nl || !is_fence(&trimmed[close_nl + 1..]) {
+        if close_nl <= open_nl || !is_fence(&trimmed[..open_nl], &trimmed[close_nl + 1..]) {
             return false;
         }
         let rel_caret = raw.caret.saturating_sub(p.leaf_start);
@@ -192,7 +198,7 @@ impl Cx<'_, '_> {
         let mut cur_s = s_k;
         let mut cur_e = new_e_k;
         loop {
-            let line_str = &trimmed[cur_s..cur_e];
+            let line_str = trimmed[cur_s..cur_e].trim_end_matches('\r');
             let source = u32::try_from(p.leaf_start + cur_s).unwrap_or(0);
             let item_start = new_items.len() as u32;
             let tb_start = self.text.len();
