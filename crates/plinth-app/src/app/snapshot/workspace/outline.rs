@@ -686,7 +686,7 @@ for place in ["石桥", "松林", "茶园"]:
         Some(&nested.join("山间手记.md"))
     );
     app.on_mouse_move(app.layout.editor.x + 50.0, 350.0);
-    shoot(&mut app, "moye-tree");
+    shoot(&mut app, "document-tree");
     let close_folder = app.panels.sidebar.navigation.close_folder;
     press(&mut app, close_folder);
     assert!(app.panels.sidebar.browser.is_none());

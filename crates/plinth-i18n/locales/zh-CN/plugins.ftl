@@ -170,7 +170,7 @@ settings-plugin-permission-process = 启动程序
 settings-plugin-permission-program = 启动 { $name }
 plugin-directory-mismatch = 插件文件夹必须命名为 { $id }。
 plugin-incompatible = 插件要求的 Winc 版本为 { $range }。
-plugin-no-supported-assets = 此插件不含当前墨页支持的资源。
+plugin-no-supported-assets = 此插件不含当前 Folio 支持的资源。
 
 plugin-local-manual = 仅限本机，每次运行前确认
 plugin-palette-label = 插件 · { $id }
@@ -240,7 +240,7 @@ plugin-asset-themes = 配色主题
 plugin-asset-snippets = 片段
 plugin-unsupported-resource = 资源模式不支持 { $field }。
 plugin-resource-mode = 可安装主题、文件图标、界面语言和 Markdown 片段。此版本中的扩展不能运行程序。
-plugin-nothing-supported = { $id } 没有当前版本的墨页可用的资源或命令。
+plugin-nothing-supported = { $id } 没有当前版本的 Folio 可用的资源或命令。
 plugin-update-id-mismatch = 请选择 { $expected } 的扩展包。所选包的 ID 是 { $found }。
 plugin-already-installed = { $id } 已安装。如需更换版本，请在扩展卡片上选择「更新…」。
 plugin-review-stale = { $id } 在确认期间发生了变化。请重新加载并选择扩展包。

@@ -1,4 +1,4 @@
-product-name = 墨页
+product-name = Folio
 
 ## 多个领域共用的文案：通用按钮和选项。
 

@@ -1,4 +1,4 @@
-product-name = Moye
+product-name = Folio
 
 ## Text shared across areas: common buttons and options.
 

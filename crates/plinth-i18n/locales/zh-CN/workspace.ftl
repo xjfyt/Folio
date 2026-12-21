@@ -221,7 +221,7 @@ workspace-notice-cancel = 取消
 workspace-notice-release-notes = 查看更新日志
 workspace-release-notes-title = 更新日志
 workspace-release-notes-missing = 尚无 { $version } 的更新日志，以下是此前各版的内容。
-workspace-release-notes-updated = 墨页已更新到 { $version }
+workspace-release-notes-updated = Folio 已更新到 { $version }
 
 ## 快速打开
 
@@ -458,7 +458,7 @@ workspace-font-unusable = 无法使用此字体，请选择其他字体
 workspace-stdin-title = 标准输入
 workspace-stdin-read-failed = 无法读取标准输入：{ $error }
 workspace-stdin-truncated = 仅读取了标准输入的前 { $size } MB
-workspace-backup-locked = 此目录已在另一个墨页窗口中打开，此窗口未保存的修改不会自动备份
+workspace-backup-locked = 此目录已在另一个 Folio 窗口中打开，此窗口未保存的修改不会自动备份
 workspace-backup-unreadable = 部分草稿无法恢复，请检查以下备份文件 { $paths }。
 workspace-backup-interrupted = 备份任务中断，写入结果未确认。
 workspace-backup-failed = 无法备份未保存的修改：{ $error }

@@ -271,7 +271,7 @@ cmd-cli-usage =
                             Open a folder on a remote host and files in it (needs the Remote module)
       plinth -                Read standard input (e.g. cargo build 2>&1 | plinth -)
       -w, --wait            Exit after all of the files’ tabs are closed (e.g. git config core.editor "plinth -w")
-      -n, --new-instance    Start a separate process instead of handing off to the running Moye
+      -n, --new-instance    Start a separate process instead of handing off to the running Folio
       -h, --help            Show this help
       -v, --version         Show the version
 cmd-cli-no-config = Cannot determine the user configuration directory

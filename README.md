@@ -1,4 +1,4 @@
-<h1 align="center">Moye · 墨页</h1>
+<h1 align="center">Folio</h1>
 
 <p align="center">
   <b>A local-first Markdown editor for macOS, Windows and Linux, built in Rust.</b><br />
@@ -9,7 +9,7 @@
   English · <a href="./docs/zh-CN/README.md">简体中文</a>
 </p>
 
-**Moye** is xjfyt’s fork of [DEEIX-AI/plinth](https://github.com/DEEIX-AI/plinth). Download this fork’s Windows x64 builds from [Windows packages](https://github.com/xjfyt/Plinth/actions/workflows/windows-packages.yml). The upstream website and release page distribute the original edition only. The document list and folder tree screenshots show Moye. Other examples show the upstream project.
+**Folio** is xjfyt’s fork of [DEEIX-AI/plinth](https://github.com/DEEIX-AI/plinth). Download this fork’s Windows x64 builds from [Windows packages](https://github.com/xjfyt/Folio/actions/workflows/windows-packages.yml). The upstream website and release page distribute the original edition only. The document list and folder tree screenshots show Folio. Other examples show the upstream project.
 
 <p align="center">
   <a href="https://plinthwrite.com">Upstream website</a> ·
@@ -20,7 +20,7 @@
 </p>
 
 <p align="center">
-  <a href="https://github.com/xjfyt/Plinth/actions/workflows/windows-packages.yml"><img src="./.github/assets/download-en.svg" alt="Download the Windows personal edition" width="208" /></a>
+  <a href="https://github.com/xjfyt/Folio/actions/workflows/windows-packages.yml"><img src="./.github/assets/download-en.svg" alt="Download the Windows personal edition" width="208" /></a>
 </p>
 
 <p align="center">
@@ -30,7 +30,7 @@
 </p>
 
 <p align="center">
-  <a href="#why-moye">Why Moye</a> ·
+  <a href="#why-folio">Why Folio</a> ·
   <a href="#features">Features</a> ·
   <a href="#performance">Performance</a> ·
   <a href="#get-started">Get Started</a> ·
@@ -38,12 +38,12 @@
 </p>
 
 <p align="center">
-  <img src="./.github/assets/plinth-windows-files.png" width="100%" alt="Moye on Windows with three open files in the sidebar and a Markdown document with a quote, table and code block." />
+  <img src="./.github/assets/plinth-windows-files.png" width="100%" alt="Folio on Windows with three open files in the sidebar and a Markdown document with a quote, table and code block." />
 </p>
 
-## Why Moye
+## Why Folio
 
-Launch Moye to start a blank document. If you left unsaved drafts, Moye recovers them first. Double-click a Markdown file to open it directly. Moye parses Markdown, lays out text and draws the page locally without a WebView. The live editor, source view and split preview share one document and undo history.
+Launch Folio to start a blank document. If you left unsaved drafts, Folio recovers them first. Double-click a Markdown file to open it directly. Folio parses Markdown, lays out text and draws the page locally without a WebView. The live editor, source view and split preview share one document and undo history.
 
 The menu bar is visible by default and can be collapsed. Use the controls at the bottom left to toggle the sidebar and source view. Move the pointer near the bottom right to reveal spell check and word count.
 
@@ -63,7 +63,7 @@ Press **Ctrl+O** or use the **File** menu to select one or more documents on Win
 
 Move the pointer to the bottom of the sidebar and choose **Open Folder…**, or drag a folder into the window. Click a folder to expand or collapse it in place. Other branches stay open. Click × beside the root folder to return to your open documents.
 
-![Moye showing nested folders and the active document](./.github/assets/moye-tree.png)
+![Folio showing nested folders and the active document](./.github/assets/document-tree.png)
 
 ### Keep reference material beside your notes
 
@@ -79,7 +79,7 @@ Run `cargo xtask bench 20 --record target/reference.jsonl` to measure startup, f
 
 ## Get Started
 
-Sign in to GitHub, open a successful run under [Windows packages](https://github.com/xjfyt/Plinth/actions/workflows/windows-packages.yml), and download `Moye-windows-x64` under **Artifacts**. Extract the archive and choose the EXE installer, MSI or portable ZIP. These personal builds are unsigned. The archive includes `SHA256SUMS.txt` for integrity checks.
+Sign in to GitHub, open a successful run under [Windows packages](https://github.com/xjfyt/Folio/actions/workflows/windows-packages.yml), and download `Folio-windows-x64` under **Artifacts**. Extract the archive and choose the EXE installer, MSI or portable ZIP. These personal builds are unsigned. The archive includes `SHA256SUMS.txt` for integrity checks.
 
 ### Build from source
 
@@ -93,7 +93,7 @@ cargo run --locked -p plinth -- --new-instance crates/plinth-web/assets/en
 
 ### Command line
 
-Run `plinth --help` to see the available commands. On macOS, install **Launcher Command (plinth)** in **Settings → General**. For a source build, use `target/debug/plinth`. Other editors and AI assistants can open the same folder directly. Save pending edits before an external tool changes a note and review any conflicts in Moye.
+Run `plinth --help` to see the available commands. On macOS, install **Launcher Command (plinth)** in **Settings → General**. For a source build, use `target/debug/plinth`. Other editors and AI assistants can open the same folder directly. Save pending edits before an external tool changes a note and review any conflicts in Folio.
 
 ```sh
 plinth
@@ -114,4 +114,4 @@ Line and column numbers start at 1. Save your notes and preview the move from a 
 
 ## License & Attribution
 
-Moye is licensed under the [GNU GPL version 3 or later](LICENSE) (`GPL-3.0-or-later`). Earlier releases retain their original terms, including [Apache-2.0 for v0.0.8](https://github.com/DEEIX-AI/plinth/blob/v0.0.8/LICENSE). Plinth began as a derivative of [Winc](https://github.com/DEEIX-AI/Winc). See [NOTICE](NOTICE) for upstream and third-party credits.
+Folio is licensed under the [GNU GPL version 3 or later](LICENSE) (`GPL-3.0-or-later`). Earlier releases retain their original terms, including [Apache-2.0 for v0.0.8](https://github.com/DEEIX-AI/plinth/blob/v0.0.8/LICENSE). Plinth began as a derivative of [Winc](https://github.com/DEEIX-AI/Winc). See [NOTICE](NOTICE) for upstream and third-party credits.

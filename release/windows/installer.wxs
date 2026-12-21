@@ -25,7 +25,7 @@
 <?define FileTypes = $(var.MarkdownTypes);$(var.JsonTypes);$(var.ConfigTypes);$(var.MarkupTypes);$(var.StyleTypes);$(var.ScriptTypes);$(var.TableTypes);$(var.TextTypes);$(var.JavascriptTypes);$(var.TypescriptTypes);$(var.PythonTypes);$(var.RustTypes);$(var.GoTypes);$(var.CTypes);$(var.CodeTypes)?>
 <Wix xmlns="http://schemas.microsoft.com/wix/2006/wi">
   <!-- UUIDv5(DNS, io.github.loosand.plinth); keep this product family stable across releases. -->
-  <Product Id="*" Name="墨页" Language="2052" Codepage="936" Version="$(var.Version)" Manufacturer="Plinth"
+  <Product Id="*" Name="Folio" Language="2052" Codepage="936" Version="$(var.Version)" Manufacturer="Plinth"
            UpgradeCode="613AD7CC-CBDD-5750-8C4F-4BEA3E98D506">
     <Package InstallerVersion="500" SummaryCodepage="936" Compressed="yes" InstallScope="perMachine"/>
     <!-- WiX 3 leaves the Upgrade table's Language blank, matching earlier English packages too. -->
@@ -102,7 +102,7 @@
             <File Source="$(var.Source)\msi\plinth-installation" KeyPath="yes"/>
           </Component>
           <Component Id="FileAssociations" Guid="*" Win64="yes">
-            <RegistryValue Root="HKLM" Key="Software\Classes\Applications\plinth.exe" Name="FriendlyAppName" Value="墨页" Type="string" KeyPath="yes"/>
+            <RegistryValue Root="HKLM" Key="Software\Classes\Applications\plinth.exe" Name="FriendlyAppName" Value="Folio" Type="string" KeyPath="yes"/>
             <RegistryValue Root="HKLM" Key="Software\Classes\Applications\plinth.exe\DefaultIcon" Value="[#PlinthExe],0" Type="string"/>
             <RegistryValue Root="HKLM" Key="Software\Classes\Applications\plinth.exe\shell\open\command" Value="&quot;[#PlinthExe]&quot; &quot;%1&quot;" Type="string"/>
             <!-- SupportedTypes advertises capabilities without setting defaults. -->
@@ -111,8 +111,8 @@
             <?endforeach?>
             <!-- Make the Markdown ProgIDs selectable in Windows Default Apps. -->
             <RegistryValue Root="HKLM" Key="Software\RegisteredApplications" Name="Plinth" Value="Software\Plinth\plinth\Capabilities" Type="string"/>
-            <RegistryValue Root="HKLM" Key="Software\Plinth\plinth\Capabilities" Name="ApplicationName" Value="墨页" Type="string"/>
-            <RegistryValue Root="HKLM" Key="Software\Plinth\plinth\Capabilities" Name="ApplicationDescription" Value="墨页 Markdown 编辑器" Type="string"/>
+            <RegistryValue Root="HKLM" Key="Software\Plinth\plinth\Capabilities" Name="ApplicationName" Value="Folio" Type="string"/>
+            <RegistryValue Root="HKLM" Key="Software\Plinth\plinth\Capabilities" Name="ApplicationDescription" Value="Folio Markdown 编辑器" Type="string"/>
             <RegistryValue Root="HKLM" Key="Software\Plinth\plinth\Capabilities" Name="ApplicationIcon" Value="[INSTALLFOLDER]plinth.exe,0" Type="string"/>
             <?foreach Type in $(var.MarkdownTypes)?>
             <RegistryValue Root="HKLM" Key="Software\Plinth\plinth\Capabilities\FileAssociations" Name=".$(var.Type)" Value="plinth.$(var.Type)" Type="string"/>
@@ -214,18 +214,18 @@
             </Component>
             <?endforeach?>
           </Directory>
-          <!-- Explorer context menu: "用墨页打开" on the supported types, added under
-               SystemFileAssociations so their default program stays unchanged, and "在墨页中打开" on
+          <!-- Explorer context menu: "用 Folio 打开" on the supported types, added under
+               SystemFileAssociations so their default program stays unchanged, and "在 Folio 中打开" on
                a folder and on the empty space inside one (also the desktop), where %V is that folder.
                Windows 11 shows these under "Show more options". -->
           <!-- Menu features install independently of Main. Use the resolved target directory
                for the mandatory executable to avoid cross-feature file references (ICE69). -->
           <Component Id="FolderMenu" Guid="*" Win64="yes">
-            <RegistryValue Root="HKLM" Key="Software\Classes\Directory\shell\plinth" Value="在墨页中打开" Type="string" KeyPath="yes"/>
+            <RegistryValue Root="HKLM" Key="Software\Classes\Directory\shell\plinth" Value="在 Folio 中打开" Type="string" KeyPath="yes"/>
             <RegistryValue Root="HKLM" Key="Software\Classes\Directory\shell\plinth" Name="Position" Value="Bottom" Type="string"/>
             <RegistryValue Root="HKLM" Key="Software\Classes\Directory\shell\plinth" Name="Icon" Value="[INSTALLFOLDER]plinth.exe,0" Type="string"/>
             <RegistryValue Root="HKLM" Key="Software\Classes\Directory\shell\plinth\command" Value="&quot;[INSTALLFOLDER]plinth.exe&quot; &quot;%V&quot;" Type="string"/>
-            <RegistryValue Root="HKLM" Key="Software\Classes\Directory\Background\shell\plinth" Value="在墨页中打开" Type="string"/>
+            <RegistryValue Root="HKLM" Key="Software\Classes\Directory\Background\shell\plinth" Value="在 Folio 中打开" Type="string"/>
             <RegistryValue Root="HKLM" Key="Software\Classes\Directory\Background\shell\plinth" Name="Position" Value="Bottom" Type="string"/>
             <RegistryValue Root="HKLM" Key="Software\Classes\Directory\Background\shell\plinth" Name="Icon" Value="[INSTALLFOLDER]plinth.exe,0" Type="string"/>
             <RegistryValue Root="HKLM" Key="Software\Classes\Directory\Background\shell\plinth\command" Value="&quot;[INSTALLFOLDER]plinth.exe&quot; &quot;%V&quot;" Type="string"/>
@@ -233,7 +233,7 @@
           <Component Id="FileMenu" Guid="*" Win64="yes">
             <RegistryValue Root="HKLM" Key="Software\Plinth\plinth\MSI" Name="File Menu" Type="integer" Value="1" KeyPath="yes"/>
             <?foreach Type in $(var.FileTypes)?>
-            <RegistryValue Root="HKLM" Key="Software\Classes\SystemFileAssociations\.$(var.Type)\shell\plinth" Value="用墨页打开" Type="string"/>
+            <RegistryValue Root="HKLM" Key="Software\Classes\SystemFileAssociations\.$(var.Type)\shell\plinth" Value="用 Folio 打开" Type="string"/>
             <RegistryValue Root="HKLM" Key="Software\Classes\SystemFileAssociations\.$(var.Type)\shell\plinth" Name="Position" Value="Bottom" Type="string"/>
             <RegistryValue Root="HKLM" Key="Software\Classes\SystemFileAssociations\.$(var.Type)\shell\plinth" Name="Icon" Value="[INSTALLFOLDER]plinth.exe,0" Type="string"/>
             <RegistryValue Root="HKLM" Key="Software\Classes\SystemFileAssociations\.$(var.Type)\shell\plinth\command" Value="&quot;[INSTALLFOLDER]plinth.exe&quot; &quot;%1&quot;" Type="string"/>
@@ -244,7 +244,7 @@
                that "URL Protocol" exists; an empty value means Null to Windows Installer, so it
                holds a placeholder. -->
           <Component Id="UrlScheme" Guid="*" Win64="yes">
-            <RegistryValue Root="HKLM" Key="Software\Classes\plinth" Value="URL:墨页" Type="string" KeyPath="yes"/>
+            <RegistryValue Root="HKLM" Key="Software\Classes\plinth" Value="URL:Folio" Type="string" KeyPath="yes"/>
             <RegistryValue Root="HKLM" Key="Software\Classes\plinth" Name="URL Protocol" Value="plinth" Type="string"/>
             <RegistryValue Root="HKLM" Key="Software\Classes\plinth\DefaultIcon" Value="[#PlinthExe],0" Type="string"/>
             <RegistryValue Root="HKLM" Key="Software\Classes\plinth\shell\open\command" Value="&quot;[#PlinthExe]&quot; &quot;%1&quot;" Type="string"/>
@@ -263,16 +263,16 @@
         </Directory>
       </Directory>
       <Directory Id="ProgramMenuFolder">
-        <Directory Id="ApplicationProgramsFolder" Name="墨页">
+        <Directory Id="ApplicationProgramsFolder" Name="Folio">
           <Component Id="StartMenu" Guid="*" Win64="yes">
-            <Shortcut Id="StartMenuShortcut" Name="墨页" Target="[INSTALLFOLDER]plinth.exe" WorkingDirectory="INSTALLFOLDER" Icon="PlinthIcon"/>
+            <Shortcut Id="StartMenuShortcut" Name="Folio" Target="[INSTALLFOLDER]plinth.exe" WorkingDirectory="INSTALLFOLDER" Icon="PlinthIcon"/>
             <RemoveFolder Id="ApplicationProgramsFolder" On="uninstall"/>
             <RegistryValue Root="HKCU" Key="Software\Plinth\plinth\MSI" Name="Start Menu Shortcut" Type="integer" Value="1" KeyPath="yes"/>
           </Component>
         </Directory>
       </Directory>
     </Directory>
-    <Feature Id="Main" Title="墨页" Level="1" Absent="disallow" AllowAdvertise="no" ConfigurableDirectory="INSTALLFOLDER">
+    <Feature Id="Main" Title="Folio" Level="1" Absent="disallow" AllowAdvertise="no" ConfigurableDirectory="INSTALLFOLDER">
       <ComponentRef Id="Application"/><ComponentRef Id="TerminalHelper"/><ComponentRef Id="InstallationKind"/>
       <ComponentRef Id="ConptyLibrary"/><ComponentRef Id="ConsoleHost"/>
       <ComponentRef Id="FileAssociations"/><ComponentRef Id="MarkdownCandidates"/><ComponentRef Id="UrlScheme"/>
@@ -282,13 +282,13 @@
     </Feature>
     <!-- Fresh feature IDs keep legacy always-on verbs and default associations out of
          MigrateFeatureStates. Future upgrades can migrate each explicit opt-in separately. -->
-    <Feature Id="FileMenu" Title="文件右键菜单" Description="在支持的文件右键菜单中添加「用墨页打开」。" Level="1000" AllowAdvertise="no">
+    <Feature Id="FileMenu" Title="文件右键菜单" Description="在支持的文件右键菜单中添加「用 Folio 打开」。" Level="1000" AllowAdvertise="no">
       <ComponentRef Id="FileMenu"/>
     </Feature>
-    <Feature Id="FolderMenu" Title="文件夹右键菜单" Description="右键点击文件夹或其中的空白区域，即可在墨页中打开该目录。" Level="1000" AllowAdvertise="no">
+    <Feature Id="FolderMenu" Title="文件夹右键菜单" Description="右键点击文件夹或其中的空白区域，即可在 Folio 中打开该目录。" Level="1000" AllowAdvertise="no">
       <ComponentRef Id="FolderMenu"/>
     </Feature>
-    <Feature Id="FileTypes" Title="其他文件的打开方式" Description="在其他源代码和文本文件的「打开方式」中显示墨页，保留现有默认应用。" Level="1000" AllowAdvertise="no">
+    <Feature Id="FileTypes" Title="其他文件的打开方式" Description="在其他源代码和文本文件的「打开方式」中显示 Folio，保留现有默认应用。" Level="1000" AllowAdvertise="no">
       <Condition Level="1">LEGACY_PRODUCTS AND WIX_UPGRADE_DETECTED AND OLD_FILE_TYPES</Condition>
       <ComponentRef Id="FileTypeListing"/>
     </Feature>

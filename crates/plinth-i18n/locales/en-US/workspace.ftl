@@ -269,7 +269,7 @@ workspace-notice-cancel = Cancel
 workspace-notice-release-notes = View Release Notes
 workspace-release-notes-title = Release Notes
 workspace-release-notes-missing = There are no release notes for { $version } yet. Earlier releases are shown below.
-workspace-release-notes-updated = Moye was updated to { $version }
+workspace-release-notes-updated = Folio was updated to { $version }
 
 ## Quick open
 
@@ -561,7 +561,7 @@ workspace-font-unusable = This font can’t be used; choose another font
 workspace-stdin-title = Standard Input
 workspace-stdin-read-failed = Couldn’t read standard input: { $error }
 workspace-stdin-truncated = Only the first { $size } MB of standard input was read
-workspace-backup-locked = This folder is open in another Moye window; unsaved changes in this window won’t be backed up automatically
+workspace-backup-locked = This folder is open in another Folio window; unsaved changes in this window won’t be backed up automatically
 workspace-backup-unreadable = Some drafts could not be restored. Check the backup files at { $paths }.
 workspace-backup-interrupted = The backup task stopped before confirming the write.
 workspace-backup-failed = Couldn’t back up unsaved changes: { $error }
