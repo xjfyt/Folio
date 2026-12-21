@@ -25,6 +25,10 @@ impl App {
     /// 窗口里已经开着另一个目录时，按 `editor.openFolderInNewWindow` 在新窗口或此窗口打开；
     /// 没有设置时弹出提示框询问。其余情况同 [`Self::switch_folder`]。
     pub(in crate::app) fn open_folder(&mut self, path: &Path) {
+        if self.editor.workspace.is_none() {
+            self.browse_folder(path.to_path_buf());
+            return;
+        }
         let target =
             plinth_config::files::canonicalize(path).unwrap_or_else(|_| path.to_path_buf());
         let other = self.editor.root().is_some_and(|root| root != target);
@@ -91,12 +95,12 @@ impl App {
         }
     }
 
-    /// 打开目录 `path`。
-    ///
-    /// 已经打开了其他目录时先替换：记录当前目录的现场，关闭该目录的标签（有未保存修改的先询问）
-    /// 和终端（有程序在运行的先确认），再打开新目录。`path` 就是当前目录时只显示文件树；已在
-    /// 另一个 plinth 窗口里打开时切到该窗口。
+    /// 普通文稿窗口仅切换文件列表，不关闭文稿。旧项目窗口保留原有的切换与保存流程。
     pub(crate) fn switch_folder(&mut self, path: &Path) {
+        let Some(root) = self.editor.root().map(Path::to_path_buf) else {
+            self.browse_folder(path.to_path_buf());
+            return;
+        };
         let target =
             plinth_config::files::canonicalize(path).unwrap_or_else(|_| path.to_path_buf());
 
@@ -105,26 +109,15 @@ impl App {
             return;
         }
 
-        match self.editor.root().map(Path::to_path_buf) {
-            Some(root) if root == target => {
-                self.remember_workspace();
-                self.show_files();
+        if root == target {
+            self.remember_workspace();
+            self.show_files();
+        } else {
+            self.remember_session();
+            let request = CloseRequest::Switch(target);
+            if !self.confirm_terminal_quit(request.clone()) {
+                self.request_close(request);
             }
-            // 终端随原目录一起关掉（标签记入原目录的现场），有程序在运行时先确认。
-            Some(_) => {
-                self.remember_session();
-                let request = CloseRequest::Switch(target);
-                if !self.confirm_terminal_quit(request.clone()) {
-                    self.request_close(request);
-                }
-            }
-            None if self.writing_workspace() && !self.editor.documents.is_empty() => {
-                let request = CloseRequest::Switch(target);
-                if !self.confirm_terminal_quit(request.clone()) {
-                    self.request_close(request);
-                }
-            }
-            None => self.open_folder_now(&target),
         }
     }
 
@@ -158,6 +151,7 @@ impl App {
         }
         self.focus = match self.panels.sidebar.view {
             SidebarView::Files => Focus::Tree,
+            SidebarView::Outline => Focus::Outline,
             SidebarView::Search => Focus::GlobalQuery,
         };
 
@@ -415,6 +409,11 @@ impl App {
     pub(in crate::app) fn save_session(&mut self) {
         // 只打开独立文档时没有恢复工作区，也不能用空目录覆盖它的启动记录。
         if self.window.standalone_doc {
+            return;
+        }
+        // 普通文稿不会改变旧版本的目录恢复入口，其备份仍留给原会话。
+        if self.editor.root().is_none() && self.window.reopen_folder.is_none() {
+            self.remember_session();
             return;
         }
         let reopen =
@@ -738,31 +737,6 @@ impl App {
         self.save_workspaces();
     }
 
-    /// 首次冷启动（无命令行路径且无历史工作区记录）时，在应用配置根目录下建立默认托管工作区与示例文档。
-    pub fn maybe_bootstrap_personal_workspace(&mut self) {
-        if cfg!(test)
-            || self.frame.bench.silent()
-            || self.settings.standalone
-            || self.editor.root().is_some()
-            || !self.workspaces.workspaces.is_empty()
-            || !self.state.sessions.is_empty()
-            || !self.state.recent.is_empty()
-        {
-            return;
-        }
-        let Some(root) = plinth_config::managed_workspaces_root() else {
-            return;
-        };
-        let name = plinth_i18n::t!("workspace-personal-name").to_owned();
-        let legacy_personal = root.join("personal");
-        let dir = if plinth_backend::fs::exists(&legacy_personal) {
-            legacy_personal
-        } else {
-            root.join(plinth_config::sanitize_workspace_dir_name(&name))
-        };
-        self.create_managed_workspace_in(&dir, &name);
-    }
-
     /// 打开新建工作区命名弹窗；确认后以输入名称创建对应文件夹与欢迎文档。
     pub(in crate::app) fn create_managed_workspace(&mut self) {
         let field = crate::app::TextField::default();
@@ -806,6 +780,7 @@ impl App {
     }
 
     /// 在指定目录 `dir` 创建并激活托管工作区（可供测试直接传入临时目录调用）。
+    #[cfg(test)]
     pub(crate) fn create_managed_workspace_in(&mut self, dir: &Path, name: &str) {
         let zh = plinth_config::locale_is_chinese();
         let Ok(entry) = plinth_config::bootstrap_managed_workspace(dir, name, zh) else {

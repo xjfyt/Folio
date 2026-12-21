@@ -1,4 +1,4 @@
-//! plinth 桌面程序的实现：读取配置和状态，按命令行参数或上次的现场打开文件，创建窗口和事件循环。
+//! plinth 桌面程序的实现：读取配置和状态，打开指定文件或新建 Markdown 文稿，创建窗口和事件循环。
 //!
 //! 入口是 [`run`]，由可执行文件 `plinth` 调用。`app` 模块放 `App` 的状态与各项功能，`view` 绘制并把
 //! 几何交给 `layout`，`keymap`、`theme`、`icons` 给出快捷键、配色和尺寸，`field` 是单行输入框，
@@ -63,7 +63,7 @@ use std::path::Path;
 
 use plinth_core::Lines;
 
-use plinth_config::{Config, Session, State};
+use plinth_config::{Config, State};
 use plinth_editor::Editor;
 use winit::event_loop::EventLoop;
 
@@ -71,7 +71,7 @@ use app::App;
 use bench::Bench;
 use plinth::{Envelope, Plinth};
 
-/// 运行 plinth：按命令行参数或上次的现场打开文件，创建窗口并运行事件循环，直到全部窗口关闭。
+/// 运行 plinth：打开指定文件或新建 Markdown 文稿，创建窗口并运行事件循环，直到全部窗口关闭。
 ///
 /// 无需窗口的情形（输出用法或版本、把目标交给已在运行的 plinth、参数有误）直接返回或退出进程。
 pub fn run() {
@@ -237,16 +237,6 @@ fn open_initial_window(
         );
         std::process::exit(1);
     }
-    // 上次退出时其他窗口开着的目录：仅在启动行为为恢复文件夹（或文件和文件夹）且无命令行目标时恢复，各占一个窗口。
-    let others = if args.targets.is_empty()
-        && !args.one_off()
-        && config.effective_startup_behavior() != plinth_config::StartupBehavior::StartPage
-    {
-        state.others.clone()
-    } else {
-        Vec::new()
-    };
-
     let (key, proxy) = plinth.reserve();
     let mut app = App::new(editor, proxy, bench, config);
     plinth_editor::proxy::set_proxy_mode(plinth_editor::proxy::mode_from_config(
@@ -271,15 +261,15 @@ fn open_initial_window(
         if app.store.state_path.is_some() {
             app.note_version();
         }
-        // 若用户首次启动且尚未打开或登记过任何工作区，则自动初始化默认托管「个人工作区」并打开示例 Welcome.md。
-        if args.targets.is_empty()
-            && app.config.effective_startup_behavior() != plinth_config::StartupBehavior::StartPage
-        {
-            app.maybe_bootstrap_personal_workspace();
-        }
-        // 从命令行打开的目录同样记入「最近打开」。
-        app.remember_workspace();
+        // 目录参数仅指定侧栏浏览位置，不加载目录设置或恢复其中的已保存文件。
         app.ensure_default_home_tab();
+        if let Some(folder) = args
+            .targets
+            .iter()
+            .find(|t| plinth_backend::fs::is_dir(&t.path))
+        {
+            app.browse_folder(folder.path.clone());
+        }
     }
     let standalone_cold_launch = !args.one_off()
         && args.targets.len() == 1
@@ -293,9 +283,6 @@ fn open_initial_window(
     }
 
     plinth.add(key, app);
-    if !standalone_cold_launch {
-        plinth.restore_windows(&others);
-    }
     // 指定了 `--new-instance` 的进程不接收之后启动的 plinth 交来的目录和文件，这些仍交给原来
     // 运行着的 plinth。
     if !args.new_instance {
@@ -313,69 +300,30 @@ pub(crate) fn open_launch_targets(
     if args.one_off() {
         return (open_targets(editor, args), Default::default());
     }
-    let has_dir = args
-        .targets
-        .iter()
-        .any(|t| plinth_backend::fs::is_dir(&t.path));
-    if !args.targets.is_empty()
-        && !has_dir
-        && let Some(ws_root) = args
-            .targets
-            .iter()
-            .find_map(|t| state.recorded_workspace_for(&t.path))
-    {
-        let session = state.session_for(&ws_root);
-        let opened_ws = if let Some(session) = session {
-            open_session_folder(editor, session)
-        } else {
-            editor.open_folder(&ws_root).is_ok()
-        };
-        if opened_ws {
-            // 点击文件启动时只打开这个文件：不重新打开上次已保存的标签，只恢复未保存的内容。
-            let restored = app::restore_at_launch_with(editor, session, backup_root, false);
-            let problems = open_targets(editor, args);
-            if let (Some(file), Some(ws)) = (
-                editor.active().and_then(|d| d.path.clone()),
-                &mut editor.workspace,
-            ) {
-                ws.reveal(&file);
-            }
-            return (problems, restored);
-        }
-    }
     let problems = open_targets(editor, args);
-    if args.targets.is_empty() {
-        let restored = match config.effective_startup_behavior() {
-            plinth_config::StartupBehavior::RestoreFilesAndFolders => {
-                let session = state
-                    .last_session()
-                    .filter(|session| open_session_folder(editor, session))
-                    .or(state.folderless_session.as_ref());
-                app::restore_at_launch(editor, session, backup_root)
-            }
-            plinth_config::StartupBehavior::RestoreFolders => {
-                let session = state
-                    .last_session()
-                    .filter(|session| open_session_folder(editor, session))
-                    .or(state.folderless_session.as_ref());
-                app::restore_at_launch_with(editor, session, backup_root, false)
-            }
-            plinth_config::StartupBehavior::StartPage => {
-                if let Some(dir) = config.default_file_location.as_deref()
-                    && plinth_backend::fs::is_dir(Path::new(dir))
-                {
-                    let _ = editor.open_folder(Path::new(dir));
-                }
-                app::restore_at_launch_with(editor, None, backup_root, false)
-            }
-        };
-        return (problems, restored);
+    // 正常启动只找回尚未保存的修改。显式文件优先，后台草稿不能抢走焦点。
+    let restored = if args.targets.is_empty() {
+        app::restore_at_launch_with(
+            editor,
+            state.folderless_session.as_ref(),
+            backup_root,
+            false,
+        )
+    } else {
+        app::restore_at_launch(editor, None, backup_root)
+    };
+    if editor.documents.is_empty() {
+        // 已关闭会话的只读模式不应锁住新文稿。
+        editor.set_all_locked(false);
+        editor.default_line_ending = config
+            .default_line_ending
+            .map(plinth_config::DefaultEol::to_line_ending);
+        editor.new_untitled_note();
     }
-    let restored = app::restore_at_launch(editor, None, backup_root);
     (problems, restored)
 }
 
-/// 按命令行参数打开目录和文件，返回需要提示用户的 `Vec<String>`。
+/// 按命令行参数打开文件，目录留给侧栏浏览。返回需要提示用户的 `Vec<String>`。
 ///
 /// 只给出文件时不打开其所在的目录；`文件:行` 形式的目标会跳到对应行（行号和列号从 0 起）。
 /// 临时打开（`--wait`、`-`）时不接受目录。
@@ -387,15 +335,6 @@ pub(crate) fn open_targets(editor: &mut Editor, args: &cli::Args) -> Vec<String>
             if args.one_off() {
                 let path = target.path.display().to_string();
                 problems.push(plinth_i18n::t!("cmd-cli-wait-folder", path = path));
-                continue;
-            }
-            if let Err(e) = editor.open_folder(&target.path) {
-                let (path, error) = (target.path.display().to_string(), e.to_string());
-                problems.push(plinth_i18n::t!(
-                    "cmd-cli-open-failed",
-                    path = path,
-                    error = error
-                ));
             }
             continue;
         }
@@ -477,7 +416,8 @@ fn set_encoding_region() {
 ///
 /// 目录已不存在时不做任何事，开始页的最近列表仍保留该条目。标签由 `app::restore_tabs_with`
 /// 按现场恢复。
-pub(crate) fn open_session_folder(editor: &mut Editor, session: &Session) -> bool {
+#[cfg(test)]
+pub(crate) fn open_session_folder(editor: &mut Editor, session: &plinth_config::Session) -> bool {
     if !plinth_backend::fs::is_dir(&session.folder) || editor.open_folder(&session.folder).is_err()
     {
         return false;

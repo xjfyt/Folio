@@ -1,10 +1,10 @@
 //! Local desktop commands. Window targets follow the normal launch and IPC path.
 
-use super::{Args, LAUNCHER_FLAG, Target, parse, target, usage};
+use super::{Args, LAUNCHER_FLAG, parse, target, usage};
 use crate::app::workspace::relocate::{disk_note, plan_links};
 use plinth_backend::fs;
+use plinth_config::WorkspaceLayout;
 use plinth_config::files::canonicalize;
-use plinth_config::{WorkspaceLayout, WorkspaceRegistry};
 use plinth_i18n::t;
 use std::ffi::OsString;
 use std::io::{self, ErrorKind};
@@ -45,52 +45,8 @@ pub(crate) fn dispatch(args: impl IntoIterator<Item = OsString>) -> Result<Optio
             }
             Ok(open(item))
         }
-        Some("workspaces") => {
-            let registry = WorkspaceRegistry::load();
-            match rest {
-                [] => {
-                    for entry in registry.workspaces {
-                        let mark = if registry.active.as_ref() == Some(&entry.id) {
-                            "*"
-                        } else {
-                            " "
-                        };
-                        println!(
-                            "{mark}\t{}\t{}\t{}",
-                            entry.id,
-                            entry.name,
-                            entry.path.display()
-                        );
-                    }
-                    Ok(None)
-                }
-                [key] => {
-                    let key = key.to_str().ok_or_else(usage)?;
-                    let mut named = registry.workspaces.iter().filter(|e| e.name == key);
-                    let entry = registry
-                        .workspaces
-                        .iter()
-                        .find(|e| e.id == key)
-                        .or_else(|| {
-                            let found = named.next()?;
-                            named.next().is_none().then_some(found)
-                        })
-                        .ok_or_else(|| t!("cmd-cli-workspace-unknown", key = key))?;
-                    if !fs::is_dir(&entry.path) {
-                        return Err(t!(
-                            "cmd-cli-missing-path",
-                            path = entry.path.display().to_string()
-                        ));
-                    }
-                    Ok(open(Target {
-                        path: entry.path.clone(),
-                        line: None,
-                        col: None,
-                    }))
-                }
-                _ => Err(usage()),
-            }
-        }
+        // 拒绝旧命令，避免把工作区名称当成新文件名打开。
+        Some("workspaces") => Err(usage()),
         Some("mv") => {
             let (dry_run, from, to) = match rest {
                 [src, dst] => (false, src, dst),

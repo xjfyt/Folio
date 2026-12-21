@@ -270,7 +270,7 @@ fn theme_reading_workspace(folder: &str) -> App {
             .unwrap(),
     );
     app.apply_theme(ThemeChoice::Light);
-    app.open_path(&root);
+    app.open_folder_now(&root);
     app.open_path(&path);
     app.set_preview_mode(PreviewMode::Preview);
     app.panels.sidebar.width = 250.0;
@@ -615,7 +615,7 @@ fn sidebar_thumb_drag_and_elastic_rows_keep_distinct_hit_targets() {
     app.panels.sidebar.legacy_chrome = false;
     app.config.ui_animations = Some(false);
     app.apply_theme(ThemeChoice::Light);
-    app.open_path(&root);
+    app.open_folder_now(&root);
     app.set_sidebar(true);
     app.panels.sidebar.motion = None;
     app.pointer.cursor_inside = true;

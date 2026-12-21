@@ -146,7 +146,7 @@ fn the_reading_place_is_kept_across_tabs_and_sessions() {
     app.remember_session();
     let mut next = blank_app(false);
     next.state = app.state.clone();
-    next.open_path(&dir);
+    next.open_folder_now(&dir);
     next.open_path(&path);
     settle(&mut next);
     assert!((next.preview.markdown.scroll() - scroll).abs() < 0.5);

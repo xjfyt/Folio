@@ -16,7 +16,7 @@ fn center(rect: Rect) -> (f32, f32) {
 fn app_base(dir: &Path, base_path: &Path) -> App {
     let mut app = blank_app(false);
     App::apply_preview_state(&mut app.editor, &app.state);
-    app.open_path(dir);
+    app.open_folder_now(dir);
     app.open_path(base_path);
     base_paint(&mut app);
     app
@@ -349,7 +349,7 @@ fn markdown_embedded_bases_support_this_context_view_switch_and_writeback() {
 
     let mut app = blank_app(false);
     App::apply_preview_state(&mut app.editor, &app.state);
-    app.open_path(&dir);
+    app.open_folder_now(&dir);
     app.open_path(&project_note);
     settle_markdown_images(&mut app);
 

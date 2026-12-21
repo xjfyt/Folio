@@ -122,7 +122,8 @@ fn diagnostics_and_registry_do_not_create_state() {
     );
     let help = String::from_utf8(run(root, &["help"], true).stdout).unwrap();
     assert!(help.contains("plinth mv") && !help.contains("hook"));
-    assert!(run(root, &["workspaces"], true).stdout.is_empty());
+    assert!(!help.contains("plinth workspaces"));
+    run(root, &["workspaces"], false);
     run(root, &["workspaces", "unknown"], false);
     run(root, &["open", "missing.md"], false);
     assert!(!root.join(".data/state/workspaces.json").exists());
@@ -131,7 +132,7 @@ fn diagnostics_and_registry_do_not_create_state() {
 
 #[cfg(unix)]
 #[test]
-fn open_and_workspace_switch_reach_the_desktop_listener() {
+fn opening_files_and_folders_ignores_legacy_registries() {
     use std::io::{Read, Write};
     use std::os::unix::{fs::PermissionsExt, net::UnixListener};
     let dir = tempfile::tempdir_in("/tmp").unwrap();
@@ -149,10 +150,7 @@ fn open_and_workspace_switch_reach_the_desktop_listener() {
         root.display()
     );
     fs::write(state.join("workspaces.json"), &registry).unwrap();
-    let list = String::from_utf8(run(root, &["workspaces"], true).stdout).unwrap();
-    assert!(list.contains("*\tw1\tNotes\t") && list.contains("w2"));
-    run(root, &["workspaces", "Notes"], false);
-    let root_target = root.to_path_buf();
+    run(root, &["workspaces", "w1"], false);
     let runtime = root.join(".data/runtime");
     fs::create_dir(&runtime).unwrap();
     fs::set_permissions(&runtime, fs::Permissions::from_mode(0o700)).unwrap();
@@ -160,8 +158,7 @@ fn open_and_workspace_switch_reach_the_desktop_listener() {
     listener.set_nonblocking(true).unwrap();
     for (args, path, position) in [
         (vec!["open", "My Notes/笔记.md:2:3"], &note, "1\x002\0"),
-        (vec!["workspaces", "w1"], &project, "\0\0"),
-        (vec!["workspaces", "笔记本"], &root_target, "\0\0"),
+        (vec!["open", "My Notes"], &project, "\0\0"),
     ] {
         let handle = std::thread::scope(|scope| {
             let output = scope.spawn(|| run(root, &args, true));

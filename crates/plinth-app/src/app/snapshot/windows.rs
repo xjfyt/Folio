@@ -106,11 +106,16 @@ fn cancelling_in_one_window_calls_the_whole_quit_off() {
 #[test]
 fn opening_a_folder_that_another_window_has_open_switches_to_that_window() {
     let (mut plinth, a, b, dir) = two_windows("windows-focus");
+    // 目录切换的互斥只适用于已挂载目录的旧会话。普通浏览不会占用目录。
+    plinth
+        .app(b)
+        .open_folder_now(&sample_folder("windows-focus-b"));
+    let original = plinth.app(b).editor.root().unwrap().to_owned();
     // 第一个窗口开着的是 `src`（打开文件时以它所在的目录为项目）。
     plinth.app(b).switch_folder(&dir.join("src"));
     let (requests, _) = plinth.settle_for_test();
     assert_eq!(requests, [Request::Focus(a)]);
-    assert!(plinth.app(b).editor.root().is_none(), "不在这里再开一份");
+    assert_eq!(plinth.app(b).editor.root(), Some(original.as_path()));
 
     // 提示框里选了切过去（移除开在另一个窗口里的工作树时）：同样只切过去；那个窗口已经关了时
     // 什么也不做。
@@ -211,7 +216,7 @@ fn standalone_and_workspace_frames_survive_separate_launches() {
 }
 
 #[test]
-fn other_windows_are_remembered_at_quit_and_reopened_at_launch() {
+fn legacy_window_records_do_not_trigger_folder_restore() {
     let first = search_folder("windows-restore-a");
     let second = search_folder("windows-restore-b");
     let state_path = first.with_file_name("windows-restore-state.json");
@@ -221,7 +226,7 @@ fn other_windows_are_remembered_at_quit_and_reopened_at_launch() {
         state_path: Some(state_path.clone()),
         backup_root: None,
     };
-    let mut plinth = Plinth::new(None, Some(template.clone()));
+    let mut plinth = Plinth::new(None, Some(template));
     let a = plinth.add_detached(app_with(&first, false));
     let b = plinth.add_detached(app_with(&second, false));
     plinth.set_active(a);
@@ -234,22 +239,21 @@ fn other_windows_are_remembered_at_quit_and_reopened_at_launch() {
         "当前窗口的由它自己记在 `last`"
     );
 
-    // 下次启动：第一个窗口在开始页上时，第一个目录开在它里面，不多留一个空窗口。
-    let mut plinth = Plinth::new(None, Some(template));
-    let a = plinth.add_detached(blank_app(false));
-    plinth.restore_windows(&others);
-    assert_eq!(root(&mut plinth, a), others.first().cloned());
-    assert!(plinth.settle_for_test().0.is_empty());
-
-    // 第一个窗口开着别的目录：其余的各开一个窗口，最后切回第一个窗口。
-    let mut plinth = Plinth::new(None, None);
-    let a = plinth.add_detached(app_with(&first, false));
-    plinth.restore_windows(&others);
-    let (requests, _) = plinth.settle_for_test();
-    assert_eq!(
-        requests,
-        [Request::RestoreWindow(others[0].clone()), Request::Focus(a)]
+    // 下次启动只打开空白文稿，保留此前的目录记录供旧版本读取。
+    let mut editor = Editor::default();
+    let state = State::load_from(&state_path);
+    let (problems, _) = crate::open_launch_targets(
+        &mut editor,
+        &crate::cli::Args::default(),
+        &Config::default(),
+        &state,
+        None,
     );
+    assert!(problems.is_empty());
+    assert!(editor.root().is_none());
+    assert_eq!(editor.documents.len(), 1);
+    assert!(editor.active().unwrap().path.is_none());
+    assert_eq!(state.others, others);
     let _ = std::fs::remove_dir_all(&first);
     let _ = std::fs::remove_dir_all(&second);
     let _ = std::fs::remove_file(&state_path);
@@ -435,7 +439,7 @@ fn dragging_tabs_outside_window_detaches_to_new_window_or_transfers_to_other_win
 }
 
 #[test]
-fn files_opened_from_outside_get_their_own_tab_and_never_replace_the_workspace() {
+fn files_opened_from_outside_never_mount_remembered_folders() {
     let ws = plinth_config::files::canonicalize(sample_folder("external-open-ws")).unwrap();
     let vault = plinth_config::files::canonicalize(sample_folder("external-open-vault")).unwrap();
     let loose = plinth_config::files::canonicalize(sample_folder("external-open-loose")).unwrap();
@@ -466,8 +470,12 @@ fn files_opened_from_outside_get_their_own_tab_and_never_replace_the_workspace()
     plinth.set_active(key);
     plinth.settle_for_test();
 
-    // 不属于任何工作区的文件：在当前窗口新开一个标签，原来的文件仍然开着。
-    assert_eq!(plinth.window_for_test(&[target(&outside)]), Ok(key));
+    // 外部打开命令在新标签中打开文件，保留当前文稿。
+    use crate::plinth::ExternalOpenPlan;
+    assert_eq!(
+        plinth.external_open_plan_for_test(&[target(&outside)]),
+        ExternalOpenPlan::NewWindow
+    );
     plinth.app(key).open_files(&[target(&outside)]);
     let paths: Vec<_> = (plinth.app(key).editor.tabs().iter())
         .filter_map(|d| d.path.clone())
@@ -478,12 +486,14 @@ fn files_opened_from_outside_get_their_own_tab_and_never_replace_the_workspace()
     );
     assert_eq!(plinth.app(key).editor.root(), Some(ws.as_path()));
 
-    // 属于另一个已记录工作区的文件：不替换当前窗口的工作区，交给新窗口。
+    // 即使历史记录中有另一个目录，也仅打开文件。
     assert_eq!(
-        plinth.window_for_test(&[target(&note)]),
-        Err(Some(vault.clone()))
+        plinth.external_open_plan_for_test(&[target(&note)]),
+        ExternalOpenPlan::NewWindow
     );
+    plinth.app(key).open_files(&[target(&note)]);
     assert_eq!(plinth.app(key).editor.root(), Some(ws.as_path()));
+    assert!(plinth.app(key).has_open_document(&note));
 
     for path in [ws, vault, loose] {
         let _ = std::fs::remove_dir_all(path);
@@ -491,7 +501,7 @@ fn files_opened_from_outside_get_their_own_tab_and_never_replace_the_workspace()
 }
 
 #[test]
-fn a_dropped_file_waits_for_the_workspace_switch_before_opening() {
+fn a_dropped_file_preserves_dirty_documents_without_a_workspace_switch() {
     let ws = plinth_config::files::canonicalize(sample_folder("deferred-open-ws")).unwrap();
     let vault = plinth_config::files::canonicalize(sample_folder("deferred-open-vault")).unwrap();
     let draft = ws.join("draft.md");
@@ -513,30 +523,26 @@ fn a_dropped_file_waits_for_the_workspace_switch_before_opening() {
     plinth.set_active(key);
     plinth.settle_for_test();
 
-    // 旧工作区有未保存的修改：先问，问完之前不在旧工作区里打开目标文件。
     plinth.app(key).drop_plain(&note, None);
-    assert!(plinth.app(key).closing.prompt.is_some());
-    assert_eq!(plinth.app(key).editor.root(), Some(ws.as_path()));
-    assert!(
-        (plinth.app(key).editor.documents.iter()).all(|d| d.path.as_deref() != Some(&note)),
-        "目标文件没有提前开在旧工作区里"
-    );
-
-    // 选了不保存：切换完成后目标文件才打开，不会被切换关掉。
-    plinth.app(key).answer_save_prompt(SaveChoice::Discard);
-    assert_eq!(plinth.app(key).editor.root(), Some(vault.as_path()));
+    let app = plinth.app(key);
+    assert!(app.closing.prompt.is_none());
+    assert_eq!(app.editor.root(), Some(ws.as_path()));
     assert_eq!(
-        plinth.app(key).editor.active().and_then(|d| d.path.clone()),
-        Some(note.clone())
+        app.editor.active().and_then(|d| d.path.as_ref()),
+        Some(&note)
     );
-
-    // 取消时不留下待打开的文件。
-    plinth.app(key).run(Command::Insert("x".into()));
-    plinth.app(key).drop_plain(&draft, None);
-    if plinth.app(key).closing.prompt.is_some() {
-        plinth.app(key).answer_save_prompt(SaveChoice::Cancel);
-        assert!(plinth.app(key).closing.pending_open.is_none());
-    }
+    let previous = app
+        .editor
+        .documents
+        .iter()
+        .find(|doc| doc.path.as_ref() == Some(&draft))
+        .unwrap();
+    assert!(previous.is_dirty());
+    assert_eq!(
+        previous.text_range(0, usize::MAX).as_deref(),
+        Some("未保存 # Draft\n")
+    );
+    assert_eq!(std::fs::read(&draft).unwrap(), b"# Draft\n");
 
     for path in [ws, vault] {
         let _ = std::fs::remove_dir_all(path);
@@ -546,6 +552,10 @@ fn a_dropped_file_waits_for_the_workspace_switch_before_opening() {
 #[test]
 fn nested_folders_are_not_opened_in_two_windows_at_once() {
     let (mut plinth, a, b, dir) = two_windows("windows-nested");
+    plinth
+        .app(b)
+        .open_folder_now(&sample_folder("windows-nested-b"));
+    let original = plinth.app(b).editor.root().unwrap().to_owned();
     plinth.settle_for_test();
     let src = plinth_config::files::canonicalize(dir.join("src")).unwrap();
     let parent = plinth_config::files::canonicalize(&dir).unwrap();
@@ -557,7 +567,7 @@ fn nested_folders_are_not_opened_in_two_windows_at_once() {
         plinth.app(b).switch_folder(folder);
         let (requests, _) = plinth.settle_for_test();
         assert_eq!(requests, [Request::Overlapping(a, folder.to_path_buf())]);
-        assert!(plinth.app(b).editor.root().is_none(), "不在这里再开一份");
+        assert_eq!(plinth.app(b).editor.root(), Some(original.as_path()));
     }
 
     // 应用层处理该请求：切到那个窗口，并在其中提示。

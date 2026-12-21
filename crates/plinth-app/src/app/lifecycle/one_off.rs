@@ -31,7 +31,7 @@ pub struct OneOff {
     /// `--wait` 等待的标签；标签全部关闭后退出。
     pub waiting: Option<HashSet<DocumentId>>,
     /// 等待的标签已全部关闭、退出尚未开始：处理完当前事件后退出（见 [`App::finish_waiting`]）。
-    waited: bool,
+    pub(in crate::app) waited: bool,
     /// 正在后台读取的标准输入：标签对应的文档，以及接收各段内容的通道。
     ///
     /// 读取结束（或无法继续读取）后置为 `None`。

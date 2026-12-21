@@ -110,7 +110,7 @@ fn the_pdf_place_is_restored_with_the_session() {
     let mut next = blank_app(false);
     next.state = app.state.clone();
     next.preview.pdf.zoom = 1.5;
-    next.open_path(&dir);
+    next.open_folder_now(&dir);
     next.open_path(&path);
     settle(&mut next);
     assert!(
@@ -129,7 +129,7 @@ fn the_pdf_place_is_restored_with_the_session() {
     let mut short = blank_app(false);
     short.state = app.state.clone();
     short.state.set_session(session);
-    short.open_path(&dir);
+    short.open_folder_now(&dir);
     short.open_path(&path);
     settle(&mut short);
     assert_eq!(short.preview.pdf.scroll, 0.0);

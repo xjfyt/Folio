@@ -1,191 +1,121 @@
 use super::*;
-use plinth_config::Tab;
+use plinth_config::{Session, StartupBehavior, State, Tab};
 
 #[test]
-fn startup_behavior_controls_launch_targets_and_default_folder() {
-    use plinth_config::{Config, Session, StartupBehavior, State};
-    use plinth_editor::Editor;
-
-    let base = search_folder("startup-behavior");
-    let ws = base.join("ws");
-    let default_dir = base.join("default-dir");
-    let backup = base.join("backups");
-    std::fs::create_dir_all(&ws).unwrap();
-    std::fs::create_dir_all(&default_dir).unwrap();
-    std::fs::create_dir_all(&backup).unwrap();
-
-    let saved_note = ws.join("saved.md");
-    std::fs::write(&saved_note, "# Saved Note\n").unwrap();
-    let canon_ws = plinth_config::files::canonicalize(&ws).unwrap();
-    let canon_note = plinth_config::files::canonicalize(&saved_note).unwrap();
-    let canon_default = plinth_config::files::canonicalize(&default_dir).unwrap();
-
+fn startup_creates_an_editable_document_even_with_legacy_state() {
+    let base = search_folder("document-startup");
+    let dir = plinth_config::files::canonicalize(&base).unwrap();
+    let note = dir.join("saved.md");
+    std::fs::write(&note, "# Saved\n").unwrap();
     let mut state = State::default();
-    state.register_notebook(&canon_ws);
-    state.last = Some(canon_ws.clone());
+    state.register_notebook(&dir);
+    state.last = Some(dir.clone());
+    state.others.push(dir.clone());
+    state.folderless_session = Some(Session {
+        tabs: vec![Tab::File(note.clone())],
+        readonly_all: true,
+        ..Session::default()
+    });
     state.set_session(Session {
-        folder: canon_ws.clone(),
-        tabs: vec![Tab::File(canon_note.clone())],
+        folder: dir.clone(),
+        tabs: vec![Tab::File(note.clone())],
         active: Some(0),
         ..Session::default()
     });
-
-    let empty_args = crate::cli::Args::default();
-
-    // 1. Default (RestoreFilesAndFolders): restores last folder and saved files.
-    let mut editor = Editor::default();
-    let (problems, _) = crate::open_launch_targets(
-        &mut editor,
-        &empty_args,
-        &Config::default(),
-        &state,
-        Some(&backup),
-    );
-    assert!(problems.is_empty(), "{problems:?}");
-    assert_eq!(editor.root(), Some(canon_ws.as_path()));
-    assert_eq!(editor.documents.len(), 1);
-    assert_eq!(
-        editor.documents[0].path.as_deref(),
-        Some(canon_note.as_path())
-    );
-
-    // 2. RestoreFilesAndFolders with empty saved tabs leaves documents empty so the new tab opens.
-    let mut empty_tabs_state = state.clone();
-    empty_tabs_state.set_session(Session {
-        folder: canon_ws.clone(),
-        tabs: Vec::new(),
-        ..Session::default()
-    });
-    let mut home_app = blank_app(false);
-    home_app.panels.sidebar.legacy_chrome = false;
-    home_app.state = empty_tabs_state.clone();
-    crate::open_launch_targets(
-        &mut home_app.editor,
-        &empty_args,
-        &Config::default(),
-        &home_app.state,
-        Some(&backup),
-    );
-    assert!(home_app.editor.documents.is_empty());
-    home_app.ensure_default_home_tab();
-    assert_eq!(
-        home_app.editor.active().and_then(|d| d.reading.as_ref()),
-        Some(&plinth_editor::Reading::NewTab)
-    );
-
-    // 3. RestoreFolders: reopens folder without saved file tabs, showing the new tab when no dirty backup exists.
-    let restore_folders_cfg = Config {
-        startup_behavior: Some(StartupBehavior::RestoreFolders),
-        ..Config::default()
-    };
-    let mut folders_only = blank_app(false);
-    folders_only.panels.sidebar.legacy_chrome = false;
-    folders_only.state = state.clone();
-    crate::open_launch_targets(
-        &mut folders_only.editor,
-        &empty_args,
-        &restore_folders_cfg,
-        &folders_only.state,
-        Some(&backup),
-    );
-    assert_eq!(folders_only.editor.root(), Some(canon_ws.as_path()));
-    assert!(folders_only.editor.documents.is_empty());
-    folders_only.ensure_default_home_tab();
-    assert_eq!(
-        folders_only
-            .editor
-            .active()
-            .and_then(|d| d.reading.as_ref()),
-        Some(&plinth_editor::Reading::NewTab)
-    );
-
-    // RestoreFolders still restores hot-exit untitled backups when present.
-    let mut dirty_app = app_with(&canon_note, false);
-    dirty_app.config.auto_save = Some(plinth_config::AutoSave::Off);
-    dirty_app.backup.root = Some(backup.clone());
-    dirty_app.new_file();
-    dirty_app.run(Command::Insert("hot exit draft".into()));
-    dirty_app.finish_live_edit();
-    dirty_app.request_quit();
-    dirty_app.save_session();
-    let dirty_state = dirty_app.state.clone();
-    drop(dirty_app);
-
-    let mut restored_hot_exit = Editor::default();
-    let (_, _) = crate::open_launch_targets(
-        &mut restored_hot_exit,
-        &empty_args,
-        &restore_folders_cfg,
-        &dirty_state,
-        Some(&backup),
-    );
-    assert_eq!(restored_hot_exit.root(), Some(canon_ws.as_path()));
-    assert!(restored_hot_exit.documents.iter().any(|doc| {
-        doc.path.is_none()
-            && doc
-                .text()
-                .rope()
-                .is_some_and(|r| r.to_string().contains("hot exit draft"))
-    }));
-    assert!(
-        !restored_hot_exit
-            .documents
-            .iter()
-            .any(|doc| doc.path.as_deref() == Some(canon_note.as_path()))
-    );
-
-    // 4. Show the start page without creating a draft or opening a workspace.
-    let config_path = base.join("config.json");
-    std::fs::write(&config_path, r#"{"editor":{"startupBehavior":"new-file"}}"#).unwrap();
-    let (start_cfg, warnings) = Config::load_from(&config_path);
-    assert!(warnings.is_empty(), "{warnings:?}");
-    assert_eq!(
-        start_cfg.effective_startup_behavior(),
-        StartupBehavior::StartPage
-    );
-    let mut start_editor = Editor::default();
-    crate::open_launch_targets(&mut start_editor, &empty_args, &start_cfg, &state, None);
-    assert!(start_editor.workspace.is_none());
-    assert!(start_editor.documents.is_empty());
-
-    // 5. The start page can open the default folder in the sidebar.
-    let start_with_dir_cfg = Config {
-        startup_behavior: Some(StartupBehavior::StartPage),
-        default_file_location: Some(canon_default.to_string_lossy().into_owned()),
-        ..Config::default()
-    };
-    let mut default_loc_editor = Editor::default();
-    crate::open_launch_targets(
-        &mut default_loc_editor,
-        &empty_args,
-        &start_with_dir_cfg,
-        &state,
+    for mode in [
         None,
+        Some(StartupBehavior::RestoreFilesAndFolders),
+        Some(StartupBehavior::RestoreFolders),
+        Some(StartupBehavior::StartPage),
+    ] {
+        let mut app = blank_app(false);
+        app.panels.sidebar.legacy_chrome = false;
+        app.config.startup_behavior = mode;
+        app.config.default_file_location = Some(dir.display().to_string());
+        let (problems, _) = crate::open_launch_targets(
+            &mut app.editor,
+            &crate::cli::Args::default(),
+            &app.config,
+            &state,
+            None,
+        );
+        assert!(problems.is_empty());
+        app.ensure_default_home_tab();
+        app.relayout();
+        assert!(app.editor.workspace.is_none());
+        assert_eq!(app.editor.documents.len(), 1);
+        let doc = app.editor.active().unwrap();
+        assert!(doc.path.is_none() && doc.reading.is_none() && !doc.is_dirty());
+        assert_eq!(doc.text().end_pos(), 0);
+        assert!(app.markdown_live());
+        assert!(app.live_caret_shown());
+        app.panels.sidebar.visible = true;
+        app.close_tab(0);
+        assert!(app.sidebar_open() && app.markdown_live());
+        assert_eq!(app.editor.tab_count(), 1);
+        app.run(Command::Insert("中文".into()));
+        assert_eq!(
+            app.editor
+                .active()
+                .unwrap()
+                .text_range(0, usize::MAX)
+                .as_deref(),
+            Some("中文")
+        );
+        app.new_tab();
+        assert_eq!(app.editor.tab_count(), 2);
+        assert!(app.markdown_live());
+        assert_eq!(app.editor.active().unwrap().text().end_pos(), 0);
+    }
+    assert!(!dir.join("Welcome.md").exists());
+    assert!(!dir.join(".plinth").exists());
+    assert_eq!(std::fs::read(&note).unwrap(), b"# Saved\n");
+
+    let mut editor = Editor::default();
+    let args =
+        crate::cli::parse([dir.clone().into_os_string(), note.clone().into_os_string()]).unwrap();
+    let (problems, _) =
+        crate::open_launch_targets(&mut editor, &args, &Config::default(), &state, None);
+    assert!(problems.is_empty());
+    assert!(editor.root().is_none());
+    assert_eq!(editor.documents.len(), 1);
+    assert_eq!(editor.active().unwrap().path.as_ref(), Some(&note));
+    let _ = std::fs::remove_dir_all(base);
+}
+
+#[test]
+fn startup_recovers_only_unsaved_changes() {
+    let dir = search_folder("document-startup-draft");
+    let saved = dir.join("saved.md");
+    let backup = dir.join("backups");
+    std::fs::write(&saved, "# Original\n").unwrap();
+    let mut app = blank_app(false);
+    app.backup.root = Some(backup.clone());
+    app.config.auto_save = Some(plinth_config::AutoSave::Off);
+    app.open_path(&saved);
+    app.new_file();
+    app.run(Command::Insert("待恢复".into()));
+    app.finish_live_edit();
+    app.request_quit();
+    app.save_session();
+    let state = app.state.clone();
+    drop(app);
+
+    let mut editor = Editor::default();
+    let (problems, restored) = crate::open_launch_targets(
+        &mut editor,
+        &crate::cli::Args::default(),
+        &Config::default(),
+        &state,
+        Some(&backup),
     );
-    assert_eq!(default_loc_editor.root(), Some(canon_default.as_path()));
-    assert!(default_loc_editor.documents.is_empty());
-
-    // 6. Legacy restore_folder: false falls back to the start page.
-    let legacy_cfg = Config {
-        restore_folder: Some(false),
-        ..Config::default()
-    };
-    let mut legacy_editor = Editor::default();
-    crate::open_launch_targets(&mut legacy_editor, &empty_args, &legacy_cfg, &state, None);
-    assert!(legacy_editor.workspace.is_none());
-    assert!(legacy_editor.documents.is_empty());
-
-    // 7. Explicit CLI target overrides the start page.
-    let cli_args = crate::cli::parse([canon_note.clone().into_os_string()]).unwrap();
-    let mut cli_editor = Editor::default();
-    crate::open_launch_targets(&mut cli_editor, &cli_args, &start_cfg, &state, None);
-    assert_eq!(cli_editor.root(), Some(canon_ws.as_path()));
-    assert!(
-        cli_editor
-            .documents
-            .iter()
-            .any(|doc| doc.path.as_deref() == Some(canon_note.as_path()))
-    );
-
-    let _ = std::fs::remove_dir_all(&base);
+    assert!(problems.is_empty());
+    assert!(editor.root().is_none());
+    assert_eq!(editor.documents.len(), 1);
+    let doc = editor.active().unwrap();
+    assert!(doc.path.is_none() && doc.is_dirty());
+    assert_eq!(doc.text_range(0, usize::MAX).as_deref(), Some("待恢复"));
+    assert_eq!(std::fs::read(&saved).unwrap(), b"# Original\n");
+    drop(restored);
+    let _ = std::fs::remove_dir_all(dir);
 }

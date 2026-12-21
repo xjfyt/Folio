@@ -126,14 +126,10 @@ pub enum Request {
     SettingsReleaseNotes,
     /// Open a workspace settings file in the editor window that opened Settings.
     SettingsOpenFile(PathBuf),
-    /// 启动时为上次开着的目录新建窗口：用该目录记下的大小和位置，不相对当前窗口错开。
-    RestoreWindow(PathBuf),
     /// 把这个窗口切到前台（它开着要打开的目录）。
     Focus(WindowKey),
     /// 要打开的目录 `.1` 与窗口 `.0` 开着的目录互相包含：把该窗口切到前台并在其中说明。
     Overlapping(WindowKey, PathBuf),
-    /// 把外部或拖入的文件交由已开着其所属工作区的窗口打开并切到前台。
-    OpenFileIn(WindowKey, PathBuf),
     /// 在新建的无工作区窗口里打开文件（文件树右键「在新窗口打开」）。
     OpenFileInNewWindow(PathBuf),
     /// 文件或目录从 `.0` 移到了 `.1`（在一个窗口剪切、到另一个窗口粘贴）：各窗口里打开的
@@ -304,17 +300,6 @@ impl Shared {
         found.map(|(key, _)| *key)
     }
 
-    /// 开着包含 `path` 的目录的窗口；有几个时（嵌套的目录）取最里面的一个。
-    pub fn window_containing(&self, path: &Path) -> Option<WindowKey> {
-        let roots = self.roots.borrow();
-        let inside = roots.iter().filter(|(_, root)| {
-            path.starts_with(root)
-                || plinth_config::files::canonicalize(root).is_ok_and(|r| path.starts_with(r))
-        });
-        let deepest = inside.max_by_key(|(_, root)| root.components().count());
-        deepest.map(|(key, _)| *key)
-    }
-
     /// 是否还有别的窗口。
     pub fn others(&self) -> bool {
         self.count.get() > 1
@@ -476,37 +461,6 @@ impl Plinth {
             });
         });
         self.launches = listener.map(|listener| (listener, lock));
-    }
-
-    /// 启动时把上次退出时其他窗口开着的目录 `folders` 也各开一个窗口（还在的），最后把第一个
-    /// 窗口（上次的当前窗口）切回前台。
-    ///
-    /// 第一个窗口在开始页上时（上次的当前窗口没开目录），第一个目录就开在它里面，不多留一个空
-    /// 窗口。新窗口在事件循环开始以后建。
-    pub fn restore_windows(&mut self, folders: &[PathBuf]) {
-        let Some(slot) = self.windows.first_mut() else {
-            return;
-        };
-        let first = slot.key;
-        let root = slot.app.editor.root().map(Path::to_path_buf);
-        let mut folders = folders
-            .iter()
-            .filter(|f| plinth_backend::fs::is_dir(f) && Some(*f) != root.as_ref())
-            .peekable();
-        if root.is_none()
-            && let Some(folder) = folders.next()
-        {
-            let restore_files = slot.app.config.effective_startup_behavior()
-                == plinth_config::StartupBehavior::RestoreFilesAndFolders;
-            slot.app.open_folder_now_with(folder, restore_files);
-        }
-        if folders.peek().is_none() {
-            return;
-        }
-        for folder in folders {
-            self.shared.request(Request::RestoreWindow(folder.clone()));
-        }
-        self.shared.request(Request::Focus(first));
     }
 
     /// 为下一个窗口取一个编号和发事件用的代理；建好 [`App`] 以后用 [`Plinth::add`] 加进来。
@@ -832,7 +786,7 @@ impl Plinth {
                         self.new_window_for_file(event_loop, &file);
                     }
                     Request::NewWindow(folder) => {
-                        self.new_window(event_loop, folder, None, true);
+                        self.new_window_at(event_loop, folder, None, None, true);
                     }
                     Request::OpenStandaloneFile(path) => {
                         self.open_standalone_file(event_loop, path);
@@ -887,13 +841,6 @@ impl Plinth {
                             app.open_path(&path);
                         }
                     }
-                    Request::RestoreWindow(folder) => {
-                        let restore_files = self.windows.first().is_none_or(|slot| {
-                            slot.app.config.effective_startup_behavior()
-                                == plinth_config::StartupBehavior::RestoreFilesAndFolders
-                        });
-                        self.new_window_with(event_loop, Some(folder), None, false, restore_files);
-                    }
                     Request::Focus(key) => {
                         let need_activation = self
                             .by_key(key)
@@ -915,7 +862,7 @@ impl Plinth {
                         self.active = Some(key);
                     }
                     Request::OpenFileInNewWindow(path) => {
-                        if let Some(key) = self.new_window(event_loop, None, None, true)
+                        if let Some(key) = self.new_window_at(event_loop, None, None, None, false)
                             && let Some(app) = self.by_key(key)
                         {
                             let target = Target {
@@ -930,34 +877,6 @@ impl Plinth {
                         if let Some(app) = self.by_key(key) {
                             app.raise();
                             app.warn_overlapping_folder(&folder);
-                        }
-                        self.active = Some(key);
-                    }
-                    Request::OpenFileIn(key, path) => {
-                        let need_activation = self
-                            .by_key(key)
-                            .is_some_and(|app| app.is_wayland_window() && !app.window.focused);
-                        let target = Target {
-                            path,
-                            line: None,
-                            col: None,
-                        };
-                        if need_activation
-                            && let Some(source) = self.active_key()
-                            && self.request_wayland_activation(
-                                source,
-                                #[cfg(all(unix, not(target_os = "macos")))]
-                                ActivationTarget::Window(key),
-                            )
-                        {
-                            self.active = Some(key);
-                            if let Some(app) = self.by_key(key) {
-                                app.open_files(&[target]);
-                            }
-                            continue;
-                        }
-                        if let Some(app) = self.by_key(key) {
-                            app.open_files(&[target]);
                         }
                         self.active = Some(key);
                     }
@@ -984,7 +903,7 @@ impl Plinth {
         }
         // 不带目标再次启动：macOS 上切到当前窗口，与点击程序坞图标相同；其他系统上新建窗口。
         if launch.targets.is_empty() && !cfg!(target_os = "macos") {
-            self.new_window(event_loop, None, launch.token, true);
+            self.new_window_at(event_loop, None, launch.token, None, true);
             if let Some(app) = self.active_key().and_then(|key| self.by_key(key)) {
                 app.raise();
             }
@@ -1017,7 +936,7 @@ impl Plinth {
         targets: &[Target],
         mut token: Option<String>,
     ) {
-        // Finder 一次交来的文件可能分属不同工作区，不能让第一篇决定所有文件的去向。
+        // 纯净窗口每个窗口只显示一篇文稿。
         if targets.len() > 1
             && self.active_external_file_open() == plinth_config::ExternalFileOpen::Standalone
             && targets.iter().all(|t| !plinth_backend::fs::is_dir(&t.path))
@@ -1029,9 +948,12 @@ impl Plinth {
         }
         let key = match self.external_open_plan(targets) {
             standalone::ExternalOpenPlan::ExistingWindow(key) => key,
-            standalone::ExternalOpenPlan::NewWindow(folder) => {
-                self.new_window(event_loop, folder, token.take(), true);
-                let Some(key) = self.active_key() else {
+            standalone::ExternalOpenPlan::NewWindow => {
+                let draft = targets
+                    .iter()
+                    .all(|target| plinth_backend::fs::is_dir(&target.path));
+                let Some(key) = self.new_window_at(event_loop, None, token.take(), None, draft)
+                else {
                     return;
                 };
                 key
@@ -1060,110 +982,13 @@ impl Plinth {
         }
     }
 
-    /// 从已有窗口或磁盘状态中查找包含 `file` 的已记录工作区目录。
-    fn recorded_workspace_for(&self, file: &Path) -> Option<PathBuf> {
-        if let Some(key) = self.active_key()
-            && let Some(slot) = self.windows.iter().find(|s| s.key == key)
-            && let Some(root) = slot.app.state.recorded_workspace_for(file)
-        {
-            return Some(root);
-        }
-        for slot in &self.windows {
-            if let Some(root) = slot.app.state.recorded_workspace_for(file) {
-                return Some(root);
-            }
-        }
-        self.template
-            .as_ref()
-            .and_then(|t| t.state_path.as_deref())
-            .map(State::load_from)
-            .and_then(|s| s.recorded_workspace_for(file))
-    }
-
-    /// 选出打开 `targets` 的窗口：有目录的切到开着它的窗口；只有文件的，交给开着它所在目录的
-    /// 窗口，否则查找是否属于已记录的工作区；没有时交给当前窗口（在新标签里打开），不打开文件
-    /// 所在的目录；没有目标时是当前窗口。
-    ///
-    /// 都没有时，有停在开始页上的空窗口就用它，在里面打开目录；否则返回 `Err(目录)`，由调用方
-    /// 新建窗口。外部唤起从不替换用户正在用的窗口里开着的目录。
-    fn window_for(&mut self, targets: &[Target]) -> Result<WindowKey, Option<PathBuf>> {
-        let folder = targets
-            .iter()
-            .find(|t| plinth_backend::fs::is_dir(&t.path))
-            .map(|t| t.path.clone());
-        let file = targets
-            .iter()
-            .find(|t| !plinth_backend::fs::is_dir(&t.path))
-            .map(|t| t.path.clone());
-        let key = match (&folder, &file) {
-            (Some(folder), _) => self.shared.window_with(folder, None).or_else(|| {
-                let canon = plinth_config::files::canonicalize(folder).unwrap_or(folder.clone());
-                let key = self.shared.window_overlapping(&canon, None)?;
-                if let Some(app) = self.by_key(key) {
-                    app.warn_overlapping_folder(&canon);
-                }
-                Some(key)
-            }),
-            (None, Some(file)) => {
-                if let Some(key) = self.shared.window_containing(file) {
-                    Some(key)
-                } else if let Some(ws_root) = self.recorded_workspace_for(file) {
-                    if let Some(key) = self.shared.window_with(&ws_root, None) {
-                        Some(key)
-                    } else if let Some(key) = self.blank_window() {
-                        if let Some(app) = self.by_key(key) {
-                            app.open_folder_now(&ws_root);
-                        }
-                        Some(key)
-                    } else {
-                        return Err(Some(ws_root));
-                    }
-                } else {
-                    self.active_key()
-                }
-            }
-            (None, None) => self.active_key(),
-        };
-        if let Some(key) = key {
-            return Ok(key);
-        }
-        if let Some(key) = self.blank_window() {
-            if let (Some(folder), Some(app)) = (&folder, self.by_key(key)) {
-                app.open_folder_now(folder);
-            }
-            return Ok(key);
-        }
-        Err(folder)
-    }
-
-    /// 在新窗口里打开文件 `file` 时用哪个窗口：开着包含它的目录的窗口直接用（`Ok`）；否则
-    /// 返回 `Err(目录)`，新建窗口并打开该文件所属的已记录工作区（没有时不开目录）。
-    fn file_window_plan(&self, file: &Path) -> Result<WindowKey, Option<PathBuf>> {
-        if let Some(key) = self.shared.window_containing(file) {
-            return Ok(key);
-        }
-        let folder = self.recorded_workspace_for(file);
-        match folder
-            .as_deref()
-            .and_then(|f| self.shared.window_with(f, None))
-        {
-            Some(key) => Ok(key),
-            None => Err(folder),
-        }
-    }
-
-    /// 「在新窗口打开」的目标是文件（如 `Ctrl+R` 里按 `Alt+Enter`）：按 [`Self::file_window_plan`]
-    /// 选窗口，再在其中打开该文件，不把文件当作目录打开。
+    /// 在新窗口打开文件，已经有修改的同一文档优先回到原窗口。
     fn new_window_for_file(&mut self, event_loop: &ActiveEventLoop, file: &Path) {
-        let key = match self.file_window_plan(file) {
-            Ok(key) => key,
-            Err(folder) => {
-                self.new_window(event_loop, folder, None, true);
-                let Some(key) = self.active_key() else {
-                    return;
-                };
-                key
-            }
+        let Some(key) = self
+            .window_with_document(file)
+            .or_else(|| self.new_window_at(event_loop, None, None, None, false))
+        else {
+            return;
         };
         self.active = Some(key);
         let target = Target {
@@ -1176,84 +1001,15 @@ impl Plinth {
         }
     }
 
-    /// 停在开始页上、什么都没开（没有目录也没有标签）的窗口，当前窗口优先；没有时返回 `None`。
-    fn blank_window(&self) -> Option<WindowKey> {
-        let active = self.active_key();
-        let blank = |slot: &&Slot| {
-            !slot.app.window.standalone_doc
-                && slot.app.editor.root().is_none()
-                && slot.app.editor.documents.is_empty()
-        };
-        let blanks = self.windows.iter().filter(blank);
-        blanks
-            .min_by_key(|slot| Some(slot.key) != active)
-            .map(|slot| slot.key)
-    }
-
-    /// 新建一个窗口；带 `folder` 时在里面打开它。
-    ///
-    /// 目录已经开在某个窗口里时切到那个窗口；关着的窗口（macOS 上关掉了最后一个窗口）先拿来用。
-    /// 当前窗口处于全屏时，新窗口同样进入全屏。`cascade` 为真时新窗口相对当前窗口往右下错开，
-    /// 否则用目录记下的大小和位置。`token` 同 [`Self::open_targets`]。
-    fn new_window(
-        &mut self,
-        event_loop: &ActiveEventLoop,
-        folder: Option<PathBuf>,
-        token: Option<String>,
-        cascade: bool,
-    ) -> Option<WindowKey> {
-        self.new_window_with(event_loop, folder, token, cascade, true)
-    }
-
-    fn new_window_with(
-        &mut self,
-        event_loop: &ActiveEventLoop,
-        folder: Option<PathBuf>,
-        token: Option<String>,
-        cascade: bool,
-        restore_saved_files: bool,
-    ) -> Option<WindowKey> {
-        self.new_window_at(
-            event_loop,
-            folder,
-            token,
-            cascade,
-            None,
-            restore_saved_files,
-        )
-    }
-
+    /// 用户新建窗口时直接进入文稿。打开文件或拖移标签的窗口先留空，以免多出一个标签。
     fn new_window_at(
         &mut self,
         event_loop: &ActiveEventLoop,
         folder: Option<PathBuf>,
         token: Option<String>,
-        cascade: bool,
         explicit_position: Option<(f64, f64)>,
-        restore_saved_files: bool,
+        draft: bool,
     ) -> Option<WindowKey> {
-        let folder = folder.map(|f| plinth_config::files::canonicalize(&f).unwrap_or(f));
-        if let Some(key) = folder
-            .as_ref()
-            .and_then(|f| self.shared.window_with(f, None))
-        {
-            if let Some(app) = self.by_key(key) {
-                app.set_activation(token);
-                app.raise();
-            }
-            return Some(key);
-        }
-        if let Some(folder) = &folder
-            && let Some(key) = self.shared.window_overlapping(folder, None)
-        {
-            if let Some(app) = self.by_key(key) {
-                app.set_activation(token);
-                app.raise();
-                app.warn_overlapping_folder(folder);
-            }
-            self.active = Some(key);
-            return Some(key);
-        }
         let Some(template) = self.template.clone() else {
             if let Some(app) = self.active_key().and_then(|key| self.by_key(key)) {
                 app.flash(plinth_i18n::t!("cmd-one-off-no-new-window"));
@@ -1272,8 +1028,12 @@ impl Plinth {
             .map(|s| s.key);
         if let Some(key) = hidden {
             if let Some(app) = self.by_key(key) {
-                if let Some(folder) = &folder {
-                    app.open_folder_now_with(folder, restore_saved_files);
+                app.show_window();
+                if draft {
+                    app.ensure_default_home_tab();
+                }
+                if let Some(folder) = folder {
+                    app.browse_folder(folder);
                 }
                 app.set_activation(token);
                 app.raise();
@@ -1292,7 +1052,7 @@ impl Plinth {
             let app = &slot.app;
             let from = explicit_position
                 .map(|pos| (pos, app.window_bounds().map_or(1.0, |b| b.scale)))
-                .or_else(|| app.cascade_from().filter(|_| cascade));
+                .or_else(|| app.cascade_from());
             Some((app.config.clone(), from, app.shared_glyphs()))
         });
         let (config, cascade, glyphs) = from.unwrap_or_default();
@@ -1317,8 +1077,11 @@ impl Plinth {
         self.add(key, app);
         self.active = Some(key);
         let app = self.by_key(key)?;
-        if let Some(folder) = &folder {
-            app.open_folder_now_with(folder, restore_saved_files);
+        if draft {
+            app.ensure_default_home_tab();
+        }
+        if let Some(folder) = folder {
+            app.browse_folder(folder);
         }
         app.set_activation(token);
         app.resumed(event_loop);
@@ -1341,7 +1104,7 @@ impl Plinth {
         if !eligible {
             return;
         }
-        let Some(to) = self.new_window(event_loop, None, None, true) else {
+        let Some(to) = self.new_window_at(event_loop, None, None, None, false) else {
             return;
         };
         if to != from
@@ -1377,7 +1140,7 @@ impl Plinth {
             return;
         }
         let pos = position.map(|(x, y)| (f64::from(x), f64::from(y)));
-        let Some(to) = self.new_window_at(event_loop, None, None, true, pos, false) else {
+        let Some(to) = self.new_window_at(event_loop, None, None, pos, false) else {
             return;
         };
         if to != from {
@@ -1424,7 +1187,7 @@ impl Plinth {
         if self
             .windows
             .iter()
-            .all(|slot| slot.app.window.standalone_doc)
+            .all(|slot| slot.app.window.standalone_doc || slot.app.editor.root().is_none())
         {
             return;
         }

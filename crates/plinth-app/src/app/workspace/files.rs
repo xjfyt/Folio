@@ -979,22 +979,42 @@ impl App {
         }
     }
 
-    /// 仅在没有可恢复的文稿时显示新标签页。
+    /// 普通窗口的空白页可立即输入，临时命令窗口仍按原定标签退出。
     pub(crate) fn ensure_default_home_tab(&mut self) {
         if !self.writing_workspace()
-            || self.editor.root().is_none()
-            || !self.editor.documents.is_empty()
+            || self.window.standalone_doc
+            || self.one_off.waiting.is_some()
+            || self.one_off.waited
         {
             return;
         }
-        self.editor.new_empty_tab(t!("workspace-new-tab"));
-        if self.focus == Focus::Tree {
+        if self.editor.documents.is_empty() {
+            if self.editor.root().is_some() {
+                self.editor.new_empty_tab(t!("workspace-new-tab"));
+            } else {
+                self.editor.new_untitled_note();
+            }
             self.focus = Focus::Editor;
+        }
+        if self.editor.active().is_some_and(|doc| {
+            doc.path.is_none()
+                && doc.title.is_none()
+                && !doc.is_dirty()
+                && doc.text().end_pos() == 0
+        }) && self.markdown_live()
+        {
+            self.start_live_editing();
+            self.reset_blink();
         }
     }
 
     /// 回到已有的新标签页，保留正在编辑的文稿。重复点击空白不会堆叠标签。
     pub(in crate::app) fn return_to_new_tab(&mut self) {
+        if self.document_sidebar() {
+            self.focus = Focus::Editor;
+            self.request_redraw();
+            return;
+        }
         if let Some(ws) = &mut self.editor.workspace {
             ws.select(None);
         }
@@ -1024,9 +1044,18 @@ impl App {
         self.new_tab_shown() || self.is_start_home()
     }
 
-    /// 打开一个新的空标签页（不新建磁盘文件，由编辑区显示快捷入口）。
+    /// 新标签是可直接输入的 Markdown 文稿。旧目录会话仍保留其原有的快捷入口。
     pub(in crate::app) fn new_tab(&mut self) {
         self.auto_save_active();
+        if self.writing_workspace() && self.editor.root().is_none() {
+            self.editor.new_untitled_note();
+            self.focus = Focus::Editor;
+            self.relayout();
+            self.start_live_editing();
+            self.reset_blink();
+            self.request_redraw();
+            return;
+        }
         self.editor.new_empty_tab(t!("workspace-new-tab"));
         self.focus = Focus::Editor;
         self.relayout();

@@ -254,7 +254,7 @@ fn cross_doc_copy_paste_recalculates_relative_links_and_copies_per_doc_assets() 
     std::fs::write(root.join("b/dst.md"), "").unwrap();
 
     let mut app = blank_app(false);
-    app.open_path(&root);
+    app.open_folder_now(&root);
     app.open_path(&root.join("a/sub/src.md"));
     settle(&mut app);
 
@@ -335,7 +335,7 @@ fn table_menu_copy_keeps_the_source_image_despite_a_namesake() {
     std::fs::write(target.join("map.png"), b"namesake").unwrap();
     std::fs::write(target.join("copy.md"), "").unwrap();
     let mut app = blank_app(false);
-    app.open_path(&root);
+    app.open_folder_now(&root);
     app.open_path(&source);
     paint(&mut app);
     app.set_preview_mode(PreviewMode::Preview);

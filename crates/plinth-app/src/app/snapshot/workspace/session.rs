@@ -76,12 +76,12 @@ fn session_is_saved_on_exit_and_restored_next_time() {
     assert!(!crate::open_session_folder(&mut editor, &gone));
     assert!(editor.workspace.is_none() && editor.documents.is_empty());
 
-    // 未打开目录就退出，下次启动仍是开始页（该目录的现场仍然保留，从最近列表打开时使用）。
+    // 普通文稿退出后保留旧版的目录恢复入口，但下次启动不会挂载这个目录。
     let mut app = blank_app(false);
     app.state.set_session(session.clone());
     app.state.last = Some(session.folder.clone());
     app.save_session();
-    assert!(app.state.last_session().is_none());
+    assert_eq!(app.state.last.as_deref(), Some(session.folder.as_path()));
     assert!(app.state.session_for(&session.folder).is_some());
 
     let _ = std::fs::remove_dir_all(&dir);

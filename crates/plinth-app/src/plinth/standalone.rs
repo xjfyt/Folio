@@ -19,8 +19,8 @@ use super::{Plinth, WindowKey};
 pub(crate) enum ExternalOpenPlan {
     /// 在已有窗口打开。
     ExistingWindow(WindowKey),
-    /// 新建常规工作区或空白窗口（可选带工作区目录）。
-    NewWindow(Option<PathBuf>),
+    /// 新建普通文稿窗口。
+    NewWindow,
     /// 按纯净独立文档窗口逐个打开外部单文件。
     Standalone,
 }
@@ -34,39 +34,34 @@ impl Plinth {
             .unwrap_or_default()
     }
 
-    /// 根据当前窗口状态与 `editor.externalFileOpen` 设置，计算外部唤起 `targets` 的路由方案。
-    pub(crate) fn external_open_plan(&mut self, targets: &[Target]) -> ExternalOpenPlan {
-        let has_dir = targets.iter().any(|t| plinth_backend::fs::is_dir(&t.path));
-        if targets.is_empty() || has_dir {
-            return match self.window_for(targets) {
-                Ok(key) => ExternalOpenPlan::ExistingWindow(key),
-                Err(folder) => ExternalOpenPlan::NewWindow(folder),
-            };
+    /// 已恢复的草稿可能是后台标签。重复打开同一路径时回到原文档，不以磁盘版本替换草稿。
+    pub(super) fn window_with_document(&self, file: &std::path::Path) -> Option<WindowKey> {
+        let path = plinth_editor::canonical_path(file);
+        self.windows
+            .iter()
+            .find(|slot| !slot.app.window.hidden && slot.app.has_open_document(&path))
+            .map(|slot| slot.key)
+    }
+
+    /// 仅依据已打开的文档和用户选定的窗口行为分配文件，不读取旧的目录注册表。
+    pub(crate) fn external_open_plan(&self, targets: &[Target]) -> ExternalOpenPlan {
+        if targets.is_empty() {
+            return self.active_key().map_or(
+                ExternalOpenPlan::NewWindow,
+                ExternalOpenPlan::ExistingWindow,
+            );
+        }
+        if targets.iter().any(|t| plinth_backend::fs::is_dir(&t.path)) {
+            return ExternalOpenPlan::NewWindow;
         }
 
         let first = &targets[0].path;
-        if let Some(key) = self.shared.window_containing(first) {
+        if let Some(key) = self.window_with_document(first) {
             return ExternalOpenPlan::ExistingWindow(key);
         }
 
         match self.active_external_file_open() {
-            ExternalFileOpen::Standalone => {
-                // 恢复出多份无目录草稿后，已打开的文件可能是普通窗口中的后台标签。
-                let path = plinth_editor::canonical_path(first);
-                if let Some(slot) = self.windows.iter().find(|s| {
-                    !s.app.window.hidden
-                        && !s.app.window.standalone_doc
-                        && s.app.has_open_document(&path)
-                }) {
-                    return ExternalOpenPlan::ExistingWindow(slot.key);
-                }
-                if let Some(ws_root) = self.recorded_workspace_for(first)
-                    && let Some(key) = self.shared.window_with(&ws_root, None)
-                {
-                    return ExternalOpenPlan::ExistingWindow(key);
-                }
-                ExternalOpenPlan::Standalone
-            }
+            ExternalFileOpen::Standalone => ExternalOpenPlan::Standalone,
             ExternalFileOpen::NewTab => {
                 let active = self.active_key();
                 if let Some(key) = active
@@ -82,17 +77,9 @@ impl Plinth {
                 {
                     return ExternalOpenPlan::ExistingWindow(key);
                 }
-                ExternalOpenPlan::NewWindow(None)
+                ExternalOpenPlan::NewWindow
             }
-            ExternalFileOpen::NewWindow => {
-                let ws = self.recorded_workspace_for(first);
-                if let Some(ws_root) = &ws
-                    && let Some(key) = self.shared.window_with(ws_root, None)
-                {
-                    return ExternalOpenPlan::ExistingWindow(key);
-                }
-                ExternalOpenPlan::NewWindow(ws)
-            }
+            ExternalFileOpen::NewWindow => ExternalOpenPlan::NewWindow,
         }
     }
     /// 在无侧栏、无标签栏、无状态栏的纯净独立窗口中打开单个文件；已打开同一文件的独立窗口直接聚焦。

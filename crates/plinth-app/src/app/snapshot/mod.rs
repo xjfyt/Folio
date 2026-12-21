@@ -184,17 +184,18 @@ fn restore_default_keys() {
     crate::keymap::install(&Default::default());
 }
 
-/// 打开 `path`（目录或文件），按给定主题准备好一个画进内存的界面。
-///
-/// `path` 为文件时，按命令行打开文件的流程先打开其所在目录，再打开该文件。
+/// 显式构造带目录的旧会话，供文件树、恢复和文件操作的回归测试使用。
+/// 普通窗口的目录浏览不挂载工作区，测试新流程应从 `blank_app` 调用 `open_path`。
 fn app_with(path: &Path, dark: bool) -> App {
     let mut app = blank_app(dark);
-    if !path.is_dir()
-        && let Some(parent) = path.parent()
-    {
-        app.open_path(parent);
+    if path.is_dir() {
+        app.open_folder_now(path);
+    } else {
+        if let Some(parent) = path.parent() {
+            app.open_folder_now(parent);
+        }
+        app.open_path(path);
     }
-    app.open_path(path);
     app
 }
 

@@ -347,44 +347,14 @@ impl App {
     /// 选中它。
     pub(in crate::app) fn drop_plain(&mut self, path: &Path, into: Option<PathBuf>) {
         let Some(dir) = into else {
-            let is_dir = self.is_folder(path);
-            if !is_dir {
-                let canon =
-                    plinth_config::files::canonicalize(path).unwrap_or_else(|_| path.to_path_buf());
-                if self
-                    .editor
-                    .workspace
-                    .as_ref()
-                    .is_none_or(|ws| ws.folder_of(&canon).is_none())
-                    && let Some(ws_root) = self.state.recorded_workspace_for(path)
-                {
-                    if let Some(key) = self.link.shared.window_with(&ws_root, self.link.key) {
-                        self.link
-                            .shared
-                            .request(crate::plinth::Request::OpenFileIn(key, path.to_path_buf()));
-                        return;
-                    }
-                    if self.writing_workspace() {
-                        let target = crate::cli::Target {
-                            path: path.to_path_buf(),
-                            line: None,
-                            col: None,
-                        };
-                        if self.switch_folder_for(&ws_root, &[target]) {
-                            return;
-                        }
-                    }
-                }
+            if self.is_folder(path) {
+                self.open_folder(path);
+                return;
             }
             self.open_path(path);
             self.preview_dropped_markdown();
             self.note_opened_file(path);
-            if !is_dir {
-                self.panes.dropped_into = Some(self.editor.panes.focused);
-            }
-            if self.editor.workspace.is_none() && self.panels.sidebar.visible {
-                self.set_sidebar(false);
-            }
+            self.panes.dropped_into = Some(self.editor.panes.focused);
             return;
         };
         // 文件树里的路径是规范化的（例如 `/private/var` 而不是 `/var`），比较之前先规范化。
