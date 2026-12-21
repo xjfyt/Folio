@@ -168,8 +168,7 @@ fn draw_recent(app: &mut App, frame: &mut Frame<'_>, x: f32, mut y: f32, w: f32,
     let limit = limit.min(MAX_SHOWN);
     // 同时有文件和文件夹时给两者留位置，跳过当前打开的工作区。
     let folders = app
-        .state
-        .recent
+        .recent_folders()
         .iter()
         .enumerate()
         .filter(|(_, path)| Some(path.as_path()) != app.editor.root())

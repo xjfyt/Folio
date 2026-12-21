@@ -474,7 +474,7 @@ fn files_opened_from_outside_never_mount_remembered_folders() {
     use crate::plinth::ExternalOpenPlan;
     assert_eq!(
         plinth.external_open_plan_for_test(&[target(&outside)]),
-        ExternalOpenPlan::NewWindow
+        ExternalOpenPlan::ExistingWindow(key)
     );
     plinth.app(key).open_files(&[target(&outside)]);
     let paths: Vec<_> = (plinth.app(key).editor.tabs().iter())
@@ -489,7 +489,7 @@ fn files_opened_from_outside_never_mount_remembered_folders() {
     // 即使历史记录中有另一个目录，也仅打开文件。
     assert_eq!(
         plinth.external_open_plan_for_test(&[target(&note)]),
-        ExternalOpenPlan::NewWindow
+        ExternalOpenPlan::ExistingWindow(key)
     );
     plinth.app(key).open_files(&[target(&note)]);
     assert_eq!(plinth.app(key).editor.root(), Some(ws.as_path()));

@@ -72,12 +72,15 @@ fn notebook_defaults_to_new_tab_and_restores_it_on_last_doc_close() {
 }
 
 #[test]
-fn start_page_without_workspace_opens_recent_folders_and_new_documents() {
+fn start_page_lists_only_recent_files_and_retains_a_new_draft() {
     use crate::app::StartAction as Entry;
     let mut app = blank_app(false);
     app.panels.sidebar.legacy_chrome = false;
     let dir = sample_folder("start-recent-folder");
     app.state.recent.push(dir.clone());
+    let file = dir.join("notes.md");
+    std::fs::write(&file, "# Notes").unwrap();
+    app.state.recent_files.push(file.clone());
     app.relayout();
     shoot(&mut app, "start-empty");
     let behind = app.hits.start.clone();
@@ -94,7 +97,7 @@ fn start_page_without_workspace_opens_recent_folders_and_new_documents() {
     assert_eq!(app.overlays.picker.hits, [0]);
     assert_eq!(
         app.overlays.picker.locations,
-        [crate::app::Recent::Folder(dir.clone())]
+        [crate::app::Recent::File(file)]
     );
     let parts = crate::app::workspace::picker::picker_parts(&app, app.picker_rect());
     assert_eq!(parts.list.h, parts.row_height);
@@ -117,12 +120,19 @@ fn start_page_without_workspace_opens_recent_folders_and_new_documents() {
     assert!(app.is_start_home());
     assert_eq!(app.hits.start, behind);
     app.run_start_action(Entry::ToggleRecent);
-    shoot(&mut app, "start-folders");
+    shoot(&mut app, "start-recent-files");
+    assert!(
+        !app.hits
+            .start
+            .iter()
+            .any(|(_, entry)| matches!(entry, Entry::Recent(_)))
+    );
+    assert_eq!(app.state.recent, [dir.clone()]);
     assert!(
         app.hits
             .start
             .iter()
-            .any(|(_, entry)| *entry == Entry::Recent(0))
+            .any(|(_, entry)| *entry == Entry::RecentFile(0))
     );
     app.run_start_action(Entry::ToggleRecent);
     paint(&mut app);
@@ -130,7 +140,7 @@ fn start_page_without_workspace_opens_recent_folders_and_new_documents() {
         !app.hits
             .start
             .iter()
-            .any(|(_, entry)| *entry == Entry::Recent(0))
+            .any(|(_, entry)| *entry == Entry::RecentFile(0))
     );
     app.run_start_action(Entry::NewFile);
     assert!(
