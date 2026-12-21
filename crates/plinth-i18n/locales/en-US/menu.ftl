@@ -2,6 +2,7 @@
 
 menu-file = File
 menu-edit = Edit
+menu-paragraph = Paragraph
 menu-format = Format
 menu-view = View
 menu-help = Help

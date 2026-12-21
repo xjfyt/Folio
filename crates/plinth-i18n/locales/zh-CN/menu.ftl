@@ -2,6 +2,7 @@
 
 menu-file = 文件
 menu-edit = 编辑
+menu-paragraph = 段落
 menu-format = 格式
 menu-view = 视图
 menu-help = 帮助

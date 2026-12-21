@@ -198,15 +198,15 @@ pub enum StartupBehavior {
     RestoreFilesAndFolders,
 }
 
-/// 外部传入单个文档（不属于当前已打开工作区）时的打开方式。
+/// 外部传入文档时的打开方式。
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
 pub enum ExternalFileOpen {
-    /// 在无侧栏、无标签栏、无状态栏的纯净独立窗口中打开（默认）。
-    #[default]
+    /// 在无侧栏、无标签栏、无状态栏的纯净独立窗口中打开。
     Standalone,
     /// 在当前活动窗口的新标签页中打开。
     NewTab,
-    /// 在新建的完整工作区窗口中打开。
+    /// 在新建的普通文稿窗口中打开（默认）。
+    #[default]
     NewWindow,
 }
 
@@ -1104,10 +1104,10 @@ impl StatusBarDateFormat {
 /// 窗口底部状态栏的显示方式。
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
 pub enum StatusBarMode {
-    /// 隐藏状态栏（默认在清透文档与极简预设下生效）。
-    #[default]
+    /// 隐藏状态栏。
     Hidden,
     /// 窗口底部整行通栏（占据独立底栏高度，与侧栏底条齐平）。
+    #[default]
     Bar,
     /// 画布右下角悬浮栏（不占独立底栏高度）。
     Floating,

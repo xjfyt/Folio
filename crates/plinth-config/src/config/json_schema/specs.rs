@@ -160,19 +160,19 @@ pub(super) fn section_specs() -> Vec<(&'static str, &'static str, Vec<Spec>)> {
                 b(
                     "restoreFolder",
                     true,
-                    "Legacy folder restoration flag (superseded by editor.startupBehavior). 旧版恢复上次目录开关。",
+                    "Legacy folder restoration flag, ignored at launch. 兼容旧版目录恢复设置，启动时忽略。",
                 ),
                 e(
                     "startupBehavior",
                     Some(StartupBehavior::RestoreFilesAndFolders.name()),
                     enum_names(&StartupBehavior::ALL, StartupBehavior::name),
-                    "Choose the start page (new-file), restore folders or restore folders and files. 可显示开始页、恢复文件夹或恢复文件夹和文件。",
+                    "Legacy setting. Launch opens a new document or recovers unsaved changes. 兼容旧版设置，启动时新建文稿或恢复未保存的草稿。",
                 ),
                 e(
                     "externalFileOpen",
-                    Some(ExternalFileOpen::Standalone.name()),
+                    Some(ExternalFileOpen::NewWindow.name()),
                     enum_names(&ExternalFileOpen::ALL, ExternalFileOpen::name),
-                    "How files opened externally outside the active workspace open: standalone, new-tab, or new-window. 外部单文件打开方式。",
+                    "How external files open: standalone, new-tab, or new-window. 外部单文件打开方式。",
                 ),
                 b(
                     "quitOnLastWindowClose",
@@ -351,6 +351,11 @@ pub(super) fn section_specs() -> Vec<(&'static str, &'static str, Vec<Spec>)> {
                     "Sidebar context menu layout: note-first or file-explorer. 侧栏文件树右键菜单风格。",
                 ),
                 b(
+                    "menuBar",
+                    true,
+                    "Show the menu bar on Windows/Linux. 在 Windows/Linux 上平铺菜单栏。",
+                ),
+                b(
                     "menuButton",
                     true,
                     "Show top-left hamburger menu button on Windows/Linux. 在顶栏左上角显示主菜单按钮（Windows/Linux）。",
@@ -395,7 +400,7 @@ pub(super) fn section_specs() -> Vec<(&'static str, &'static str, Vec<Spec>)> {
                 ),
                 b(
                     "statusBarShowReadTime",
-                    true,
+                    false,
                     "Show estimated reading time in the status bar. 状态栏显示预计阅读时间。",
                 ),
                 b(
@@ -457,7 +462,7 @@ pub(super) fn section_specs() -> Vec<(&'static str, &'static str, Vec<Spec>)> {
             vec![
                 e(
                     "mode",
-                    Some(StatusBarMode::Hidden.name()),
+                    Some(StatusBarMode::default().name()),
                     enum_names(&StatusBarMode::ALL, StatusBarMode::name),
                     "Status bar display mode: hidden, bar, or floating. 状态栏显示方式：隐藏、通栏、悬浮胶囊。",
                 ),
@@ -468,12 +473,12 @@ pub(super) fn section_specs() -> Vec<(&'static str, &'static str, Vec<Spec>)> {
                 ),
                 b(
                     "showSaveState",
-                    true,
+                    false,
                     "Show document save status indicator. 状态栏显示保存状态。",
                 ),
                 b(
                     "showSpellCheck",
-                    false,
+                    true,
                     "Show spell check toggle/status in the status bar. 状态栏显示拼写检查状态。",
                 ),
                 b(

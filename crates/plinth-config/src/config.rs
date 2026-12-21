@@ -47,7 +47,9 @@ pub struct Config {
     ///
     /// 写成 `"custom"` 或没写时，窗口按钮在 plinth 的顶栏中绘制。只影响 macOS 以外的平台。
     pub ui_native_title_bar: Option<bool>,
-    /// 是否在顶栏左上角显示主菜单按钮（`☰`，默认显示；仅影响 macOS 以外的桌面平台）。
+    /// Windows / Linux 在标题栏下方平铺主菜单。
+    pub ui_menu_bar: Option<bool>,
+    /// 收起菜单栏后，是否显示左上角主菜单按钮（`☰`）。
     ///
     /// 隐藏后仍可单按 `Alt` 键临时呼出主菜单。
     pub ui_menu_button: Option<bool>,
@@ -101,7 +103,7 @@ pub struct Config {
     pub status_bar_show_words: Option<bool>,
     /// 状态栏是否显示行数，默认为否。
     pub status_bar_show_lines: Option<bool>,
-    /// 状态栏是否显示预计阅读时间，默认为是。
+    /// 状态栏是否显示预计阅读时间，默认为否。
     pub status_bar_show_read_time: Option<bool>,
     /// 状态栏是否显示编辑日期，默认为否。
     pub status_bar_show_modified: Option<bool>,
@@ -113,9 +115,9 @@ pub struct Config {
     pub status_bar_mode: Option<StatusBarMode>,
     /// 写作时是否常驻当前标题或行列信息，默认为否。
     pub status_bar_show_position: Option<bool>,
-    /// 状态栏是否显示保存状态，默认为是。
+    /// 状态栏是否显示保存状态，默认为否。
     pub status_bar_show_save_state: Option<bool>,
-    /// 状态栏是否显示拼写检查状态，默认为否。
+    /// 状态栏是否显示拼写检查状态，默认为是。
     pub status_bar_show_spell_check: Option<bool>,
     /// 状态栏是否显示字符编码与换行符，默认为否（源码与纯文本始终按需显示）。
     pub status_bar_show_encoding: Option<bool>,

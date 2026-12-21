@@ -10,7 +10,7 @@ cmd-settings = 设置
 cmd-release-notes = 更新日志
 cmd-keyboard-shortcuts = 快捷键
 cmd-record-keys = 录制按键
-cmd-new-file = 新建笔记
+cmd-new-file = 新建文稿
 cmd-new-window = 新建窗口
 cmd-open-file = 打开…
 cmd-open-folder = 打开目录…
@@ -259,12 +259,11 @@ cmd-one-off-no-new-window = 临时窗口无法新建窗口
 cmd-cli-usage =
     用法：plinth [选项] [文件或目录 ...]
 
-      plinth                  恢复上次打开的目录
-      plinth .                打开当前目录
+      plinth                  新建 Markdown 文稿
+      plinth .                在侧栏浏览当前目录
       plinth 文件:行[:列]     打开文件并转到指定行
       plinth open PATH[:LINE[:COL]]           打开文件并定位，或打开目录
       plinth mv [--dry-run] SRC DST           移动文件并更新当前目录内的链接
-      plinth workspaces [ID|NAME]             列出工作区或按 ID、唯一名称打开
       plinth config path                      显示用户配置路径
       plinth -- PATH                          把与命令同名的参数作为路径打开
       plinth ssh://主机/目录 [ssh://主机/文件:行[:列]]
@@ -276,7 +275,6 @@ cmd-cli-usage =
       -v, --version         显示版本号
 cmd-cli-no-config = 无法确定用户配置目录
 cmd-cli-missing-path = 文件或目录不可用：{ $path }
-cmd-cli-workspace-unknown = 无法唯一匹配工作区「{ $key }」，请使用 plinth workspaces 列出的 ID
 cmd-cli-invalid-path = 请提供当前目录内不经过符号链接的本地路径：{ $path }
 cmd-cli-moved-partial = 文件已移动，部分链接未能更新。
 cmd-cli-unknown-option = 无法识别的选项「{ $flag }」
@@ -300,7 +298,7 @@ cmd-when-terminal = 终端
 cmd-group-writing = 写作与格式
 cmd-group-edit = 编辑
 cmd-group-search = 查找与导航
-cmd-group-file = 文件与工作区
+cmd-group-file = 文件
 cmd-group-view = 视图与窗口
 cmd-group-terminal = 终端
 
@@ -308,7 +306,7 @@ cmd-save-all = 保存全部
 cmd-reload-all = 从磁盘重新加载所有文件
 cmd-always-on-top = 切换窗口置顶
 
-cmd-recent-files = 工作区最近打开的文件
+cmd-recent-files = 最近打开的文件
 
 cmd-markdown-toggle-task = 任务列表
 cmd-markdown-preserve-line-breaks = 切换普通换行显示

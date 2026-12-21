@@ -68,8 +68,8 @@
           "type": "string"
         },
         "externalFileOpen": {
-          "default": "standalone",
-          "description": "How files opened externally outside the active workspace open: standalone, new-tab, or new-window. 外部单文件打开方式。",
+          "default": "new-window",
+          "description": "How external files open: standalone, new-tab, or new-window. 外部单文件打开方式。",
           "enum": [
             "standalone",
             "new-tab",
@@ -124,7 +124,7 @@
         },
         "restoreFolder": {
           "default": true,
-          "description": "Legacy folder restoration flag (superseded by editor.startupBehavior). 旧版恢复上次目录开关。",
+          "description": "Legacy folder restoration flag, ignored at launch. 兼容旧版目录恢复设置，启动时忽略。",
           "type": "boolean"
         },
         "restoreWindow": {
@@ -145,7 +145,7 @@
         },
         "startupBehavior": {
           "default": "restore-files-and-folders",
-          "description": "Choose the start page (new-file), restore folders or restore folders and files. 可显示开始页、恢复文件夹或恢复文件夹和文件。",
+          "description": "Legacy setting. Launch opens a new document or recovers unsaved changes. 兼容旧版设置，启动时新建文稿或恢复未保存的草稿。",
           "enum": [
             "new-file",
             "restore-folders",
@@ -896,7 +896,7 @@
           "type": "boolean"
         },
         "mode": {
-          "default": "hidden",
+          "default": "bar",
           "description": "Status bar display mode: hidden, bar, or floating. 状态栏显示方式：隐藏、通栏、悬浮胶囊。",
           "enum": [
             "hidden",
@@ -926,7 +926,7 @@
           "type": "boolean"
         },
         "showSaveState": {
-          "default": true,
+          "default": false,
           "description": "Show document save status indicator. 状态栏显示保存状态。",
           "type": "boolean"
         },
@@ -936,7 +936,7 @@
           "type": "boolean"
         },
         "showSpellCheck": {
-          "default": false,
+          "default": true,
           "description": "Show spell check toggle/status in the status bar. 状态栏显示拼写检查状态。",
           "type": "boolean"
         },
@@ -1210,6 +1210,11 @@
           ],
           "type": "string"
         },
+        "menuBar": {
+          "default": true,
+          "description": "Show the menu bar on Windows/Linux. 在 Windows/Linux 上平铺菜单栏。",
+          "type": "boolean"
+        },
         "menuButton": {
           "default": true,
           "description": "Show top-left hamburger menu button on Windows/Linux. 在顶栏左上角显示主菜单按钮（Windows/Linux）。",
@@ -1322,7 +1327,7 @@
           "type": "boolean"
         },
         "statusBarShowReadTime": {
-          "default": true,
+          "default": false,
           "description": "Show estimated reading time in the status bar. 状态栏显示预计阅读时间。",
           "type": "boolean"
         },

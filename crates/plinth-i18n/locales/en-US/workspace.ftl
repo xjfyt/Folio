@@ -302,16 +302,16 @@ workspace-picker-files = { $count ->
         [one] { $count } file
        *[other] { $count } files
     }
-workspace-picker-placeholder = Search files, workspaces, settings or commands…
+workspace-picker-placeholder = Search files, folders, settings or commands…
 workspace-picker-unified-results = { $count ->
         [one] { $count } result
        *[other] { $count } results
     }
-workspace-search-dialog-placeholder-home = Search files, workspaces, settings or commands…
+workspace-search-dialog-placeholder-home = Search files, folders, settings or commands…
 workspace-picker-no-results = No matching results
 workspace-search-command = Command
 workspace-search-run = Run
-workspace-search-workspace = Workspace
+workspace-search-workspace = Folder
 workspace-search-open-document = Open document
 workspace-picker-group-files = Document
 workspace-picker-confirm-enter = Press ↩ again to confirm
@@ -439,7 +439,7 @@ workspace-status-spell-issues =
        *[other] { $count } issues
     }
 workspace-status-spell-clean = No spelling issues
-workspace-status-spell-tip = Spell check actions
+workspace-status-spell-tip = Spell check
 workspace-status-spell-jump-first = Jump to First Issue
 workspace-status-spell-check-now = Recheck Document
 workspace-status-spell-as-you-type = Check Spelling While Typing
@@ -518,7 +518,7 @@ workspace-save-as-dirty-elsewhere = Couldn’t save as “{ $name }”: that fil
 workspace-save-conflict = Couldn’t save “{ $name }”: the file was changed by another app; choose which version to keep first
 workspace-save-failed = Couldn’t save “{ $name }”: { $error }
 workspace-notice-save-as = Save As…
-workspace-save-locked = Another save is in progress in this workspace. Try saving again in a moment.
+workspace-save-locked = Another save is in progress. Try saving again in a moment.
 workspace-saved = Saved { $name }
 workspace-drop-to-open = Drag a file or folder into the window to open it
 workspace-picker-unavailable = No file chooser is available. Install xdg-desktop-portal, or drag files and folders into the window to open them
@@ -575,6 +575,13 @@ workspace-search-name-results =
 workspace-notebook-open-tabs = Open Documents
 workspace-notebook-recent-folders = Recent Folders
 workspace-notebook-open-folder = Open Folder…
+browser-up = Parent Folder
+browser-empty = No folders or Markdown documents to show
+browser-incomplete = Some files or folders could not be listed
+browser-limit = This folder is large. Only the first { $limit } entries were checked.
+browser-local-only = The Files sidebar supports local folders only
+browser-cloud-folder = Download the folder to this device first
+browser-entry-changed = This item changed or is unavailable. Refresh the file list.
 workspace-search-scope = Scope
 workspace-search-start-name = Search note file names
 workspace-search-start-content = Search note contents
@@ -642,7 +649,7 @@ workspace-history-author-human = You
 workspace-history-author-external = External
 
 workspace-drop-file-ask = Insert “{ $name }” as a link or open it?
-workspace-drop-file-ask-detail = You can change the default behavior in Settings → Workspace → Dropping Files Into Prose.
+workspace-drop-file-ask-detail = You can change the default behavior in Settings → Editor → Dropping Files Into Prose.
 workspace-drop-file-insert-link = Insert Relative Link
 workspace-drop-file-open = Open File
 
@@ -697,7 +704,7 @@ workspace-sidebar-documents = Documents
 workspace-doc-outline-pin = Pin Outline
 workspace-doc-outline-unpin = Unpin Outline
 workspace-sidebar-pinned = Pinned
-workspace-search-dialog-placeholder = Search files in { $workspace }, workspaces, settings or commands…
+workspace-search-dialog-placeholder = Search files in { $workspace }, folders, settings or commands…
 workspace-search-dialog-placeholder-empty = Search files…
 workspace-search-dialog-placeholder-commands = Search commands…
 workspace-search-dialog-title-only = Title only

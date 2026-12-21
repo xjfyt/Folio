@@ -10,7 +10,7 @@ cmd-settings = Settings
 cmd-release-notes = Release Notes
 cmd-keyboard-shortcuts = Keyboard Shortcuts
 cmd-record-keys = Record Keys
-cmd-new-file = New Note
+cmd-new-file = New Document
 cmd-new-window = New Window
 cmd-open-file = Open…
 cmd-open-folder = Open Folder…
@@ -259,12 +259,11 @@ cmd-one-off-no-new-window = Can’t open a new window from a temporary window
 cmd-cli-usage =
     Usage: plinth [options] [files or folders ...]
 
-      plinth                  Restore the last opened folder
-      plinth .                Open the current folder
+      plinth                  Start a new Markdown document
+      plinth .                Browse the current folder in the sidebar
       plinth file:line[:col]  Open a file and go to that line
       plinth open PATH[:LINE[:COL]]           Open a file at a line or open a folder
       plinth mv [--dry-run] SRC DST           Move a file and update links in the current folder
-      plinth workspaces [ID|NAME]             List workspaces or open one by ID or unique name
       plinth config path                      Print the user configuration path
       plinth -- PATH                          Treat a command name as a path
       plinth ssh://host/folder [ssh://host/file:line[:col]]
@@ -276,7 +275,6 @@ cmd-cli-usage =
       -v, --version         Show the version
 cmd-cli-no-config = Cannot determine the user configuration directory
 cmd-cli-missing-path = File or folder unavailable: { $path }
-cmd-cli-workspace-unknown = No unique workspace matches “{ $key }”. Use an ID from plinth workspaces.
 cmd-cli-invalid-path = Expected a local path inside the working folder without symlinks: { $path }
 cmd-cli-moved-partial = File moved. Some links could not be updated.
 cmd-cli-unknown-option = Unrecognized option “{ $flag }”
@@ -300,7 +298,7 @@ cmd-when-terminal = Terminal
 cmd-group-writing = Writing & Formatting
 cmd-group-edit = Edit
 cmd-group-search = Search & Navigation
-cmd-group-file = Files & Workspace
+cmd-group-file = Files
 cmd-group-view = View & Window
 cmd-group-terminal = Terminal
 
@@ -308,7 +306,7 @@ cmd-save-all = Save All
 cmd-reload-all = Reload All Files from Disk
 cmd-always-on-top = Toggle Always on Top
 
-cmd-recent-files = Recent Files in Workspace
+cmd-recent-files = Recent Files
 
 cmd-markdown-toggle-task = Task List
 cmd-markdown-preserve-line-breaks = Toggle Visible Line Breaks
