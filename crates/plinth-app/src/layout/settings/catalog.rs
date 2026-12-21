@@ -296,6 +296,8 @@ pub enum Setting {
     HideMarkdownExt,
     /// 侧栏文件树右键菜单风格（笔记优先 / 传统文件树）。
     TreeMenuStyle,
+    /// 在窗口内显示横向菜单栏。
+    AppMenuBar,
     /// 非 macOS 桌面端在顶栏左上角显示主菜单按钮（`ui.menuButton`）。
     AppMenuButton,
     MarkdownHideSyntax,

@@ -16,7 +16,7 @@ pub enum SettingsPage {
     Files,
     /// 图像与附件：目录、命名规则与网络图片加载策略。
     Images,
-    /// 工作区管理、文件树、侧栏大纲与同步。
+    /// 文件列表和大纲。保留旧页面标识，便于读取旧配置。
     Workspaces,
     /// 导入与导出：导入默认策略、导出默认规则与外部工具。
     ImportExport,
@@ -121,6 +121,37 @@ impl SettingsPage {
     /// 控件、搜索结果与键盘导航共用实际可见分组。
     pub fn visible_sections(self, modules: Modules) -> Vec<Section> {
         let mut sections = self.sections();
+        // The settings catalog also describes old configurations. Limit the desktop UI
+        // (including search and keyboard traversal) to options used by document windows.
+        if !cfg!(target_arch = "wasm32") {
+            for section in &mut sections {
+                section.items.retain(|setting| match self {
+                    Self::Workspaces => matches!(
+                        setting,
+                        Setting::FilesVisibility
+                            | Setting::ShowHiddenFiles
+                            | Setting::FilesExclude
+                            | Setting::Outline
+                    ),
+                    Self::Files => !matches!(
+                        setting,
+                        Setting::StartupBehavior
+                            | Setting::DefaultFileLocation
+                            | Setting::OpenFolder
+                            | Setting::DropFolder
+                            | Setting::TrashDestination
+                            | Setting::ConfirmDelete
+                            | Setting::FileSwitch(FileSwitch::ConfirmDragAndDrop)
+                            | Setting::AutoUpdateLinksOnRename
+                    ),
+                    Self::Images => !matches!(
+                        setting,
+                        Setting::WorkspaceImageFolder | Setting::CleanUnusedImages
+                    ),
+                    _ => true,
+                });
+            }
+        }
         if matches!(self, Self::General | Self::Extensions) {
             for section in &mut sections {
                 section.items.retain(|setting| match setting {
@@ -269,7 +300,7 @@ impl SettingsPage {
                 if macos {
                     window.extend([Setting::SidebarVibrancy, Setting::SidebarTransparency]);
                 } else {
-                    window.push(Setting::AppMenuButton);
+                    window.extend([Setting::AppMenuBar, Setting::AppMenuButton]);
                 }
                 #[cfg_attr(target_arch = "wasm32", allow(unused_mut))]
                 let mut tabs_icons =
@@ -642,6 +673,10 @@ impl SettingsPage {
     /// 返回这一页的第一项；切换到这一页时选中第一项。
     pub fn first(self) -> Setting {
         match self {
+            SettingsPage::Files if !cfg!(target_arch = "wasm32") => {
+                Setting::FileSwitch(FileSwitch::RememberRecentFiles)
+            }
+            SettingsPage::Workspaces if !cfg!(target_arch = "wasm32") => Setting::FilesVisibility,
             SettingsPage::Keys => Setting::KeySearch,
             page => page.sections()[0].items[0],
         }
@@ -862,6 +897,40 @@ mod tests {
             cfg!(not(target_arch = "wasm32"))
         );
         assert!(!other_items.contains(&Setting::FileIcons));
+    }
+
+    #[test]
+    #[cfg(not(target_arch = "wasm32"))]
+    fn document_settings_never_select_or_search_workspace_controls() {
+        let modules = Modules {
+            terminal: false,
+            theme_tools: false,
+            theme_colorways: [None, None],
+            theme_rhythms: false,
+            icon_packs: false,
+            extensions: false,
+            updates: false,
+            update_channels: false,
+        };
+        let visible = Setting::all(modules);
+        for page in [
+            SettingsPage::Workspaces,
+            SettingsPage::Files,
+            SettingsPage::Images,
+        ] {
+            assert!(visible.contains(&page.first()));
+        }
+        for setting in [
+            Setting::WorkspaceNewManaged,
+            Setting::WorkspaceConfig,
+            Setting::WorkspaceImageFolder,
+            Setting::SyncAddFolder,
+            Setting::SyncStatusOverview,
+            Setting::StartupBehavior,
+        ] {
+            assert!(!visible.contains(&setting));
+            assert!(!Setting::found(setting.label(), modules).contains(&setting));
+        }
     }
 
     #[test]

@@ -960,6 +960,17 @@ impl Action {
 
     /// 该命令在当前构建配置下是否对外展示（未开启 `experimental-modules` 时屏蔽延期至 `v0.1.0` 之后的功能入口）。
     pub fn available_in_build(self) -> bool {
+        if !cfg!(target_arch = "wasm32")
+            && matches!(
+                self,
+                Action::AddFolder
+                    | Action::CloseFolder
+                    | Action::SyncWorkspace
+                    | Action::CleanUnusedImages
+            )
+        {
+            return false;
+        }
         if cfg!(target_arch = "wasm32")
             && (self.module() == Some(Module::Terminal) || self == Action::EnableTerminal)
         {

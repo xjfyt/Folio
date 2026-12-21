@@ -968,6 +968,8 @@ impl App {
         let entries = self.with_plugin_menu(&target, entries);
         // 菜单上显示的快捷键按菜单弹出的位置取：文件树中取文件树的键位，编辑区中取编辑区的键位。
         let app_menu = matches!(target, MenuTarget::AppMenu);
+        let menu_section =
+            app_menu && matches!(self.overlays.menu_button, Some(MenuButton::MenuSection(_)));
         let context = match &target {
             MenuTarget::AppMenu => self.key_context(),
             MenuTarget::Tree(_) => Context::Tree,
@@ -1013,6 +1015,7 @@ impl App {
                 | MenuTarget::Font(_)
                 | MenuTarget::DocumentMore
                 | MenuTarget::StatusWords
+                | MenuTarget::StatusSpellCheck
                 | MenuTarget::StatusTextDirection
                 | MenuTarget::Zoom
         );
@@ -1068,7 +1071,9 @@ impl App {
 
         // 菜单项是否打勾、显示什么取决于目标，因此先记录目标，再准备菜单项。
         let allow_anchors = super::anchors::target_uses_anchor_icons(&target);
-        let popup_anchor_mode = if app_menu {
+        let popup_anchor_mode = if menu_section {
+            PopupAnchorMode::TopLevelOnly
+        } else if app_menu {
             PopupAnchorMode::AppMenuRoot
         } else if allow_anchors {
             PopupAnchorMode::TopLevelOnly
@@ -1097,13 +1102,13 @@ impl App {
             || self.window.handle.is_none()
         {
             let mut rows = self.popup_rows(&entries, context, popup_anchor_mode, &mut 0);
-            if app_menu {
+            if app_menu && !menu_section {
                 rows.insert(0, PopupRow::Query(String::new()));
             }
             if let Some(menu) = &mut self.overlays.context_menu {
                 let mut popup = PopupMenu::new(rows, at, (at_checked, right_aligned));
                 popup.min_width = if app_menu { 236.0 } else { min_width };
-                if app_menu {
+                if app_menu && !menu_section {
                     popup.search_placeholder = Some(t!("menu-search-commands").to_owned());
                 }
                 menu.popup = Some(popup);

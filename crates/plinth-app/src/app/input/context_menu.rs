@@ -89,6 +89,7 @@ const MENU_GAP: f32 = 4.0;
 pub enum MenuButton {
     /// 非 macOS 桌面端顶栏左上角的主菜单按钮（`☰`）。
     AppMenu,
+    MenuSection(super::desktop_menu::spec::MenuSection),
     /// 侧栏顶部的项目名。
     Project,
     /// 文件树工具栏收起按钮以后的「⋯」。
@@ -441,6 +442,7 @@ pub enum MenuCommand {
     OpenLink(&'static str, &'static str),
     /// 桌面主菜单里的全屏切换。
     ToggleFullscreen,
+    ToggleMenuBar,
     /// 在无侧栏、无标签栏的独立文档窗口中打开文件。
     OpenInStandaloneWindow,
     /// 一键应用界面布局预设。
@@ -723,6 +725,7 @@ impl MenuCommand {
             MenuCommand::CheckForUpdates => t!("menu-check-updates"),
             MenuCommand::OpenLink(title, _) => title,
             MenuCommand::ToggleFullscreen => t!("menu-fullscreen"),
+            MenuCommand::ToggleMenuBar => t!("settings-app-menu-bar"),
             MenuCommand::OpenInStandaloneWindow => t!("menu-open-in-standalone-window"),
             MenuCommand::LayoutPreset(preset) => match preset {
                 plinth_config::LayoutPreset::Minimal => t!("menu-layout-preset-minimal"),

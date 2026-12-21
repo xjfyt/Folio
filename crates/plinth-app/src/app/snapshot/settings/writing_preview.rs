@@ -207,8 +207,8 @@ fn writing_preview_autoplays_every_example_without_editing_settings() {
         for (page, count) in [
             (SettingsPage::Editor, 20),
             (SettingsPage::Markdown, 23),
-            (SettingsPage::Files, 1),
-            (SettingsPage::Workspaces, 4),
+            (SettingsPage::Files, 0),
+            (SettingsPage::Workspaces, 2),
             (SettingsPage::Appearance, 3),
             (
                 SettingsPage::Interface,
@@ -297,11 +297,23 @@ fn writing_preview_workspace_and_page_samples_are_isolated() {
     app.config.markdown_first_line_indent = Some(2);
     let before = app.config.clone();
     app.open_settings_page(Some(SettingsPage::Workspaces));
+    // Retain sample coverage without exposing legacy project controls.
+    for setting in [TreeMenuStyle, CompactFolders] {
+        assert!(!app.can_preview_setting(setting));
+        app.show_hover_preview(setting);
+        match (&app.settings.preview.as_ref().unwrap().scene, setting) {
+            (Scene::Workspace(WorkspaceSample::Menu), TreeMenuStyle)
+            | (
+                Scene::Files(crate::app::settings::preview::FileSample::Compact(_)),
+                CompactFolders,
+            ) => {}
+            _ => panic!("unexpected legacy sample for {setting:?}"),
+        }
+        app.clear_writing_preview();
+    }
     for (setting, times) in [
         (Outline, &[370, 1360, 2850, 4120][..]),
         (FilesExclude, &[840, 2200]),
-        (TreeMenuStyle, &[2670]),
-        (CompactFolders, &[360, 2080]),
         (LayoutPreset, &[2100]),
         (TabBarMode, &[500, 2020]),
         (FirstLineIndent, &[500, 2020]),
@@ -550,14 +562,12 @@ fn writing_preview_respects_file_actions_and_property_display() {
     app.settings_show_page(SettingsPage::Files);
     for choice in [LinkUpdatePolicy::Never, LinkUpdatePolicy::Ask] {
         app.config.auto_update_links_on_rename = Some(choice);
-        capture(
-            &mut app,
-            Setting::AutoUpdateLinksOnRename,
-            2100,
-            &format!("rename-{choice:?}"),
-        );
+        let setting = Setting::AutoUpdateLinksOnRename;
+        assert!(!app.can_preview_setting(setting));
+        app.show_hover_preview(setting);
         assert!(matches!(app.settings.preview.as_ref().unwrap().scene,
             Scene::Files(FileSample::Rename { policy, .. }) if policy == choice));
+        app.clear_writing_preview();
     }
     app.settings_show_page(SettingsPage::Images);
     capture(&mut app, Setting::ImageName, 500, "image-template");

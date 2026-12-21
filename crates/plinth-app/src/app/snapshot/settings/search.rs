@@ -177,7 +177,7 @@ fn settings_search_uses_results_scroll_bounds_until_entering_shortcuts() {
 #[test]
 fn cancelling_a_search_restores_the_previous_location_but_enter_commits_the_jump() {
     let mut app = blank_app(false);
-    app.open_settings_page(Some(SettingsPage::Workspaces));
+    app.open_settings_page(Some(SettingsPage::Editor));
     let origin = app.settings.selected;
     app.settings_scroll_by(-220.);
     let scroll = app.settings.scroll;

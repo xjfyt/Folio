@@ -131,6 +131,14 @@ impl App {
                 self.preview.markdown.toolbar = None;
             }
         }
+        if m.alt_key()
+            && !m.shift_key()
+            && !m.control_key()
+            && !m.super_key()
+            && self.menu_mnemonic(base)
+        {
+            return;
+        }
         // 窗口内的提示框、菜单打开时，按键只给它们。
         if self.alert_key(&event.logical_key, cmd) || self.popup_key(event) {
             return;

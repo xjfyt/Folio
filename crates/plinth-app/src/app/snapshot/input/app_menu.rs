@@ -3,6 +3,74 @@
 use super::*;
 
 #[test]
+fn horizontal_menu_switches_sections_and_round_trips_to_compact_mode() {
+    use crate::app::desktop_menu::spec::MenuSection;
+    use winit::keyboard::{Key, NamedKey};
+
+    let mut app = blank_app(false);
+    app.window.app_menu = true;
+    app.window.controls = true;
+    app.new_file();
+    paint(&mut app);
+    let bar = app.layout.menu_bar;
+    assert!(bar.h > 0.0 && bar.y >= app.layout.top_bar.bottom());
+    assert!(app.layout.editor.y >= bar.bottom());
+    assert!(app.layout.sidebar.y >= bar.bottom());
+    assert_eq!(app.layout.app_menu_button.w, 0.0);
+    assert_eq!(app.hits.menu_sections.len(), MenuSection::ALL.len());
+    let first = app.hits.menu_sections[0].0;
+    let second = app.hits.menu_sections[1].0;
+    app.on_mouse_move(first.x + 10.0, first.y + 10.0);
+    app.on_mouse_down(MouseButton::Left);
+    app.on_mouse_up(MouseButton::Left);
+    assert_eq!(
+        app.overlays.menu_button,
+        Some(MenuButton::MenuSection(MenuSection::File))
+    );
+    assert!(menu_commands(&app).contains(&(
+        MenuCommand::DesktopAction(crate::keymap::Action::NewFile),
+        true
+    )));
+    app.on_mouse_move(second.x + 10.0, second.y + 10.0);
+    assert_eq!(
+        app.overlays.menu_button,
+        Some(MenuButton::MenuSection(MenuSection::Edit))
+    );
+    app.popup_logical_key(&Key::Named(NamedKey::ArrowRight));
+    assert_eq!(
+        app.overlays.menu_button,
+        Some(MenuButton::MenuSection(MenuSection::Paragraph))
+    );
+    assert!(app.menu_mnemonic("v"));
+    assert!(app.menu_checked(MenuCommand::ToggleMenuBar));
+    app.run_menu_command(MenuCommand::ToggleMenuBar);
+    paint(&mut app);
+    assert_eq!(app.config.ui_menu_bar, Some(false));
+    assert_eq!(app.layout.menu_bar.h, 0.0);
+    assert!(app.layout.app_menu_button.w > 0.0);
+    assert!(app.hits.menu_sections.is_empty());
+    app.toggle_app_menu();
+    assert_eq!(app.overlays.menu_button, Some(MenuButton::AppMenu));
+    assert!(!app.menu_checked(MenuCommand::ToggleMenuBar));
+    app.run_menu_command(MenuCommand::ToggleMenuBar);
+    paint(&mut app);
+    assert_eq!(app.config.ui_menu_bar, Some(true));
+    assert_eq!(app.layout.menu_bar, bar);
+}
+
+#[test]
+fn hidden_menu_button_preference_remains_accessible_by_alt() {
+    let mut app = blank_app(true);
+    app.window.app_menu = true;
+    app.config.ui_menu_button = Some(false);
+    paint(&mut app);
+    assert_eq!(app.layout.menu_bar.h, 0.0);
+    assert_eq!(app.layout.app_menu_button.w, 0.0);
+    app.toggle_app_menu();
+    assert!(menu_commands(&app).contains(&(MenuCommand::ToggleMenuBar, true)));
+}
+
+#[test]
 fn tree_tools_created_order_dir_hover_actions_non_active_export_and_merge_notes() {
     use crate::app::TreeRowAction;
     use crate::app::export::ExportFormat;
@@ -22,7 +90,7 @@ fn tree_tools_created_order_dir_hover_actions_non_active_export_and_merge_notes(
     let mut app = blank_app(false);
     app.panels.sidebar.legacy_chrome = false;
     App::apply_preview_state(&mut app.editor, &app.state);
-    app.open_path(&root);
+    app.open_folder_now(&root);
     app.open_path(&first);
     paint(&mut app);
 

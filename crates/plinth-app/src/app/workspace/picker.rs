@@ -209,7 +209,7 @@ impl App {
 
     pub(in crate::app) fn open_recent_files(&mut self) {
         if self.editor.root().is_none() {
-            self.flash(plinth_i18n::t!("workspace-open-folder-first"));
+            self.open_recent_folders();
             return;
         }
         self.start_picker(None, None);

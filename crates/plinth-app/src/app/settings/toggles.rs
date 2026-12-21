@@ -431,6 +431,7 @@ impl App {
         match setting {
             #[cfg(target_os = "macos")]
             Setting::SidebarVibrancy => self.window.reduce_transparency,
+            Setting::AppMenuButton => self.menu_bar_enabled(),
             Setting::Motion(_) => !self.animations_on(),
             Setting::SidebarTransparency => !self.sidebar_vibrancy_on(),
             Setting::MarkdownExtHighlight
@@ -465,7 +466,8 @@ impl App {
             Setting::UiAnimations => self.animations_on(),
             Setting::Motion(effect) => self.config.ui_motion.enabled(effect),
             Setting::SidebarVibrancy => self.sidebar_vibrancy_on(),
-            Setting::AppMenuButton => self.app_menu_button_shown(),
+            Setting::AppMenuBar => self.menu_bar_enabled(),
+            Setting::AppMenuButton => self.config.ui_menu_button != Some(false),
             Setting::MarkdownHideSyntax => self.markdown_hide_syntax(),
             Setting::SelectionToolbar => self.config.markdown_selection_toolbar != Some(false),
             Setting::MarkdownAutoPair => self.markdown_auto_pair(),
@@ -627,6 +629,7 @@ impl App {
                 }
                 self.config.ui_sidebar_vibrancy = Some(on);
             }
+            Setting::AppMenuBar => self.config.ui_menu_bar = Some(on),
             Setting::AppMenuButton => self.config.ui_menu_button = Some(on),
             Setting::SelectionToolbar => self.config.markdown_selection_toolbar = Some(on),
             Setting::MarkdownHideSyntax => {
@@ -820,6 +823,7 @@ impl App {
             setting,
             Setting::LineNumbers
                 | Setting::Outline
+                | Setting::AppMenuBar
                 | Setting::AppMenuButton
                 | Setting::TerminalModule
         ) {

@@ -163,7 +163,7 @@ fn notebook_new_file_suggests_the_next_unused_name_without_creating_it() {
     std::fs::write(dir.join("src/Zebra.md"), "").unwrap();
     let mut app = blank_app(false);
     app.panels.sidebar.legacy_chrome = false;
-    app.open_path(&dir);
+    app.open_folder_now(&dir);
     app.open_path(&dir.join("Untitled.md"));
     paint(&mut app);
     let active = app.editor.active().unwrap().id;
@@ -1140,7 +1140,7 @@ fn notebook_new_file_respects_default_file_extension() {
     let mut app = blank_app(false);
     app.panels.sidebar.legacy_chrome = false;
     app.config.default_file_extension = Some(plinth_config::DefaultNoteExt::Markdown);
-    app.open_path(&dir);
+    app.open_folder_now(&dir);
     paint(&mut app);
 
     app.start_new_entry(false);
@@ -1170,7 +1170,7 @@ fn inline_naming_handles_collapsed_docs_search_scroll_sheet_and_right_click() {
     std::fs::write(dir.join("beta.md"), "# Beta\n").unwrap();
     let mut app = blank_app(false);
     app.panels.sidebar.legacy_chrome = false;
-    app.open_path(&dir);
+    app.open_folder_now(&dir);
     app.open_path(&dir.join("alpha.md"));
     app.set_sidebar(true);
     app.panels.sidebar.motion = None;

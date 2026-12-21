@@ -39,6 +39,9 @@ impl App {
                     }
                 }
                 MenuCommand::ToggleFullscreen => self.toggle_fullscreen(),
+                MenuCommand::ToggleMenuBar => {
+                    self.settings_toggle(crate::layout::Setting::AppMenuBar)
+                }
                 _ => {}
             },
             MenuTarget::DocumentMore => match command {

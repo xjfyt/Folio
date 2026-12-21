@@ -35,6 +35,7 @@ impl Setting {
             Setting::FileIcons | Setting::FileIconThemes => t!("settings-file-icons"),
             Setting::HideMarkdownExt => t!("settings-hide-markdown-ext"),
             Setting::TreeMenuStyle => t!("settings-tree-menu-style"),
+            Setting::AppMenuBar => t!("settings-app-menu-bar"),
             Setting::AppMenuButton => t!("settings-app-menu-button"),
             Setting::MarkdownHideSyntax => t!("settings-markdown-hide-syntax"),
             Setting::SelectionToolbar => t!("settings-selection-toolbar"),
@@ -264,6 +265,7 @@ impl Setting {
                 Some(t!("settings-language-menu-desc"))
             }
             Setting::RemoteImages => Some(t!("settings-remote-images-desc")),
+            Setting::AppMenuBar => Some(t!("settings-app-menu-bar-desc")),
             Setting::AppMenuButton => Some(t!("settings-app-menu-button-desc")),
             Setting::MarkdownHideSyntax => Some(t!("settings-markdown-hide-syntax-desc")),
             Setting::SelectionToolbar => Some(t!("settings-selection-toolbar-desc")),
@@ -596,6 +598,7 @@ impl Setting {
             | Setting::DeveloperMode
             | Setting::StatusBarReadTime
             | Setting::StatusBarAutoFade
+            | Setting::AppMenuBar
             | Setting::AppMenuButton
             | Setting::HideMarkdownExt
             | Setting::ShowHiddenFiles

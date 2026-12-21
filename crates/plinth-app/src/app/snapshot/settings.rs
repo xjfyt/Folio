@@ -52,7 +52,17 @@ fn workspace_cards_keep_long_paths_clear_of_actions_when_resized() {
             .unwrap()
             .resize_offscreen(width, 825.0, SCALE);
         shoot(&mut app, name);
-        let layout = app.settings_layout();
+        let mut layout = app.settings_layout();
+        // 旧目录记录不会出现在文稿设置中。单独构造兼容布局以验证命中区域。
+        assert!(layout.sync_folders.rows.is_empty());
+        let mut top = layout.body.y;
+        layout.sync_folders = crate::layout::settings::sync::compute(
+            layout.body.x,
+            &mut top,
+            layout.body.w,
+            &app.sync_folder_items(),
+            &mut |label| label.chars().count() as f32 * app.fonts.ui_small,
+        );
         assert_eq!(layout.sync_folders.rows.len(), count);
         for (i, row) in layout.sync_folders.rows.iter().enumerate() {
             assert_eq!(row.pin.x, layout.sync_folders.rows[0].pin.x);
@@ -84,10 +94,8 @@ fn files_and_sync_folder_list_supports_pin_open_and_remove() {
     app.add_sync_folder(&second);
     app.open_settings();
     app.settings_show_page(SettingsPage::Workspaces);
-    let layout = app.settings_layout();
-    let row_y = layout.sync_folders.rows.first().map_or(0.0, |r| r.pin.y);
-    app.settings.scroll = (row_y - layout.body.y - 40.0).clamp(0.0, layout.max_scroll());
     paint(&mut app);
+    assert!(app.settings_layout().sync_folders.rows.is_empty());
 
     let items = app.sync_folder_items();
     assert_eq!(items.len(), 2);
@@ -99,32 +107,30 @@ fn files_and_sync_folder_list_supports_pin_open_and_remove() {
     assert!(items[1].active);
 
     // 取消置顶第一项，顺序保持或状态更新后再移除不会删除磁盘文件。
-    click_part(&mut app, SettingsPart::SyncFolderPin(0));
+    app.toggle_pin_sync_folder(0);
     assert!(!app.state.is_folder_pinned(&second));
 
-    // 点击第二项切换当前打开的目录。
+    // 旧会话支持切换当前打开的目录。
     let open_index = app
         .sync_folder_items()
         .iter()
         .position(|item| item.path == second)
         .unwrap();
-    click_part(&mut app, SettingsPart::SyncFolderOpen(open_index));
+    app.open_sync_folder(open_index);
     assert!(!app.settings.open);
     assert_eq!(app.editor.root(), Some(second.as_path()));
 
-    // 重新打开设置移除目录：列表删除但磁盘目录仍保留。
+    // 切换目录后仍不显示旧列表；移除记录不会删除磁盘目录。
     app.open_settings();
     app.settings_show_page(SettingsPage::Workspaces);
-    let layout = app.settings_layout();
-    let row_y = layout.sync_folders.rows.first().map_or(0.0, |r| r.pin.y);
-    app.settings.scroll = (row_y - layout.body.y - 40.0).clamp(0.0, layout.max_scroll());
     paint(&mut app);
+    assert!(app.settings_layout().sync_folders.rows.is_empty());
     let remove_index = app
         .sync_folder_items()
         .iter()
         .position(|item| item.path == first)
         .unwrap();
-    click_part(&mut app, SettingsPart::SyncFolderRemove(remove_index));
+    app.remove_sync_folder(remove_index);
     assert!(!app.state.pinned_folders.contains(&first));
     assert!(!app.state.notebook_workspaces.contains(&first));
     assert!(first.is_dir());
@@ -179,7 +185,8 @@ fn workspaces_settings_register_mount_friendly_names_and_rename() {
     app.open_settings();
     app.settings_show_page(SettingsPage::Workspaces);
     paint(&mut app);
-    click_part(&mut app, SettingsPart::SyncFolderRename(active_idx));
+    assert!(app.settings_layout().sync_folders.rows.is_empty());
+    app.start_rename_workspace(active_idx);
     assert_eq!(
         app.overlays.form_dialog.as_ref().map(|d| &d.kind),
         Some(&FormKind::RenameWorkspace {
@@ -240,12 +247,14 @@ fn narrow_window_sidebar_toggle_opens_sheet_without_hover_trigger() {
     app.on_mouse_move(4.0, app.layout.top_bar.bottom() + 40.0);
     assert!(!app.panels.sidebar.peek);
 
-    // Hovering top-left reveals `[ ◧ ]`, and clicking it in narrow mode opens the floating sheet.
-    app.pointer.cursor_inside = true;
-    let sb_x = app.layout.sidebar_button.x;
-    app.on_mouse_move(sb_x + 12.0, 18.0);
-    paint(&mut app);
-    let sb = app.layout.sidebar_button;
+    // The bottom-left toggle stays accessible at the minimum window size.
+    let sb = app
+        .hits
+        .status
+        .iter()
+        .find(|(_, item)| *item == StatusItem::Sidebar)
+        .unwrap()
+        .0;
     click(&mut app, (sb.x + sb.w * 0.5, sb.y + sb.h * 0.5));
     paint(&mut app);
     assert!(app.panels.sidebar.peek);
@@ -253,6 +262,12 @@ fn narrow_window_sidebar_toggle_opens_sheet_without_hover_trigger() {
     let sheet = app.layout.sidebar;
     assert_eq!(sheet.w, app.panels.sidebar.width.round());
     assert_eq!(sheet, sheet.intersect(app.layout.window));
+    assert!(sheet.bottom() <= sb.y);
+    click(&mut app, (sb.x + sb.w * 0.5, sb.y + sb.h * 0.5));
+    assert!(!app.panels.sidebar.peek);
+    app.toggle_sidebar();
+    paint(&mut app);
+    assert!(app.panels.sidebar.peek);
 
     // Clicking outside the sheet dismisses it cleanly.
     let outside_x = (sheet.right() + app.layout.window.right()) * 0.5;

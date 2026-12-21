@@ -35,6 +35,7 @@ pub struct Hits {
     pub(crate) deleted_card: Option<(Rect, Vec<(Rect, DeletedAction)>)>,
     /// 侧栏标题行项目名的可点击区域，绘制时填入。
     pub(crate) project: Rect,
+    pub(crate) menu_sections: Vec<(Rect, desktop_menu::spec::MenuSection)>,
     /// 差异标签中的可点击区域（标题栏按钮、折叠的行），绘制时更新。
     pub(crate) diff: Vec<(Rect, DiffTarget)>,
     /// 状态栏可点击项的区域。
@@ -174,6 +175,7 @@ impl Hits {
             conflict_card,
             deleted_card,
             project,
+            menu_sections,
             diff,
             status,
             status_capsules,
@@ -230,6 +232,7 @@ impl Hits {
         *conflict_card = None;
         *deleted_card = None;
         *project = Rect::default();
+        menu_sections.clear();
         diff.clear();
         status.clear();
         crumbs.clear();

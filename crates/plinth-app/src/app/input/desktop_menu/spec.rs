@@ -4,6 +4,66 @@ use plinth_i18n::t;
 
 use crate::keymap::Action;
 
+/// 共用一份菜单顺序，确保鼠标、助记键、左右方向键和收起菜单的位置一致。
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum MenuSection {
+    File,
+    Edit,
+    Paragraph,
+    Format,
+    View,
+    Theme,
+    Help,
+}
+
+impl MenuSection {
+    pub(crate) const ALL: [Self; 7] = [
+        Self::File,
+        Self::Edit,
+        Self::Paragraph,
+        Self::Format,
+        Self::View,
+        Self::Theme,
+        Self::Help,
+    ];
+
+    pub(crate) fn title(self) -> &'static str {
+        match self {
+            Self::File => t!("menu-file"),
+            Self::Edit => t!("menu-edit"),
+            Self::Paragraph => t!("menu-paragraph"),
+            Self::Format => t!("menu-format"),
+            Self::View => t!("menu-view"),
+            Self::Theme => t!("menu-theme-group"),
+            Self::Help => t!("menu-help"),
+        }
+    }
+
+    pub(crate) fn mnemonic(self) -> char {
+        match self {
+            Self::File => 'F',
+            Self::Edit => 'E',
+            Self::Paragraph => 'P',
+            Self::Format => 'O',
+            Self::View => 'V',
+            Self::Theme => 'T',
+            Self::Help => 'H',
+        }
+    }
+
+    pub(crate) fn entries(self) -> Vec<DesktopEntry> {
+        match self {
+            Self::File => file_entries(true),
+            Self::Edit => edit_entries(),
+            Self::Paragraph => paragraph_entries(),
+            Self::Format => format_entries(),
+            Self::View => view_entries(true),
+            Self::Theme => theme_entries(),
+            Self::Help => help_entries(),
+        }
+    }
+}
+
 /// 桌面主菜单上一项的可用性、勾选和隐藏状态。
 #[derive(Clone, Copy, Default, PartialEq, Eq)]
 pub(crate) struct DesktopMenuState {
@@ -196,6 +256,8 @@ pub(crate) fn action_icon(action: Action) -> Option<MenuAnchorIcon> {
         MarkdownStrikethrough => Some(MenuAnchorIcon::Strikethrough),
         MarkdownHighlight => Some(MenuAnchorIcon::Highlight),
         MarkdownQuote => Some(MenuAnchorIcon::Quote),
+        MarkdownCodeBlock => Some(MenuAnchorIcon::Code),
+        SwitchInstalledTheme => Some(MenuAnchorIcon::Theme),
         MarkdownClearFormatting => Some(MenuAnchorIcon::ClearFormatting),
         ToggleSidebar => Some(MenuAnchorIcon::Sidebar),
         GoBack => Some(MenuAnchorIcon::Back),
@@ -283,7 +345,6 @@ pub(crate) fn file_entries(include_close_window: bool) -> Vec<DesktopEntry> {
         Divider,
         OpenFile.into(),
         OpenFolder.into(),
-        AddFolder.into(),
         QuickOpen.into(),
         Submenu(
             t!("menu-recent-group"),
@@ -346,7 +407,6 @@ pub(crate) fn file_entries(include_close_window: bool) -> Vec<DesktopEntry> {
         Print.into(),
         Divider,
         CloseTab.into(),
-        CloseFolder.into(),
     ];
     if include_close_window {
         items.push(CloseWindow.into());
@@ -391,9 +451,6 @@ pub(crate) fn edit_entries() -> Vec<DesktopEntry> {
                 FindNext.into(),
                 FindPrevious.into(),
                 Divider,
-                FindInFiles.into(),
-                ReplaceInFiles.into(),
-                Divider,
                 GoToLine.into(),
                 GoToSymbol.into(),
             ],
@@ -408,8 +465,6 @@ pub(crate) fn edit_entries() -> Vec<DesktopEntry> {
                 IndentLines.into(),
                 OutdentLines.into(),
                 ToggleComment.into(),
-                Divider,
-                NewNoteFromSelection.into(),
             ],
         ),
         Divider,
@@ -470,7 +525,7 @@ pub(crate) fn edit_entries() -> Vec<DesktopEntry> {
     ]
 }
 
-pub(crate) fn format_entries() -> Vec<DesktopEntry> {
+pub(crate) fn paragraph_entries() -> Vec<DesktopEntry> {
     use Action::*;
     use DesktopEntry::{Divider, Submenu};
 
@@ -493,25 +548,10 @@ pub(crate) fn format_entries() -> Vec<DesktopEntry> {
             ],
         ),
         Divider,
-        MarkdownBold.into(),
-        MarkdownItalic.into(),
-        MarkdownUnderline.into(),
-        MarkdownStrikethrough.into(),
-        MarkdownHighlight.into(),
+        MarkdownCodeBlock.into(),
+        MarkdownMathBlock.into(),
+        MarkdownFrontMatter.into(),
         Divider,
-        Submenu(
-            t!("menu-code-and-math-group"),
-            Some(MenuAnchorIcon::Code),
-            vec![
-                MarkdownCode.into(),
-                MarkdownCodeBlock.into(),
-                Divider,
-                MarkdownInlineMath.into(),
-                MarkdownMathBlock.into(),
-                Divider,
-                MarkdownFrontMatter.into(),
-            ],
-        ),
         Submenu(
             t!("menu-list-and-task-group"),
             Some(MenuAnchorIcon::List),
@@ -554,6 +594,26 @@ pub(crate) fn format_entries() -> Vec<DesktopEntry> {
                 MarkdownTableDelete.into(),
             ],
         ),
+        Submenu(
+            t!("menu-fold-group"),
+            None,
+            vec![ToggleFold.into(), Divider, FoldAll.into(), UnfoldAll.into()],
+        ),
+    ]
+}
+
+pub(crate) fn format_entries() -> Vec<DesktopEntry> {
+    use Action::*;
+    use DesktopEntry::{Divider, Submenu};
+
+    vec![
+        MarkdownBold.into(),
+        MarkdownItalic.into(),
+        MarkdownUnderline.into(),
+        MarkdownStrikethrough.into(),
+        MarkdownHighlight.into(),
+        MarkdownCode.into(),
+        MarkdownInlineMath.into(),
         Divider,
         Submenu(
             t!("menu-link-group"),
@@ -589,13 +649,19 @@ pub(crate) fn format_entries() -> Vec<DesktopEntry> {
                 MarkdownInsertDate.into(),
             ],
         ),
-        Submenu(
-            t!("menu-fold-group"),
-            None,
-            vec![ToggleFold.into(), Divider, FoldAll.into(), UnfoldAll.into()],
-        ),
         Divider,
         MarkdownClearFormatting.into(),
+    ]
+}
+
+pub(crate) fn theme_entries() -> Vec<DesktopEntry> {
+    use Action::*;
+    vec![
+        ThemeAuto.into(),
+        ThemeLight.into(),
+        ThemeDark.into(),
+        DesktopEntry::Divider,
+        SwitchInstalledTheme.into(),
     ]
 }
 
@@ -617,18 +683,6 @@ pub(crate) fn view_entries(include_window_items: bool) -> Vec<DesktopEntry> {
     ];
 
     let mut items = vec![
-        Submenu(
-            t!("menu-theme-group"),
-            Some(MenuAnchorIcon::Theme),
-            vec![
-                ThemeAuto.into(),
-                ThemeLight.into(),
-                ThemeDark.into(),
-                Divider,
-                SwitchInstalledTheme.into(),
-            ],
-        ),
-        Divider,
         MarkdownSourceMode.into(),
         ToggleHideMarkdownSyntax.into(),
         ToggleReadOnly.into(),

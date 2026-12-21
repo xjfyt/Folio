@@ -193,15 +193,22 @@ pub(crate) fn install(run: impl Fn(Action) + Send + Sync + 'static) {
             .collect();
         if let Some(pos) = file
             .iter()
-            .position(|entry| matches!(entry, Entry::Command(CloseFolder)))
+            .position(|entry| matches!(entry, Entry::Command(CloseTab)))
         {
             file.insert(pos + 1, System(t!("cmd-close-window"), sel!(performClose:)));
         }
-        let menus: [(&str, Vec<Entry>); 4] = [
+        let menus: [(&str, Vec<Entry>); 6] = [
             (t!("menu-file"), file),
             (
                 t!("menu-edit"),
                 spec::edit_entries().into_iter().map(Into::into).collect(),
+            ),
+            (
+                t!("menu-paragraph"),
+                spec::paragraph_entries()
+                    .into_iter()
+                    .map(Into::into)
+                    .collect(),
             ),
             (
                 t!("menu-format"),
@@ -213,6 +220,10 @@ pub(crate) fn install(run: impl Fn(Action) + Send + Sync + 'static) {
                     .into_iter()
                     .map(Into::into)
                     .collect(),
+            ),
+            (
+                t!("menu-theme-group"),
+                spec::theme_entries().into_iter().map(Into::into).collect(),
             ),
         ];
         for (offset, (label, entries)) in menus.into_iter().enumerate() {

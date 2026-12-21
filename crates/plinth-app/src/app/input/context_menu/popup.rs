@@ -624,6 +624,14 @@ impl App {
 
     /// 鼠标移到 `(x, y)`；窗口内的菜单打开时返回 `true`，此时只有菜单响应悬停。
     pub(in crate::app) fn popup_mouse_move(&mut self, x: f32, y: f32) -> bool {
+        if let Some(MenuButton::MenuSection(current)) = self.overlays.menu_button
+            && self.layout.menu_bar.contains(x, y)
+            && let Some(section) = crate::layout::hit(&self.hits.menu_sections, x, y)
+            && current != section
+        {
+            self.open_menu_section(section);
+            return true;
+        }
         let Some(popup) = self.popup_mut() else {
             return false;
         };
@@ -885,6 +893,7 @@ impl App {
 
     /// 同 [`App::popup_key`]，给的是按键的逻辑键。
     pub(in crate::app) fn popup_logical_key(&mut self, key: &Key) -> bool {
+        let menu_button = self.overlays.menu_button;
         let mods = self.pointer.modifiers;
         let shortcut = mods.control_key()
             || mods.super_key()
@@ -942,6 +951,16 @@ impl App {
             },
             Key::Named(NamedKey::ArrowLeft | NamedKey::Escape) if level > 0 => {
                 popup.levels.pop();
+                Outcome::Redraw
+            }
+            Key::Named(NamedKey::ArrowLeft | NamedKey::ArrowRight) if level == 0 => {
+                if let Some(MenuButton::MenuSection(section)) = menu_button {
+                    self.step_menu_section(
+                        section,
+                        matches!(key, Key::Named(NamedKey::ArrowRight)),
+                    );
+                    return true;
+                }
                 Outcome::Redraw
             }
             Key::Named(NamedKey::Escape) => Outcome::Dismiss,
@@ -1034,6 +1053,9 @@ impl App {
         }
         if let MenuCommand::DesktopAction(action) = command {
             return self.desktop_menu_state(action).checked;
+        }
+        if command == MenuCommand::ToggleMenuBar {
+            return self.menu_bar_enabled();
         }
         if command == MenuCommand::ToggleFullscreen {
             return self.is_fullscreen();

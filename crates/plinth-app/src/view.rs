@@ -34,6 +34,7 @@ mod dialog;
 mod diff;
 mod editor;
 mod fields;
+mod menu_bar;
 mod note_property;
 mod overlays;
 mod performance;
@@ -435,7 +436,9 @@ pub fn draw(app: &mut App, frame: &mut Frame<'_>) {
     if app.layout.doc_actions.w > 0.0 && !actions_in_view_header {
         workspace::doc_chrome::draw_doc_actions(app, frame);
     }
-    workspace::outline::draw_outline(app, frame);
+    if !app.document_sidebar() {
+        workspace::outline::draw_outline(app, frame);
+    }
     draw_tab_drop(app, frame);
     // 最大化、还原途中面板盖在编辑区上面：编辑区的圆角先修整好，面板再画在上面。
     let covered = app.terminal.grow.is_some();
@@ -507,6 +510,7 @@ pub fn draw(app: &mut App, frame: &mut Frame<'_>) {
             draw_sidebar_button(app, frame);
         }
     }
+    menu_bar::draw(app, frame);
     draw_file_drop(app, frame);
     draw_tree_overflow_closing(app, frame);
     draw_tree_overflow(app, frame);

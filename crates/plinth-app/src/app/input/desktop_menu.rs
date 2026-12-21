@@ -5,13 +5,12 @@ pub(crate) use spec::DesktopMenuState;
 
 use plinth_config::ThemeChoice;
 use plinth_editor::PreviewMode;
-use plinth_i18n::t;
 
 use crate::app::{App, Focus};
 use crate::keymap::{Action, Module};
 
 use super::context_menu::{MenuButton, MenuCommand, MenuEntry, MenuTarget, menu_below};
-use spec::DesktopEntry;
+use spec::{DesktopEntry, MenuSection};
 
 impl App {
     pub(crate) fn desktop_menu_state(&self, action: Action) -> DesktopMenuState {
@@ -155,7 +154,7 @@ impl App {
             ThemeDark => self.theme_choice == ThemeChoice::Dark,
             ToggleSidebar => self.panels.sidebar.visible,
             ToggleHiddenFiles => self.switch_on(crate::layout::Setting::ShowHiddenFiles),
-            ShowOutline => self.panels.outline.pinned && self.outline_view_available(),
+            ShowOutline => self.sidebar_outline_selected(),
             ToggleStatusBar => self.status_bar_shown(),
             ToggleTerminalPanel => self.terminal.open,
             ToggleLineNumbers => self.config.line_numbers.unwrap_or(true),
@@ -219,8 +218,15 @@ impl App {
 
     /// 打开或收起非 macOS 桌面端左上角主菜单（`☰` / 单按 `Alt`）。
     pub(in crate::app) fn toggle_app_menu(&mut self) {
-        if self.overlays.menu_button == Some(MenuButton::AppMenu) {
+        if matches!(
+            self.overlays.menu_button,
+            Some(MenuButton::AppMenu | MenuButton::MenuSection(_))
+        ) {
             self.dismiss_popup();
+            return;
+        }
+        if self.layout.menu_bar.w > 0.0 && !self.hits.menu_sections.is_empty() {
+            self.open_menu_section(MenuSection::File);
             return;
         }
         self.dismiss_popup();
@@ -233,41 +239,114 @@ impl App {
         self.open_button_menu(MenuButton::AppMenu, MenuTarget::AppMenu, at);
     }
 
-    /// 构造非 macOS 桌面端左上角主菜单的多级结构（与 macOS 菜单栏共享命令定义）。
-    pub(in crate::app) fn app_menu_entries(&self) -> Vec<MenuEntry> {
-        let sections = [
-            (t!("menu-file"), spec::file_entries(true)),
-            (t!("menu-edit"), spec::edit_entries()),
-            (t!("menu-format"), spec::format_entries()),
-            (t!("menu-view"), spec::view_entries(true)),
-            (t!("menu-help"), spec::help_entries()),
-        ];
-        let mut entries: Vec<MenuEntry> = sections
+    pub(in crate::app) fn open_menu_section(&mut self, section: MenuSection) {
+        let Some(&(button, _)) = self.hits.menu_sections.iter().find(|(_, s)| *s == section) else {
+            return;
+        };
+        self.dismiss_popup();
+        self.open_button_menu(
+            MenuButton::MenuSection(section),
+            MenuTarget::AppMenu,
+            (button.x, button.bottom()),
+        );
+    }
+
+    pub(in crate::app) fn menu_mnemonic(&mut self, base: &str) -> bool {
+        if self.layout.menu_bar.w <= 0.0
+            || self.settings.open
+            || self.overlays.form_dialog.is_some()
+            || self.overlays.alert.is_some()
+            || self.overlays.picker.open
+            || self.focus.in_terminal()
+            || (self.popup().is_some()
+                && !matches!(self.overlays.menu_button, Some(MenuButton::MenuSection(_))))
+        {
+            return false;
+        }
+        let mut chars = base.chars();
+        let Some(key) = chars.next().filter(|_| chars.next().is_none()) else {
+            return false;
+        };
+        let Some(section) = MenuSection::ALL
             .into_iter()
-            .filter_map(|(title, items)| {
-                let children = self.desktop_popup_section(&items);
-                (!children.is_empty()).then(|| MenuEntry::Submenu(title.to_owned(), None, children))
+            .find(|s| s.mnemonic().eq_ignore_ascii_case(&key))
+        else {
+            return false;
+        };
+        self.open_menu_section(section);
+        true
+    }
+
+    pub(in crate::app) fn step_menu_section(&mut self, section: MenuSection, forward: bool) {
+        let sections = MenuSection::ALL;
+        if let Some(i) = sections.iter().position(|s| *s == section) {
+            let next = if forward {
+                i + 1
+            } else {
+                i + sections.len() - 1
+            };
+            self.open_menu_section(sections[next % sections.len()]);
+        }
+    }
+
+    fn section_entries(&self, section: MenuSection) -> Vec<MenuEntry> {
+        let mut entries = self.desktop_popup_section(&section.entries());
+        let enabled = self.overlays.alert.is_none()
+            && !self.settings.open
+            && self.overlays.form_dialog.is_none();
+        match section {
+            MenuSection::View => {
+                entries.insert(0, MenuEntry::Item(MenuCommand::ToggleMenuBar, enabled));
+                entries.insert(1, MenuEntry::Separator);
+                entries.push(MenuEntry::Separator);
+                entries.push(MenuEntry::Item(
+                    MenuCommand::DesktopAction(Action::ShowCommands),
+                    self.desktop_menu_state(Action::ShowCommands).enabled,
+                ));
+            }
+            MenuSection::File => {
+                entries.push(MenuEntry::Separator);
+                for action in [Action::Settings, Action::Quit] {
+                    entries.push(MenuEntry::Item(
+                        MenuCommand::DesktopAction(action),
+                        self.desktop_menu_state(action).enabled,
+                    ));
+                }
+            }
+            MenuSection::Help => {
+                entries.push(MenuEntry::Separator);
+                entries.push(MenuEntry::Item(MenuCommand::CheckForUpdates, enabled));
+            }
+            _ => {}
+        }
+        entries
+    }
+
+    /// 平铺和收起菜单共享同一份命令结构，收起时再附上常用快捷入口。
+    pub(in crate::app) fn app_menu_entries(&self) -> Vec<MenuEntry> {
+        if let Some(MenuButton::MenuSection(section)) = self.overlays.menu_button {
+            return self.section_entries(section);
+        }
+        let mut entries: Vec<MenuEntry> = MenuSection::ALL
+            .into_iter()
+            .filter_map(|section| {
+                let children = self.section_entries(section);
+                (!children.is_empty())
+                    .then(|| MenuEntry::Submenu(section.title().to_owned(), None, children))
             })
             .collect();
         entries.push(MenuEntry::Separator);
-        for action in [Action::ShowCommands, Action::QuickOpen, Action::Settings] {
+        for action in [
+            Action::ShowCommands,
+            Action::QuickOpen,
+            Action::Settings,
+            Action::Quit,
+        ] {
             entries.push(MenuEntry::Item(
                 MenuCommand::DesktopAction(action),
                 self.desktop_menu_state(action).enabled,
             ));
         }
-        let updates_enabled = self.overlays.alert.is_none()
-            && !self.settings.open
-            && self.overlays.form_dialog.is_none();
-        entries.push(MenuEntry::Item(
-            MenuCommand::CheckForUpdates,
-            updates_enabled,
-        ));
-        entries.push(MenuEntry::Separator);
-        entries.push(MenuEntry::Item(
-            MenuCommand::DesktopAction(Action::Quit),
-            self.desktop_menu_state(Action::Quit).enabled,
-        ));
         entries
     }
 
