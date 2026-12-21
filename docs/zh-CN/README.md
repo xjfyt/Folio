@@ -15,7 +15,7 @@
   <a href="../../README.md">English</a> · 简体中文
 </p>
 
-**Plinth 个人版**由 xjfyt 基于 [DEEIX-AI/plinth](https://github.com/DEEIX-AI/plinth) 开发。请从 [Windows packages](https://github.com/xjfyt/Plinth/actions/workflows/windows-packages.yml) 下载本仓库的 Windows x64 构建。上游官网和发行页仅提供原版。下方截图沿用上游项目，界面可能与个人版有差异。
+**Plinth 个人版**由 xjfyt 基于 [DEEIX-AI/plinth](https://github.com/DEEIX-AI/plinth) 开发。请从 [Windows packages](https://github.com/xjfyt/Plinth/actions/workflows/windows-packages.yml) 下载本仓库的 Windows x64 构建。上游官网和发行页仅提供原版。首图为个人版界面，下方功能示例沿用上游截图。
 
 <p align="center">
   <a href="https://plinthwrite.com/zh">上游官网</a> ·
@@ -44,11 +44,7 @@
 </p>
 
 <p align="center">
-  <picture>
-    <source media="(prefers-color-scheme: dark)" srcset="../../.github/assets/zh/readme-dark.webp" />
-    <source media="(prefers-color-scheme: light)" srcset="../../.github/assets/zh/readme-home.webp" />
-    <img src="../../.github/assets/zh/readme-home.webp" width="100%" alt="Plinth 实时排版 Markdown 写作界面：左侧为工作区目录树，右侧展示语义提示块、可勾选任务清单、行内数学公式、脚注与对齐表格。" />
-  </picture>
+  <img src="../../.github/assets/plinth-windows-files.png" width="100%" alt="Windows 个人版中打开了三篇文稿，左侧可切换文件，右侧显示当前文稿的正文、引用、表格和代码。" />
 </p>
 
 ## 为什么选择 Plinth
@@ -69,7 +65,9 @@
 
 ### 浏览文件和大纲
 
-把文件夹拖到窗口，在侧栏的「文件」页浏览文稿。切换到「大纲」页即可跳转到当前文章的标题。打开文件夹时，当前文稿仍保留在编辑器中。
+按 **Ctrl+O** 或点击侧栏底部的「打开文件…」，可以一次选中多篇文稿。「文件」页只显示打开的文稿，悬停可关闭，右键可查看文件操作。按 **Ctrl+P** 快速查找文件，切换到「大纲」可跳转到当前文章的标题。
+
+需要浏览目录时，在「文件」菜单中选择「打开文件夹…」，也可以拖入文件夹。点击目录名右侧的 × 即可返回文稿列表，已打开的文件会保留。
 
 ### 把参考资料放在笔记旁边
 

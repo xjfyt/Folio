@@ -15,7 +15,7 @@
   English · <a href="./docs/zh-CN/README.md">简体中文</a>
 </p>
 
-**Plinth personal edition** is xjfyt’s fork of [DEEIX-AI/plinth](https://github.com/DEEIX-AI/plinth). Download this fork’s Windows x64 builds from [Windows packages](https://github.com/xjfyt/Plinth/actions/workflows/windows-packages.yml). The upstream website and release page distribute the original edition only. The screenshots below show the upstream project and may differ from this fork.
+**Plinth personal edition** is xjfyt’s fork of [DEEIX-AI/plinth](https://github.com/DEEIX-AI/plinth). Download this fork’s Windows x64 builds from [Windows packages](https://github.com/xjfyt/Plinth/actions/workflows/windows-packages.yml). The upstream website and release page distribute the original edition only. The first screenshot shows this Windows build. Later examples show the upstream project.
 
 <p align="center">
   <a href="https://plinthwrite.com">Upstream website</a> ·
@@ -44,11 +44,7 @@
 </p>
 
 <p align="center">
-  <picture>
-    <source media="(prefers-color-scheme: dark)" srcset="./.github/assets/readme-dark.webp" />
-    <source media="(prefers-color-scheme: light)" srcset="./.github/assets/readme-home.webp" />
-    <img src="./.github/assets/readme-home.webp" width="100%" alt="Plinth live-formatted Markdown editor showing the sidebar file tree, callouts, interactive checklists, inline math, footnotes, and formatted tables." />
-  </picture>
+  <img src="./.github/assets/plinth-windows-files.png" width="100%" alt="Plinth on Windows with three open files in the sidebar and a Markdown document with a quote, table and code block." />
 </p>
 
 ## Why Plinth
@@ -69,7 +65,9 @@ Move the caret into a bold phrase to reveal its Markdown markers. Move away to s
 
 ### Browse files and headings
 
-Drag a folder into the window to browse it in the **Files** sidebar. Switch to **Outline** to jump to headings in the current document. Browsing a folder keeps your current document open.
+Press **Ctrl+O** or click **Open File…** at the bottom of the sidebar to select one or more documents on Windows. **Files** lists open documents. Hover to close a file or right-click for more actions. Press **Ctrl+P** to find a file or switch to **Outline** to jump to a heading.
+
+To browse a directory, choose **File → Open Folder…** or drag a folder into the window. Click × beside the folder name to return to your open documents.
 
 ### Keep reference material beside your notes
 
