@@ -168,10 +168,10 @@ fn assert_formats(bundle: &Bundle, tag: &str, id: &str, vars: &BTreeSet<String>)
 #[test]
 fn downloaded_update_waits_for_restart_or_quit_on_both_installers() {
     for (locale, expected) in [
-        (Locale::ZhCn, "0.1.0 已下载，重启或退出 Plinth 时安装"),
+        (Locale::ZhCn, "0.1.0 已下载，重启或退出墨页时安装"),
         (
             Locale::EnUs,
-            "Downloaded 0.1.0. Restart or quit Plinth to install.",
+            "Downloaded 0.1.0. Restart or quit Moye to install.",
         ),
     ] {
         for platform in ["linux", "windows"] {

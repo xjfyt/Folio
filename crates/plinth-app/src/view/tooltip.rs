@@ -478,10 +478,13 @@ pub(in crate::view) fn panel_tooltip(app: &App) -> Option<(Rect, String)> {
                     ))
                 }
                 CloseFolder => Some((nav.close_folder, t!("cmd-close-folder").to_owned())),
-                OpenFile => Some((nav.open_file, t!("document-open-file").to_owned())),
                 FindFile => Some((nav.find_file, t!("cmd-quick-open").to_owned())),
                 OpenFolder => Some((
-                    nav.open_folder,
+                    if app.shell_hovered(nav.open_folder, app.layout.sidebar) {
+                        nav.open_folder
+                    } else {
+                        nav.choose_folder
+                    },
                     t!("workspace-notebook-open-folder").to_owned(),
                 )),
                 ParentFolder => Some((nav.parent_folder, t!("browser-up").to_owned())),

@@ -27,6 +27,8 @@ fn document_sidebar_starts_open_remembers_collapse_and_accepts_an_empty_draft() 
     let mut app = blank_app(false);
     app.panels.sidebar.legacy_chrome = false;
     app.window.app_menu = true;
+    app.window.controls = true;
+    app.config.ui_layout_preset = Some(plinth_config::LayoutPreset::Workbench);
     app.restore_panel_width();
     app.restore_sidebar_for_window();
     app.new_file();
@@ -43,9 +45,29 @@ fn document_sidebar_starts_open_remembers_collapse_and_accepts_an_empty_draft() 
     assert!(files.right() <= outline.x);
     assert!(outline.y >= app.layout.menu_bar.bottom());
     let nav = &app.panels.sidebar.navigation;
-    assert!(files.bottom() <= nav.open_tabs[0].0.y);
+    assert!(files.bottom() <= app.layout.tree.y);
+    assert!(nav.open_tabs.is_empty());
     assert_eq!(nav.open_folder, Rect::default());
-    assert!(nav.open_file.h > 0.0);
+    assert!(nav.choose_folder.h > 0.0);
+    let button = nav.choose_folder;
+    assert!(!app.document_footer_visible());
+    let x = button.x + button.w * 0.5;
+    assert_eq!(
+        app.notebook_sidebar_at(x, button.y + 8.0),
+        Some(crate::app::workspace::notebook::SidebarTarget::Background)
+    );
+    let tree = app.layout.tree;
+    app.on_mouse_move(x, button.y - 20.0);
+    shoot(&mut app, "document-folder-reveal");
+    assert!(app.document_footer_visible());
+    assert_eq!(app.layout.tree, tree);
+    app.on_mouse_move(x, button.y + 8.0);
+    assert_eq!(
+        app.notebook_sidebar_at(x, button.y + 8.0),
+        Some(crate::app::workspace::notebook::SidebarTarget::OpenFolder)
+    );
+    app.cursor_left();
+    assert!(!app.document_footer_visible());
 
     click(&mut app, (outline.x + 10.0, outline.y + 10.0));
     shoot(&mut app, "document-sidebar-outline");
@@ -597,6 +619,8 @@ fn document_sidebar_lists_only_open_files_and_confirms_a_dirty_close() {
     app.window.controls = true;
     app.config.auto_save = Some(plinth_config::AutoSave::Off);
     app.state.recent = vec![root.clone()];
+    app.config.ui_layout_preset = Some(plinth_config::LayoutPreset::Workbench);
+    App::apply_preview_state(&mut app.editor, &app.state);
     app.restore_panel_width();
     app.restore_sidebar_for_window();
     app.ensure_default_home_tab();
@@ -640,8 +664,33 @@ for place in ["石桥", "松林", "茶园"]:
     assert!(app.panels.sidebar.browser.is_none());
     assert_eq!(nav.open_folder, Rect::default());
     assert_eq!(nav.open_tabs.len(), 3);
-    assert!(nav.open_file.y >= nav.open_tabs[2].0.bottom());
+    assert!(nav.choose_folder.y >= nav.open_tabs[2].0.bottom());
     let row = nav.open_tabs[0].0;
+    let dir = root.join("手记");
+    let nested = dir.join("旅行").join("春日");
+    std::fs::create_dir_all(&nested).unwrap();
+    std::fs::create_dir_all(dir.join("读书")).unwrap();
+    std::fs::write(nested.join("山间手记.md"), content).unwrap();
+    std::fs::write(nested.join("湖畔散步.md"), "# 湖畔散步").unwrap();
+    std::fs::write(dir.join("旅行").join("出行计划.md"), "# 出行计划").unwrap();
+    std::fs::write(dir.join("随笔.md"), "# 随笔").unwrap();
+    app.open_path(&dir);
+    for index in [0, 1, 2] {
+        paint(&mut app);
+        let entry = app.tree_rows().row(index).0;
+        press(&mut app, entry);
+    }
+    settle(&mut app);
+    assert_eq!(
+        app.editor.active().unwrap().path.as_ref(),
+        Some(&nested.join("山间手记.md"))
+    );
+    app.on_mouse_move(app.layout.editor.x + 50.0, 350.0);
+    shoot(&mut app, "moye-tree");
+    let close_folder = app.panels.sidebar.navigation.close_folder;
+    press(&mut app, close_folder);
+    assert!(app.panels.sidebar.browser.is_none());
+    assert_eq!(app.panels.sidebar.navigation.open_tabs.len(), 4);
     press(&mut app, row);
     assert_eq!(app.editor.active().unwrap().name(), "出行计划.md");
     app.run(Command::Insert("待保存".into()));

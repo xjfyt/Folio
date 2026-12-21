@@ -144,6 +144,36 @@ impl Default for StatusState {
 }
 
 impl App {
+    pub(crate) fn document_status_visible(&self) -> bool {
+        let Some(area) = self.hits.status_reveal else {
+            return false;
+        };
+        let (x, y) = self.pointer.mouse;
+        self.pointer.modality == crate::ui::InputModality::Touch
+            || (self.cursor_inside() && area.contains(x, y))
+            || matches!(
+                self.overlays.menu_button,
+                Some(MenuButton::Status(
+                    StatusItem::SpellCheck | StatusItem::Words
+                ))
+            )
+    }
+
+    pub(in crate::app) fn document_bottom_visibility(&self) -> (bool, bool) {
+        (
+            self.document_footer_visible(),
+            self.document_status_visible(),
+        )
+    }
+
+    pub(in crate::app) fn redraw_document_bottom_if_changed(&mut self, previous: (bool, bool)) {
+        if self.document_bottom_visibility() != previous {
+            // 同一帧若正在滚动，不能只搬运正文像素而跳过底栏。
+            self.frame.scroll_snapshot = None;
+            self.request_redraw();
+        }
+    }
+
     pub(crate) fn status_bar_show_position(&self) -> bool {
         self.config.status_bar_show_position.unwrap_or(false)
     }

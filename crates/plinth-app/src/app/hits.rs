@@ -40,6 +40,8 @@ pub struct Hits {
     pub(crate) diff: Vec<(Rect, DiffTarget)>,
     /// 状态栏可点击项的区域。
     pub(crate) status: Vec<(Rect, StatusItem)>,
+    /// 文稿底栏右端的接近范围。仅决定是否显示拼写和统计，不拦截正文点击。
+    pub(crate) status_reveal: Option<Rect>,
     /// 悬浮胶囊状态栏的外框矩形，用于悬停高亮与拦截穿透点击。
     pub(crate) status_capsules: Vec<Rect>,
     /// 状态栏路径中各段的可点击区域，以及段序号。
@@ -178,6 +180,7 @@ impl Hits {
             menu_sections,
             diff,
             status,
+            status_reveal,
             status_capsules,
             crumbs,
             workspace_history,
@@ -235,6 +238,7 @@ impl Hits {
         menu_sections.clear();
         diff.clear();
         status.clear();
+        *status_reveal = None;
         crumbs.clear();
         *workspace_history = Default::default();
         tree_tools.clear();

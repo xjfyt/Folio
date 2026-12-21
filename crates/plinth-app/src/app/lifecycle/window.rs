@@ -33,17 +33,17 @@ impl App {
     /// 可能与事件不一致。被遮挡时清除悬停，但点击仍需使用事件坐标。
     pub(in crate::app) fn window_cursor_moved(&mut self, x: f32, y: f32, under_cursor: bool) {
         if !under_cursor {
-            self.pointer.mouse = (x, y);
             if self.settings.standalone
                 && let Drag::SidebarTransparency { track, .. } = self.pointer.drag
             {
                 self.drag_sidebar_transparency(track, x);
             }
+            // 先按原位置清掉悬停，再保存被遮挡时的事件坐标。
             self.cursor_left();
+            self.pointer.mouse = (x, y);
             return;
         }
         self.frame.frame_log.pointer_moved();
-        self.pointer.cursor_inside = true;
         self.on_mouse_move(x, y);
     }
 
@@ -54,9 +54,11 @@ impl App {
 
     /// 处理光标离开窗口：清除悬停状态，并解除标签宽度的锁定。
     pub(crate) fn cursor_left(&mut self) {
+        let prev_bottom = self.document_bottom_visibility();
         let prev_header_tools = self.closed_header_tools_present();
         let prev_terminal_hover = self.terminal_button_present();
         self.pointer.cursor_inside = false;
+        self.redraw_document_bottom_if_changed(prev_bottom);
         self.pointer.header_hit = None;
         self.pointer.hover_tools = None;
         self.preview.markdown.image_hover = None;
@@ -128,10 +130,19 @@ impl App {
 
     /// 窗口和任务栏共用标题；标题栏仅在空间不足时截短文件名部分。
     pub(crate) fn document_caption(&self) -> (String, String) {
-        let product = crate::layout::PRODUCT_NAME;
+        let product = crate::layout::product_name();
         let Some(doc) = self.editor.active() else {
             return (String::new(), product.to_owned());
         };
+        if doc.path.is_none()
+            && doc.title.is_none()
+            && doc.reading.is_none()
+            && doc.diff.is_none()
+            && !doc.is_dirty()
+            && doc.text().end_pos() == 0
+        {
+            return (String::new(), product.to_owned());
+        }
         let mark = if doc.is_dirty() { " •" } else { "" };
         let name = crate::app::workspace::tab_names::document_title(doc);
         (name, format!("{mark} - {product}"))
@@ -352,8 +363,11 @@ impl App {
         if let Some(mode) = self.config.ui_tab_bar_mode {
             return mode;
         }
+        // A previous workbench session must not silently restore both title bars
+        // for ordinary Windows documents. An explicit tab preference still wins.
         if self.config.ui_persistent_tabs == Some(true)
-            || self.effective_layout_preset() == plinth_config::LayoutPreset::Workbench
+            || (self.effective_layout_preset() == plinth_config::LayoutPreset::Workbench
+                && !(cfg!(windows) && self.document_sidebar()))
         {
             return plinth_config::TabBarMode::Always;
         }

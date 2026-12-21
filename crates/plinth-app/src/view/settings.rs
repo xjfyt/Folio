@@ -618,7 +618,7 @@ fn draw_row(
             app,
             app.fonts.ui + 7.0,
             (left, title),
-            crate::layout::PRODUCT_NAME,
+            crate::layout::product_name(),
             p.text,
             clip,
         );

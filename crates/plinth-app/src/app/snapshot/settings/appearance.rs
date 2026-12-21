@@ -1575,7 +1575,7 @@ fn font_library_filters_and_sample_are_independent_of_the_fallback_chain() {
             .font_subpage()
             .unwrap()
             .specimen()
-            .contains("Plinth")
+            .contains(crate::layout::product_name())
     );
     let charset = crate::app::settings::FontSubpageState::CHARSET.concat();
     assert!((' '..='~').all(|c| charset.contains(c)));

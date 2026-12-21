@@ -13,6 +13,7 @@ use crate::icons::UiIcon;
 const FLOAT_MARGIN_X: f32 = 16.0;
 const FLOAT_MARGIN_B: f32 = 12.0;
 const BAR_PAD_X: f32 = 12.0;
+const STATUS_REACH: f32 = 32.0;
 const CHIP_PAD_X: f32 = 4.0;
 const STATUS_ITEM_ICON_W: f32 = 13.5;
 
@@ -778,6 +779,24 @@ pub(super) fn draw_writing_bar(app: &mut App, frame: &mut Frame<'_>, p: &Palette
         let right_w = group_width(&right, WRITING_STATUS_GAP);
         // draw_writing_group 在最后一项之后已包含一个间距。
         let right_start = (bar.right() - BAR_PAD_X - right_w).max(left_end);
+        // 按完整布局预留右端空间，显隐时其余状态项和临时提示不移位。
+        let tools = right.partition_point(|entry| {
+            !matches!(entry.item, Some(StatusItem::SpellCheck | StatusItem::Words))
+        });
+        if app.document_sidebar() && tools < right.len() {
+            let width = group_width(&right[tools..], WRITING_STATUS_GAP);
+            let x = (bar.right() - BAR_PAD_X - width - STATUS_REACH).max(bar.x);
+            let y = bar.y - STATUS_REACH;
+            app.hits.status_reveal = Some(Rect::new(
+                x,
+                y,
+                app.layout.window.right() - x,
+                app.layout.window.bottom() - y,
+            ));
+            if !app.document_status_visible() {
+                right.truncate(tools);
+            }
+        }
         draw_writing_group(
             frame,
             app,

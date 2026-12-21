@@ -500,7 +500,7 @@ unsafe fn localize_application_menu(app_menu: &AnyObject, app: &AnyObject) {
         });
         let name = display_name
             .as_deref()
-            .unwrap_or(crate::layout::PRODUCT_NAME);
+            .unwrap_or(crate::layout::product_name());
         let services: *mut AnyObject = msg_send![app, servicesMenu];
 
         let count: isize = msg_send![app_menu, numberOfItems];

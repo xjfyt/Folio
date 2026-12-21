@@ -4,6 +4,12 @@ use std::time::Duration;
 
 use super::*;
 
+fn approach_document_status(app: &mut App) {
+    let bar = app.layout.status;
+    app.on_mouse_move(bar.right() - 8.0, bar.y - 10.0);
+    paint(app);
+}
+
 #[test]
 fn status_restart_waits_for_save_approval() {
     use crate::plinth::{Plinth, UpdateState};
@@ -134,6 +140,13 @@ fn document_bar_keeps_source_and_sidebar_left_and_spelling_and_words_right() {
     paint(&mut app);
     assert_eq!(app.word_count(), Some((0, 0)));
     assert!(!app.sidebar_button_shown());
+    let tools_hidden = |app: &App| {
+        !app.hits
+            .status
+            .iter()
+            .any(|(_, item)| matches!(item, StatusItem::SpellCheck | StatusItem::Words))
+    };
+    assert!(tools_hidden(&app));
     let rect = |app: &App, item| {
         app.hits
             .status
@@ -148,7 +161,13 @@ fn document_bar_keeps_source_and_sidebar_left_and_spelling_and_words_right() {
         StatusItem::SpellCheck,
         StatusItem::Words,
     ];
-    let [sidebar, source, spelling, words] = items.map(|item| rect(&app, item));
+    let sidebar = rect(&app, StatusItem::Sidebar);
+    let source = rect(&app, StatusItem::SourceMode);
+    approach_document_status(&mut app);
+    assert_eq!(rect(&app, StatusItem::Sidebar), sidebar);
+    assert_eq!(rect(&app, StatusItem::SourceMode), source);
+    let spelling = rect(&app, StatusItem::SpellCheck);
+    let words = rect(&app, StatusItem::Words);
     assert!(
         sidebar.right() < source.x && source.right() < spelling.x && spelling.right() < words.x
     );
@@ -167,6 +186,7 @@ fn document_bar_keeps_source_and_sidebar_left_and_spelling_and_words_right() {
     };
     press(&mut app, StatusItem::Sidebar);
     assert!(!app.sidebar_open());
+    assert!(tools_hidden(&app));
     press(&mut app, StatusItem::Sidebar);
     assert!(app.sidebar_open());
     press(&mut app, StatusItem::SourceMode);
@@ -179,19 +199,58 @@ fn document_bar_keeps_source_and_sidebar_left_and_spelling_and_words_right() {
         app.editor.active().unwrap().preview_mode(),
         PreviewMode::Preview
     );
+    approach_document_status(&mut app);
     press(&mut app, StatusItem::SpellCheck);
     assert_eq!(
         app.overlays.context_menu.as_ref().unwrap().target,
         MenuTarget::StatusSpellCheck
     );
+    app.on_mouse_move(100.0, 100.0);
+    paint(&mut app);
+    assert_eq!(rect(&app, StatusItem::SpellCheck), spelling);
     app.run_menu_command(MenuCommand::StatusSpellToggle);
     assert_eq!(app.config.markdown_spell_check, Some(true));
     app.dismiss_popup();
+    paint(&mut app);
+    assert!(tools_hidden(&app));
+    approach_document_status(&mut app);
     press(&mut app, StatusItem::Words);
     assert_eq!(
         app.overlays.context_menu.as_ref().unwrap().target,
         MenuTarget::StatusWords
     );
+    app.cursor_left();
+    paint(&mut app);
+    assert_eq!(rect(&app, StatusItem::Words), words);
+    app.dismiss_popup();
+    paint(&mut app);
+    assert!(tools_hidden(&app));
+
+    app.config.status_bar_show_spell_check = Some(false);
+    approach_document_status(&mut app);
+    assert!(
+        app.hits
+            .status
+            .iter()
+            .any(|(_, item)| *item == StatusItem::Words)
+    );
+    assert!(
+        !app.hits
+            .status
+            .iter()
+            .any(|(_, item)| *item == StatusItem::SpellCheck)
+    );
+    app.frame.dirty = false;
+    app.cursor_left();
+    assert!(app.frame.dirty);
+    paint(&mut app);
+    assert!(tools_hidden(&app));
+    let (x, y) = app.mouse();
+    app.frame.dirty = false;
+    app.window_cursor_moved(x, y, true);
+    assert!(app.frame.dirty);
+    paint(&mut app);
+    assert!(!tools_hidden(&app));
 }
 
 #[test]

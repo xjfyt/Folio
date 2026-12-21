@@ -273,7 +273,7 @@ fn draw_brand_header(app: &App, frame: &mut Frame<'_>, x: f32, y: f32, w: f32, c
         title_size,
         top_row.x,
         baseline,
-        crate::layout::PRODUCT_NAME,
+        crate::layout::product_name(),
         p.text,
         clip,
     );

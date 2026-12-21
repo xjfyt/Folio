@@ -425,7 +425,7 @@ impl App {
         };
         format!(
             "- App: {} {}\n- OS: {} ({})\n- Locale: {}\n- Theme: {} ({})\n- Modules: {}\n- UI: animations={}",
-            crate::layout::PRODUCT_NAME,
+            crate::layout::product_name(),
             crate::layout::version_label(),
             std::env::consts::OS,
             std::env::consts::ARCH,

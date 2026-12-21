@@ -513,17 +513,18 @@ pub(super) fn draw_document_sidebar(app: &mut App, frame: &mut Frame<'_>) {
     let clip = app.layout.sidebar;
     let muted = p.text.alpha(0.72);
     let footer = nav.footer;
-    if footer.h > 0.0 {
+    let reveal = app.document_footer_visible();
+    if reveal {
         frame.rect_clipped(
             Rect::new(footer.x, footer.y, footer.w, 1.0),
             p.text.alpha(0.09),
             0.0,
             clip,
         );
-        let button = nav.open_file;
+        let button = nav.choose_folder;
         let label = ellipsize(
             frame,
-            t!("document-open-file"),
+            t!("workspace-notebook-open-folder"),
             app.fonts.ui_small,
             button.w,
         );
@@ -534,10 +535,35 @@ pub(super) fn draw_document_sidebar(app: &mut App, frame: &mut Frame<'_>) {
             muted
         };
         ui_text_small(frame, app, x, button, &label, ink, button);
+        if nav.document_count == 0 && app.panels.sidebar.browser.is_none() {
+            let body = app.layout.tree;
+            let label = ellipsize(
+                frame,
+                t!("document-no-folder"),
+                app.fonts.ui,
+                (body.w - 20.0).max(0.0),
+            );
+            let x = center(body).0 - frame.measure(FontKind::Ui, app.fonts.ui, &label) * 0.5;
+            ui_text(frame, app, x, body, &label, muted, body);
+        }
     }
     for (button, icon) in [
-        (nav.new_note, UiIcon::Plus),
-        (nav.find_file, UiIcon::Search),
+        (
+            if reveal {
+                nav.new_note
+            } else {
+                Rect::default()
+            },
+            UiIcon::Plus,
+        ),
+        (
+            if reveal {
+                nav.find_file
+            } else {
+                Rect::default()
+            },
+            UiIcon::Search,
+        ),
         (nav.parent_folder, UiIcon::ArrowUp),
         (nav.refresh_folder, UiIcon::RefreshCw),
         (nav.close_folder, UiIcon::X),
@@ -637,21 +663,28 @@ pub(super) fn draw_document_sidebar(app: &mut App, frame: &mut Frame<'_>) {
         let (row, clip) = rows.row(i);
         document_row(app, frame, row, clip, active == Some(&entry.path));
         let name = plinth_editor::display_name(&entry.path);
-        let icon = if entry.directory {
-            UiIcon::Folder
+        let y = center(row).1;
+        // Leave room for the filename even when a deeply nested branch is open.
+        let indent = (entry.depth as f32 * 16.0).min((row.w - 110.0).max(0.0));
+        let x = row.x + indent + 38.0;
+        if entry.directory {
+            let direction = if entry.expanded {
+                icons::Direction::Down
+            } else {
+                icons::Direction::Right
+            };
+            icons::chevron(frame, (x - 14.0, y), 6.0, direction, muted, clip);
+            icons::folder(frame, (x - 7.5, y - 6.0), entry.expanded, muted, clip);
         } else {
-            UiIcon::FileText
-        };
-        icons::ui(
+            icons::ui(frame, UiIcon::FileText, (x, y), 15.0, muted, clip);
+        }
+        let label = ellipsize(
             frame,
-            icon,
-            (row.x + 39.0, center(row).1),
-            16.0,
-            muted,
-            clip,
+            &name,
+            app.fonts.ui,
+            (row.right() - x - 24.0).max(0.0),
         );
-        let name = ellipsize(frame, &name, app.fonts.ui, (row.w - 62.0).max(0.0));
-        ui_text(frame, app, row.x + 50.0, row, &name, p.text, clip);
+        ui_text(frame, app, x + 11.0, row, &label, p.text, clip);
     }
     draw_viewport_scrollbar(app, frame, ScrollArea::Tree, 0, rows.view);
 }

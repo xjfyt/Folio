@@ -49,7 +49,6 @@ pub(crate) enum SidebarTarget {
     ParentFolder,
     RefreshFolder,
     CloseTab(usize),
-    OpenFile,
     FindFile,
     CloseFolder,
     PinnedItem(usize),
@@ -74,7 +73,7 @@ pub(crate) struct Navigation {
     pub(crate) parent_folder: Rect,
     pub(crate) refresh_folder: Rect,
     pub(crate) open_tabs: Vec<(Rect, usize)>,
-    pub(crate) open_file: Rect,
+    pub(crate) choose_folder: Rect,
     pub(crate) find_file: Rect,
     pub(crate) close_folder: Rect,
     pub(crate) document_count: usize,
@@ -237,6 +236,7 @@ impl App {
         };
         let pinned_items = self.sidebar_pinned_items();
         let collapsed = self.panels.sidebar.collapsed_sections;
+        let empty_page = self.editor.tab_count() == 1 && self.pristine_document_tab();
         let nav = &mut self.panels.sidebar.navigation;
 
         match (notebook, self.panels.sidebar.view) {
@@ -325,7 +325,8 @@ impl App {
                     nav.footer = Rect::new(side.x, bottom, side.w, ROW);
                     nav.new_note = Rect::new(side.x, bottom, button, ROW);
                     nav.find_file = Rect::new(side.right() - button, bottom, button, ROW);
-                    nav.open_file = Rect::new(side.x + button, bottom, side.w - 2.0 * button, ROW);
+                    nav.choose_folder =
+                        Rect::new(side.x + button, bottom, side.w - 2.0 * button, ROW);
                 }
                 if let Some(folder) = &self.panels.sidebar.browser {
                     let button = ROW.min(side.w / 5.0);
@@ -346,6 +347,10 @@ impl App {
                 }
 
                 self.layout.tree = Rect::new(side.x, top, side.w, bottom - top);
+                if empty_page {
+                    self.panels.tree.scroll = 0.0;
+                    return;
+                }
                 let tabs = self.editor.tabs();
                 let documents = (0..tabs.len())
                     .filter(|&i| tabs[i].reading != Some(plinth_editor::Reading::NewTab));
@@ -560,8 +565,24 @@ impl App {
         self.panels.sidebar.flat_notes.scroll = self.flat_viewport().metrics().offset;
     }
 
+    /// Keep the tree viewport fixed while revealing the footer near the bottom.
+    pub(crate) fn document_footer_visible(&self) -> bool {
+        let footer = self.panels.sidebar.navigation.footer;
+        if !self.document_sidebar() || footer.h <= 0.0 {
+            return false;
+        }
+        let (x, y) = self.pointer.mouse;
+        self.pointer.modality == crate::ui::InputModality::Touch
+            || (self.pointer.cursor_inside
+                && self.layout.sidebar.contains(x, y)
+                && y >= footer.y - 48.0)
+    }
+
     pub(in crate::app) fn notebook_sidebar_at(&self, x: f32, y: f32) -> Option<SidebarTarget> {
         let nav = &self.panels.sidebar.navigation;
+        if self.document_sidebar() && nav.footer.contains(x, y) && !self.document_footer_visible() {
+            return Some(SidebarTarget::Background);
+        }
         if !nav.open_tabs.is_empty()
             && self.layout.tree.contains(x, y)
             && x >= self.layout.tree.right() - crate::theme::SCROLLBAR_HIT
@@ -591,7 +612,7 @@ impl App {
             (nav.view_mode, SidebarTarget::ViewModeToggle),
             (nav.tree_menu, SidebarTarget::TreeMenu),
             (nav.collapse_all, SidebarTarget::CollapseAll),
-            (nav.open_file, SidebarTarget::OpenFile),
+            (nav.choose_folder, SidebarTarget::OpenFolder),
             (nav.find_file, SidebarTarget::FindFile),
             (nav.close_folder, SidebarTarget::CloseFolder),
             (nav.open_folder, SidebarTarget::OpenFolder),
@@ -739,17 +760,19 @@ impl App {
             SidebarTarget::OpenTab(index) => self.activate_tab(index),
             SidebarTarget::OpenFolder => self.pick(Pick::OpenFolder),
             SidebarTarget::BrowseEntry(i) => self.open_browser_entry(i),
-            SidebarTarget::ParentFolder | SidebarTarget::RefreshFolder => {
-                if let Some(folder) = &self.panels.sidebar.browser {
-                    let mut path = folder.path.clone();
-                    if target == SidebarTarget::ParentFolder {
-                        path.pop();
-                    }
-                    self.browse_folder(path);
+            SidebarTarget::RefreshFolder => self.refresh_browser_filters(),
+            SidebarTarget::ParentFolder => {
+                if let Some(parent) = self
+                    .panels
+                    .sidebar
+                    .browser
+                    .as_ref()
+                    .and_then(|folder| folder.path.parent())
+                {
+                    self.browse_folder(parent.to_owned());
                 }
             }
             SidebarTarget::CloseTab(index) => self.close_tab(index),
-            SidebarTarget::OpenFile => self.pick(Pick::Open),
             SidebarTarget::FindFile => self.open_picker(),
             SidebarTarget::CloseFolder => {
                 self.panels.sidebar.browser = None;

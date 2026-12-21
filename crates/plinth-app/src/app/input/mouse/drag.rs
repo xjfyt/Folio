@@ -69,6 +69,7 @@ impl App {
     /// 处理鼠标移动到窗口坐标 (`x`, `y`)（逻辑像素）：更新悬停、指针样式和进行中的拖动。
     pub(in crate::app) fn on_mouse_move(&mut self, x: f32, y: f32) {
         self.panes.dropped_into = None;
+        let prev_bottom = self.document_bottom_visibility();
         let prev_pointer = self.pointer.cursor_inside.then_some(self.pointer.mouse);
         let modality_flipped = self.pointer.modality != crate::ui::InputModality::Mouse;
         self.pointer.cursor_inside = true;
@@ -77,6 +78,7 @@ impl App {
         let prev_header_tools = self.closed_header_tools_present();
         let prev_terminal_hover = self.terminal_button_present();
         self.pointer.mouse = (x, y);
+        self.redraw_document_bottom_if_changed(prev_bottom);
         if self.markdown_focus() && (y <= TOP_BAR_END + 12.0) != prev_top {
             self.request_redraw();
         }

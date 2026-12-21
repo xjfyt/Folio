@@ -1,3 +1,5 @@
+product-name = 墨页
+
 ## 多个领域共用的文案：通用按钮和选项。
 
 common-cancel = 取消

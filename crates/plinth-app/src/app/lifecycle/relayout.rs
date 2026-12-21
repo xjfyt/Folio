@@ -86,7 +86,7 @@ impl App {
         let document_title = self.document_title_bar();
         let menu_height = if self.window.app_menu && self.menu_bar_enabled() {
             if document_title {
-                (self.fonts.ui_small + 8.0).ceil().max(22.0)
+                (self.fonts.ui + 14.0).ceil().max(28.0)
             } else {
                 (self.fonts.ui + 10.0).ceil().max(24.0)
             }

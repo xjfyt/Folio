@@ -170,7 +170,7 @@ settings-plugin-permission-process = Start programs
 settings-plugin-permission-program = Start { $name }
 plugin-directory-mismatch = The plugin folder must be named { $id }.
 plugin-incompatible = The plugin requires Winc { $range }.
-plugin-no-supported-assets = This plugin has no assets supported by this version of Plinth.
+plugin-no-supported-assets = This plugin has no assets supported by this version of Moye.
 
 plugin-local-manual = Local only. Confirm each run.
 plugin-palette-label = Plugin · { $id }
@@ -240,7 +240,7 @@ plugin-asset-themes = Color themes
 plugin-asset-snippets = Snippets
 plugin-unsupported-resource = Unsupported in resource mode: { $field }.
 plugin-resource-mode = Install themes, file icons, languages and Markdown snippets. Extensions cannot run programs in this build.
-plugin-nothing-supported = { $id } has no resources or commands supported by this version of Plinth.
+plugin-nothing-supported = { $id } has no resources or commands supported by this version of Moye.
 plugin-update-id-mismatch = Choose a package for { $expected }. The selected package has the ID { $found }.
 plugin-already-installed = { $id } is already installed. Choose Update on its card to replace it.
 plugin-review-stale = { $id } changed during review. Reload and select the package again.

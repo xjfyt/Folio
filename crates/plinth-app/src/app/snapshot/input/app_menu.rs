@@ -5,15 +5,16 @@ use super::*;
 #[test]
 fn document_caption_tracks_unsaved_changes_and_keeps_the_file_extension() {
     let mut app = blank_app(false);
-    assert_eq!(app.document_caption().1, crate::layout::PRODUCT_NAME);
+    assert_eq!(app.document_caption().1, crate::layout::product_name());
     app.editor.new_untitled_note();
+    let product = crate::layout::product_name();
+    assert_eq!(app.document_caption(), (String::new(), product.to_owned()));
+    app.run_source_edit(plinth_editor::Command::Insert("Example".into()));
     assert_eq!(
         app.document_caption().0,
         plinth_i18n::t!("document-untitled")
     );
-    assert_eq!(app.document_caption().1, " - Plinth");
-    app.run_source_edit(plinth_editor::Command::Insert("Example".into()));
-    assert_eq!(app.document_caption().1, " • - Plinth");
+    assert_eq!(app.document_caption().1, format!(" • - {product}"));
     app.editor.active_mut().unwrap().path = Some("example.md".into());
     assert_eq!(app.document_caption().0, "example.md");
 }
@@ -25,6 +26,7 @@ fn windows_document_title_leaves_the_menu_and_editor_clickable() {
     app.panels.sidebar.legacy_chrome = false;
     app.window.app_menu = true;
     app.window.controls = true;
+    app.config.ui_layout_preset = Some(plinth_config::LayoutPreset::Workbench);
     app.editor.new_untitled_note();
     paint(&mut app);
     let bar = app.layout.top_bar;

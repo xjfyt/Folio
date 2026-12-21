@@ -9,9 +9,10 @@ use plinth_render::Rect;
 /// 链接文字与其后外链箭头之间的距离，加上箭头的宽度（逻辑像素）。
 pub const LINK_ICON_W: f32 = 6.0 + 9.0;
 
-/// 产品名称，与 README 的标题和 macOS 应用包的显示名一致：显示在「关于」页顶部、开始页，
-/// 以及没有打开目录时的窗口标题中。命令行命令仍是小写的 `plinth`。
-pub const PRODUCT_NAME: &str = "Plinth";
+/// UI display name. Storage, platform IDs and the CLI retain their existing identifiers.
+pub fn product_name() -> &'static str {
+    t!("product-name")
+}
 
 /// 让桌面菜单与设置页使用同一语言的官网入口。
 pub fn website_url() -> &'static str {

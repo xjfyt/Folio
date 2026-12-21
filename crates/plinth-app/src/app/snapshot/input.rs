@@ -3,6 +3,7 @@
 use super::*;
 
 mod app_menu;
+mod menu_bar;
 mod menu_features;
 pub(super) mod menus;
 mod touch;

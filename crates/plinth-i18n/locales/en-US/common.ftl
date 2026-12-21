@@ -1,3 +1,5 @@
+product-name = Moye
+
 ## Text shared across areas: common buttons and options.
 
 common-cancel = Cancel

@@ -9,11 +9,11 @@ terminal-module-disabled = The terminal module isn’t enabled
 
 ## Terminal helper
 
-terminal-helper-missing = Couldn’t find the terminal helper; reinstall Plinth
+terminal-helper-missing = Couldn’t find the terminal helper; reinstall Moye
 terminal-helper-start-failed = Couldn’t start the terminal helper: { $error }
 terminal-needs-conpty = The terminal needs Windows 10 version 1809 or later
 terminal-helper-exited = The terminal helper exited
-terminal-helper-version-mismatch = The terminal helper’s version doesn’t match Plinth; reinstall Plinth
+terminal-helper-version-mismatch = The terminal helper’s version doesn’t match Moye; reinstall Moye
 terminal-process-exited = Process exited (exit code { $code })
 terminal-disconnected = Terminal connection lost
 terminal-restart = Restart
@@ -52,7 +52,7 @@ terminal-quit-confirm-many = { $count ->
         [one] Quit and end { $count } running program?
        *[other] Quit and end { $count } running programs?
     }
-terminal-quit-confirm-detail = Programs are still running in the terminal. Quitting Plinth will end them.
+terminal-quit-confirm-detail = Programs are still running in the terminal. Quitting Moye will end them.
 terminal-close-window-confirm-one = Close the window and end “{ $name }”?
 terminal-close-window-confirm-many = { $count ->
         [one] Close the window and end { $count } running program?

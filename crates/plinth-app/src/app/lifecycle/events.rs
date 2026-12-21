@@ -40,12 +40,12 @@ impl ApplicationHandler<UserEvent> for App {
                     .active()
                     .and_then(|d| d.path.as_deref()?.file_name()?.to_str())
                     .filter(|s| !s.is_empty())
-                    .unwrap_or(crate::layout::PRODUCT_NAME)
+                    .unwrap_or(crate::layout::product_name())
             } else {
                 self.editor
                     .workspace
                     .as_ref()
-                    .map_or(crate::layout::PRODUCT_NAME, |w| w.name.as_str())
+                    .map_or(crate::layout::product_name(), |w| w.name.as_str())
             };
             let placed =
                 frame.map(|frame| place(&frame, &screens(event_loop.available_monitors())));
