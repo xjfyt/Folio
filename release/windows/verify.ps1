@@ -52,6 +52,10 @@ foreach ($kind in @('nsis', 'msi')) {
     # msiexec cannot open a package path written with forward slashes (error 1619).
     $setup = (Resolve-Path "$bundle/$kind/Plinth-$version-$platform$suffix").Path
     $classes = if ($kind -eq 'nsis') { 'HKCU:\Software\Classes' } else { 'HKLM:\Software\Classes' }
+    $software = Split-Path $classes
+    $registered = "$software\RegisteredApplications"
+    $capabilities = 'Software\Plinth\plinth\Capabilities'
+    $associations = "$software\Plinth\plinth\Capabilities\FileAssociations"
     $defaults = @{}
     foreach ($type in @('md', 'markdown')) {
         $defaults[$type] = Get-ExtensionDefault $type
@@ -90,12 +94,22 @@ foreach ($kind in @('nsis', 'msi')) {
         if ((Get-Content "$directory/bin/plinth" -Raw) -match "`r") { throw "${kind}: bin/plinth has CRLF line endings" }
         if ((Get-CommandPath $kind) -notcontains "$directory\bin") { throw "${kind}: bin is not on the Path" }
         if ((Get-Content "$directory/plinth-installation" -Raw).Trim() -ne $kind) { throw 'incorrect installation marker' }
-        # Each type's ProgID shows the document icon of its group.
+        # Windows Default Apps should use document ProgIDs and leave the app icon alone.
+        if ((Get-ItemProperty -LiteralPath $registered).Plinth -ne $capabilities) { throw "${kind}: missing Plinth capabilities" }
+        if ((Get-ItemProperty -LiteralPath "$classes\Applications\plinth.exe\DefaultIcon").'(default)' -ne "$directory\plinth.exe,0") {
+            throw "${kind}: application icon changed"
+        }
+        $typoraIcon = "$env:ProgramFiles\Typora\resources\assets\file.ico"
         foreach ($pair in @(@('JSON', 'json'), @('MARKDOWN', 'markdown'), @('MD', 'markdown'), @('RS', 'rust'), @('SQL', 'code'))) {
             $icon = (Get-ItemProperty -LiteralPath "$classes\plinth.$($pair[0])\DefaultIcon").'(default)'
             $icoPath = "$directory\icons\$($pair[1]).ico"
-            if ($icon -ne "$icoPath,0") { throw "${kind}: wrong icon for $($pair[0]): $icon" }
             if (-not (Test-Path -LiteralPath $icoPath)) { throw "${kind}: missing $icoPath" }
+            if ($pair[1] -eq 'markdown') {
+                $ext = ".$($pair[0])"
+                if ((Get-ItemProperty -LiteralPath $associations).$ext -ne "plinth$ext") { throw "${kind}: wrong ProgID for $ext" }
+                if (Test-Path -LiteralPath $typoraIcon -PathType Leaf) { $icoPath = $typoraIcon }
+            }
+            if ($icon -ne "$icoPath,0") { throw "${kind}: wrong icon for $($pair[0]): $icon" }
         }
         $command = (Get-ItemProperty -LiteralPath "$classes\plinth.JSON\shell\open\command").'(default)'
         if ($command -ne "`"$directory\plinth.exe`" `"%1`"") { throw "${kind}: wrong open command: $command" }
@@ -218,6 +232,8 @@ foreach ($kind in @('nsis', 'msi')) {
         }
     }
     if (Test-Path "$directory/icons") { throw "${kind}: uninstall left the icons behind" }
+    if ((Get-ItemProperty -LiteralPath $registered -ErrorAction SilentlyContinue).Plinth) { throw "${kind}: uninstall left Plinth in Default Apps" }
+    if (Test-Path -LiteralPath $associations) { throw "${kind}: uninstall left Markdown capabilities behind" }
     if (Test-Path -LiteralPath "$classes\Applications\plinth.exe") { throw "${kind}: uninstall left the application behind" }
     if (Test-Path -LiteralPath $appPaths) { throw "${kind}: uninstall left App Paths behind" }
     foreach ($key in @('SystemFileAssociations\.json', 'SystemFileAssociations\.md', 'SystemFileAssociations\.markdown', 'Directory', 'Directory\Background')) {

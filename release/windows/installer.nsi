@@ -162,12 +162,19 @@ LangString OpenFolderVerb ${LANG_SIMPCHINESE} "在 Plinth 中打开"
 ; has a choice that names this ProgID; keeping it keeps that choice working.
 ; The verb under SystemFileAssociations adds "Open with Plinth" to the type's context menu without
 ; changing its default program. Windows 11 shows it under "Show more options".
-; The ProgID carries the type's own document icon. Explorer shows it for a type whose chosen program
-; is this ProgID; a choice made through "Open with" names plinth.exe instead and shows its icon.
+; Keep the application icon independent of the document icons. Refer only to the local
+; Typora asset when present, never to an arbitrary file from a user-controlled registry key.
 !macro RegisterFileType Type Icon
   WriteRegStr HKCU "Software\Classes\Applications\plinth.exe\SupportedTypes" ".${Type}" ""
   WriteRegStr HKCU "Software\Classes\plinth.${Type}" "" "${Type} File"
-  WriteRegStr HKCU "Software\Classes\plinth.${Type}\DefaultIcon" "" "$INSTDIR\icons\${Icon}.ico,0"
+  StrCpy $0 "$INSTDIR\icons\${Icon}.ico"
+  !if "${Icon}" == "markdown"
+    ${If} ${FileExists} "$PROGRAMFILES64\Typora\resources\assets\file.ico"
+      StrCpy $0 "$PROGRAMFILES64\Typora\resources\assets\file.ico"
+    ${EndIf}
+    WriteRegStr HKCU "Software\Plinth\plinth\Capabilities\FileAssociations" ".${Type}" "plinth.${Type}"
+  !endif
+  WriteRegStr HKCU "Software\Classes\plinth.${Type}\DefaultIcon" "" "$0,0"
   WriteRegStr HKCU "Software\Classes\plinth.${Type}\shell\open\command" "" '"$INSTDIR\plinth.exe" "%1"'
 !macroend
 
@@ -340,6 +347,11 @@ Section "Plinth" SEC_MAIN
   WriteRegStr HKCU "Software\Classes\Applications\plinth.exe\DefaultIcon" "" "$INSTDIR\plinth.exe,0"
   WriteRegStr HKCU "Software\Classes\Applications\plinth.exe\shell\open\command" "" '"$INSTDIR\plinth.exe" "%1"'
   !insertmacro ForEachRetiredFileType UnregisterFileType
+  ; Offer the per-type ProgIDs in Windows Default Apps without changing the user's choices.
+  WriteRegStr HKCU "Software\RegisteredApplications" "Plinth" "Software\Plinth\plinth\Capabilities"
+  WriteRegStr HKCU "Software\Plinth\plinth\Capabilities" "ApplicationName" "Plinth"
+  WriteRegStr HKCU "Software\Plinth\plinth\Capabilities" "ApplicationDescription" "Plinth Markdown Editor"
+  WriteRegStr HKCU "Software\Plinth\plinth\Capabilities" "ApplicationIcon" "$INSTDIR\plinth.exe,0"
   !insertmacro ForEachFileType RegisterFileType
   !insertmacro ForEachMarkdownType ListFileType
   !insertmacro RegisterUrlScheme
@@ -429,6 +441,7 @@ Section "Uninstall"
   Delete "$INSTDIR\icons\*.ico"
   RMDir "$INSTDIR\icons"
   RMDir "$INSTDIR"
+  DeleteRegValue HKCU "Software\RegisteredApplications" "Plinth"
   DeleteRegKey HKCU "Software\Plinth\plinth"
   DeleteRegKey HKCU "Software\Microsoft\Windows\CurrentVersion\Uninstall\plinth"
   !insertmacro ForEachMarkdownType UnassociateMarkdownType

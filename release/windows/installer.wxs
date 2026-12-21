@@ -63,6 +63,20 @@
                       Name="File Types" Type="raw" Win64="yes"/>
     </Property>
     <Property Id="REINSTALLMODE" Value="amus"/>
+    <!-- Probe the local installation only. The package itself contains no Typora assets. -->
+    <Property Id="TYPORA_ICON_FOUND" Secure="yes">
+      <DirectorySearch Id="TyporaAssets" Path="[ProgramFiles64Folder]Typora\resources\assets" Depth="0">
+        <FileSearch Id="TyporaDocumentIcon" Name="file.ico"/>
+      </DirectorySearch>
+    </Property>
+    <SetProperty Id="MarkdownIcon" Action="UseLocalMarkdownIcon" Sequence="execute"
+                 Before="WriteRegistryValues" Value="[ProgramFiles64Folder]Typora\resources\assets\file.ico">
+      TYPORA_ICON_FOUND
+    </SetProperty>
+    <SetProperty Id="MarkdownIcon" Action="UseBundledMarkdownIcon" Sequence="execute"
+                 Before="UseLocalMarkdownIcon" Value="[#Icon_markdown]">
+      NOT TYPORA_ICON_FOUND
+    </SetProperty>
     <MediaTemplate EmbedCab="yes"/>
     <Icon Id="PlinthIcon" SourceFile="$(var.Source)\plinth.ico"/>
     <Property Id="ARPPRODUCTICON" Value="PlinthIcon"/>
@@ -94,12 +108,15 @@
             <?foreach Type in $(var.FileTypes)?>
             <RegistryValue Root="HKLM" Key="Software\Classes\Applications\plinth.exe\SupportedTypes" Name=".$(var.Type)" Value="plinth" Type="string"/>
             <?endforeach?>
-            <!-- Each ProgID carries its type's document icon. Explorer shows it for a type whose
-                 chosen program is this ProgID; a choice made through "Open with" names plinth.exe
-                 instead and shows its icon. -->
+            <!-- Make the Markdown ProgIDs selectable in Windows Default Apps. -->
+            <RegistryValue Root="HKLM" Key="Software\RegisteredApplications" Name="Plinth" Value="Software\Plinth\plinth\Capabilities" Type="string"/>
+            <RegistryValue Root="HKLM" Key="Software\Plinth\plinth\Capabilities" Name="ApplicationName" Value="Plinth" Type="string"/>
+            <RegistryValue Root="HKLM" Key="Software\Plinth\plinth\Capabilities" Name="ApplicationDescription" Value="Plinth Markdown Editor" Type="string"/>
+            <RegistryValue Root="HKLM" Key="Software\Plinth\plinth\Capabilities" Name="ApplicationIcon" Value="[INSTALLFOLDER]plinth.exe,0" Type="string"/>
             <?foreach Type in $(var.MarkdownTypes)?>
+            <RegistryValue Root="HKLM" Key="Software\Plinth\plinth\Capabilities\FileAssociations" Name=".$(var.Type)" Value="plinth.$(var.Type)" Type="string"/>
             <RegistryValue Root="HKLM" Key="Software\Classes\plinth.$(var.Type)" Value="$(var.Type) File" Type="string"/>
-            <RegistryValue Root="HKLM" Key="Software\Classes\plinth.$(var.Type)\DefaultIcon" Value="[#Icon_markdown],0" Type="string"/>
+            <RegistryValue Root="HKLM" Key="Software\Classes\plinth.$(var.Type)\DefaultIcon" Value="[MarkdownIcon],0" Type="string"/>
             <RegistryValue Root="HKLM" Key="Software\Classes\plinth.$(var.Type)\shell\open\command" Value="&quot;[#PlinthExe]&quot; &quot;%1&quot;" Type="string"/>
             <?endforeach?>
             <?foreach Type in $(var.JsonTypes)?>
