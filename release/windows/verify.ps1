@@ -46,12 +46,18 @@ function Assert-ShellIntegration([bool]$FileMenu, [bool]$FolderMenu) {
 }
 function Assert-StartMenuShortcut {
     $path = Join-Path $menu '墨页.lnk'
-    if (-not (Test-Path -LiteralPath $path) -or $links.CreateShortcut($path).TargetPath -ne "$directory\plinth.exe") {
-        throw "${kind}: missing or incorrect shortcut at $path"
+    if (-not (Test-Path -LiteralPath $path -PathType Leaf)) {
+        throw "${kind}: missing shortcut at $path"
+    }
+    # WScript.Shell converts the link filename through the system ANSI code page.
+    # Explorer reads Unicode link names even on the English Windows runner.
+    $target = $explorer.NameSpace($menu).ParseName('墨页.lnk').GetLink.Path
+    if ($target -ne "$directory\plinth.exe") {
+        throw "${kind}: shortcut at $path points to '$target', expected '$directory\plinth.exe'"
     }
     if (Test-Path -LiteralPath $legacy) { throw "${kind}: duplicate shortcut at $legacy" }
 }
-$links = New-Object -ComObject WScript.Shell
+$explorer = New-Object -ComObject Shell.Application
 # File associations and the file manager take the icon from the executable itself.
 $shell = Add-Type -Name Shell -Namespace PlinthVerify -PassThru -MemberDefinition '[DllImport("shell32.dll", CharSet = CharSet.Unicode)] public static extern uint ExtractIconEx(string file, int index, IntPtr large, IntPtr small, uint count);'
 if ($shell::ExtractIconEx("$root/target/$Target/release/plinth.exe", -1, [IntPtr]::Zero, [IntPtr]::Zero, 0) -lt 1) { throw 'plinth.exe has no embedded icon' }
@@ -84,7 +90,7 @@ foreach ($kind in @('nsis', 'msi')) {
             if (-not (Test-Path -LiteralPath $old)) { New-Item -Path $old -Force | Out-Null }
         }
         if (Test-Path -LiteralPath $legacy) { throw "Expected a clean runner, found $legacy" }
-        $shortcut = $links.CreateShortcut($legacy)
+        $shortcut = (New-Object -ComObject WScript.Shell).CreateShortcut($legacy)
         $shortcut.TargetPath = "$directory\plinth.exe"
         $shortcut.Save()
         $listing = "$classes\.json\OpenWithProgids"
