@@ -15,16 +15,18 @@
   <a href="../../README.md">English</a> · 简体中文
 </p>
 
+**Plinth 个人版**由 xjfyt 基于 [DEEIX-AI/plinth](https://github.com/DEEIX-AI/plinth) 开发。请从 [Windows packages](https://github.com/xjfyt/Plinth/actions/workflows/windows-packages.yml) 下载本仓库的 Windows x64 构建。上游官网和发行页仅提供原版。下方截图沿用上游项目，界面可能与个人版有差异。
+
 <p align="center">
-  <a href="https://plinthwrite.com/zh">产品官网</a> ·
+  <a href="https://plinthwrite.com/zh">上游官网</a> ·
   <a href="https://docs.plinthwrite.com/zh/docs">使用文档</a> ·
-  <a href="https://github.com/DEEIX-AI/plinth/releases/latest">版本下载</a> ·
+  <a href="https://github.com/DEEIX-AI/plinth/releases/latest">上游版本</a> ·
   <a href="https://x.com/Loosand12345">X</a> ·
-  <a href="mailto:contact@plinthwrite.com">联系我们</a>
+  <a href="mailto:contact@plinthwrite.com">联系上游</a>
 </p>
 
 <p align="center">
-  <a href="https://github.com/DEEIX-AI/plinth/releases/latest"><img src="../../.github/assets/download-zh.svg" alt="下载 Plinth" width="208" /></a>
+  <a href="https://github.com/xjfyt/Plinth/actions/workflows/windows-packages.yml"><img src="../../.github/assets/download-zh.svg" alt="下载 Plinth Windows 个人版" width="208" /></a>
 </p>
 
 <p align="center">
@@ -51,9 +53,9 @@
 
 ## 为什么选择 Plinth
 
-把一个已有的笔记目录拖进窗口就能开始写。Plinth 在本地解析 Markdown、排版并绘制文字，桌面编辑器无需 WebView。实时排版、源码和分屏预览使用同一份文档。切换视图后，仍可以撤销刚才的编辑。
+启动后可直接在空白文稿里写作。上次若有未保存的草稿，Plinth 会优先恢复。双击 Markdown 文件可直接打开文稿。Plinth 在本地解析 Markdown、排版并绘制文字，桌面编辑器无需 WebView。实时排版、源码和分屏预览使用同一份文档。切换视图后，仍可以撤销刚才的编辑。
 
-可以先打开[录音室笔记](../../crates/plinth-web/assets/zh-CN)，搜索 `泛音`，在不同文章间跳转。编辑一段文字后，用 Git 查看改动。
+菜单栏默认平铺，也可以收起。编辑区底部左侧可折叠侧栏、切换源码，右侧可查看拼写检查和字数统计。
 
 ## 核心功能
 
@@ -65,17 +67,13 @@
   <img src="../../.github/assets/zh/readme-write.webp" width="100%" alt="Plinth 离线渲染多行对齐 LaTeX 数学公式与原生 Mermaid 时序图，无需浏览器运行时。" />
 </p>
 
-### 从文件名找到正文
+### 浏览文件和大纲
 
-用 `⌘P` 打开快速搜索，按文件名或路径跳转。中文标题可以用拼音检索。需要处理同一个词的多处引用时，在工作区搜索中逐条查看上下文，核对替换预览后再应用。
-
-<p align="center">
-  <img src="../../.github/assets/zh/readme-search.webp" width="100%" alt="Plinth 统一检索面板：在当前工作区快速搜索笔记标题与正文并即时跳转。" />
-</p>
+把文件夹拖到窗口，在侧栏的「文件」页浏览文稿。切换到「大纲」页即可跳转到当前文章的标题。打开文件夹时，当前文稿仍保留在编辑器中。
 
 ### 把参考资料放在笔记旁边
 
-打开[录音室笔记](../../crates/plinth-web/assets/zh-CN)，试着把 [JSON 接线表](../../crates/plinth-web/assets/zh-CN/studio-rig-routing.json) 展开成关系图。还可以在工作区查看图片、SVG、CSV、XLSX、DOCX、PDF 等资料。可用的预览格式取决于平台。
+打开[录音室笔记](../../crates/plinth-web/assets/zh-CN)，试着把 [JSON 接线表](../../crates/plinth-web/assets/zh-CN/studio-rig-routing.json) 展开成关系图。还可以查看图片、SVG、CSV、XLSX、DOCX、PDF 等资料。可用的预览格式取决于平台。
 
 <p align="center">
   <img src="../../.github/assets/zh/readme-reference.webp" width="100%" alt="Plinth 内置交互式 JSON 结构图预览：以可缩放、可拖拽、可折叠节点图展示 plinth-config.json。" />
@@ -87,13 +85,7 @@
 
 ## 快速开始
 
-从[发行页](https://github.com/DEEIX-AI/plinth/releases/latest)或[官网](https://plinthwrite.com/zh/downloads)下载对应架构的安装包。各版本提供的格式以发行页为准。
-
-| 平台 | 安装方式 |
-| --- | --- |
-| macOS | 选择 Apple 芯片或 Intel 版 DMG，将 Plinth 拖到「应用程序」 |
-| Windows | 选择对应架构的安装程序、MSI 或便携 ZIP |
-| Linux | 运行 AppImage，或使用对应发行版的 Debian、RPM 或 Arch 安装包 |
+在 [Windows packages](https://github.com/xjfyt/Plinth/actions/workflows/windows-packages.yml) 选择一次构建成功的运行记录，登录 GitHub 后从 **Artifacts** 下载 `Plinth-windows-x64`。解压后可选用 EXE 安装程序、MSI 或便携 ZIP。个人版未进行代码签名，包内的 `SHA256SUMS.txt` 可用于核对文件完整性。
 
 ### 从源码运行
 
@@ -110,15 +102,15 @@ cargo run --locked -p plinth -- --new-instance crates/plinth-web/assets/zh-CN
 使用 `plinth --help` 查看命令。macOS 可在「设置 → 通用」中安装启动命令。源码构建后可用 `target/debug/plinth`。让其他编辑器或 AI 助手直接打开同一个文件夹即可。外部工具修改文件前先保存当前笔记，遇到冲突时核对双方的改动。
 
 ```sh
+plinth
 plinth open notes/draft.md:12:3
-plinth workspaces
-plinth workspaces "My Notes"
+plinth open "My Notes"
 plinth config path
 plinth mv --dry-run notes/Old.md archive/New.md
 plinth mv notes/Old.md archive/New.md
 ```
 
-行列从 1 开始，工作区重名时可用 ID。移动前保存笔记，从工作区根目录预演，核对将改写的链接。移动不会覆盖目标。被忽略的笔记、指向不明确的双链和扫描后发生变化的文件会跳过改写。重试前先检查移动是否已完成。用 `plinth -- mv` 打开名为 `mv` 的文件。
+行列从 1 开始。移动前保存笔记，在包含源文件和目标路径的目录中预演，核对将改写的链接。移动不会覆盖目标。被忽略的笔记、指向不明确的双链和扫描后发生变化的文件会跳过改写。重试前先检查移动是否已完成。用 `plinth -- mv` 打开名为 `mv` 的文件。
 
 ### 参与开发
 

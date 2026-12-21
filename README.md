@@ -15,16 +15,18 @@
   English · <a href="./docs/zh-CN/README.md">简体中文</a>
 </p>
 
+**Plinth personal edition** is xjfyt’s fork of [DEEIX-AI/plinth](https://github.com/DEEIX-AI/plinth). Download this fork’s Windows x64 builds from [Windows packages](https://github.com/xjfyt/Plinth/actions/workflows/windows-packages.yml). The upstream website and release page distribute the original edition only. The screenshots below show the upstream project and may differ from this fork.
+
 <p align="center">
-  <a href="https://plinthwrite.com">Website</a> ·
+  <a href="https://plinthwrite.com">Upstream website</a> ·
   <a href="https://docs.plinthwrite.com/docs">Docs</a> ·
-  <a href="https://github.com/DEEIX-AI/plinth/releases/latest">Releases</a> ·
+  <a href="https://github.com/DEEIX-AI/plinth/releases/latest">Upstream releases</a> ·
   <a href="https://x.com/Loosand12345">X</a> ·
-  <a href="mailto:contact@plinthwrite.com">Contact</a>
+  <a href="mailto:contact@plinthwrite.com">Contact upstream</a>
 </p>
 
 <p align="center">
-  <a href="https://github.com/DEEIX-AI/plinth/releases/latest"><img src="./.github/assets/download-en.svg" alt="Download Plinth" width="208" /></a>
+  <a href="https://github.com/xjfyt/Plinth/actions/workflows/windows-packages.yml"><img src="./.github/assets/download-en.svg" alt="Download the Windows personal edition" width="208" /></a>
 </p>
 
 <p align="center">
@@ -51,9 +53,9 @@
 
 ## Why Plinth
 
-Open a folder of notes and start writing. Plinth parses Markdown, lays out text and draws the page locally without a WebView. The live editor, source view and split preview share one document and undo history.
+Launch Plinth to start a blank document. If you left unsaved drafts, Plinth recovers them first. Double-click a Markdown file to open it directly. Plinth parses Markdown, lays out text and draws the page locally without a WebView. The live editor, source view and split preview share one document and undo history.
 
-Open the [studio notebook](crates/plinth-web/assets/en), search for `harmonic` and jump between matches. Edit a sentence and inspect the change with Git.
+The menu bar is visible by default and can be collapsed. Use the controls at the bottom left to toggle the sidebar and source view. Spell check and word count are at the bottom right.
 
 ## Features
 
@@ -65,13 +67,9 @@ Move the caret into a bold phrase to reveal its Markdown markers. Move away to s
   <img src="./.github/assets/readme-write.webp" width="100%" alt="Plinth rendering display LaTeX align equations and a native Mermaid sequence diagram directly inside a Markdown note with zero browser runtime." />
 </p>
 
-### Search across a folder
+### Browse files and headings
 
-Press `⌘P` to jump to a file by name or path. You can also use pinyin for Chinese titles. For changes across multiple notes, inspect each match in context and review the replacement preview before applying it.
-
-<p align="center">
-  <img src="./.github/assets/readme-search.webp" width="100%" alt="Plinth unified search overlay matching notes across the workspace with title-only filtering and instant navigation." />
-</p>
+Drag a folder into the window to browse it in the **Files** sidebar. Switch to **Outline** to jump to headings in the current document. Browsing a folder keeps your current document open.
 
 ### Keep reference material beside your notes
 
@@ -87,13 +85,7 @@ Run `cargo xtask bench 20 --record target/reference.jsonl` to measure startup, f
 
 ## Get Started
 
-Choose the installer for your platform and architecture on the [latest release](https://github.com/DEEIX-AI/plinth/releases/latest) or the [download page](https://plinthwrite.com/downloads). Package availability varies by release.
-
-| Platform | Installation |
-| --- | --- |
-| macOS | Open the Apple silicon or Intel DMG and drag Plinth to Applications |
-| Windows | Choose the setup program, MSI or portable ZIP |
-| Linux | Launch the AppImage or install the Debian, RPM or Arch package for your distribution |
+Sign in to GitHub, open a successful run under [Windows packages](https://github.com/xjfyt/Plinth/actions/workflows/windows-packages.yml), and download `Plinth-windows-x64` under **Artifacts**. Extract the archive and choose the EXE installer, MSI or portable ZIP. These personal builds are unsigned. The archive includes `SHA256SUMS.txt` for integrity checks.
 
 ### Build from source
 
@@ -110,15 +102,15 @@ cargo run --locked -p plinth -- --new-instance crates/plinth-web/assets/en
 Run `plinth --help` to see the available commands. On macOS, install **Launcher Command (plinth)** in **Settings → General**. For a source build, use `target/debug/plinth`. Other editors and AI assistants can open the same folder directly. Save pending edits before an external tool changes a note and review any conflicts in Plinth.
 
 ```sh
+plinth
 plinth open notes/draft.md:12:3
-plinth workspaces
-plinth workspaces "My Notes"
+plinth open "My Notes"
 plinth config path
 plinth mv --dry-run notes/Old.md archive/New.md
 plinth mv notes/Old.md archive/New.md
 ```
 
-Line and column numbers start at 1. Use the workspace ID if names repeat. Save your notes and preview the move from the workspace root before updating links. Moves preserve existing destinations. Rewrites skip ignored notes, ambiguous wiki links and files changed since the scan. Check whether the move completed before retrying. Use `plinth -- mv` to open a file named `mv`.
+Line and column numbers start at 1. Save your notes and preview the move from a folder containing both paths before updating links. Moves preserve existing destinations. Rewrites skip ignored notes, ambiguous wiki links and files changed since the scan. Check whether the move completed before retrying. Use `plinth -- mv` to open a file named `mv`.
 
 ### Contribute
 
