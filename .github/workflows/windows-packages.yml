@@ -63,7 +63,11 @@ jobs:
         run: |
           $bundle = "target/$env:TARGET/release/bundle"
           New-Item -Type Directory -Path dist | Out-Null
-          Copy-Item "$bundle/nsis/*-setup.exe", "$bundle/msi/*.msi", "$bundle/portable/*.zip" dist
+          # Keep internal package identities stable for upgrades and label the downloadable files separately.
+          Get-Item "$bundle/nsis/*-setup.exe", "$bundle/msi/*.msi", "$bundle/portable/*.zip" | ForEach-Object {
+            $name = $_.Name -replace '^Plinth-', 'Moye-'
+            Copy-Item -LiteralPath $_.FullName -Destination "dist/$name"
+          }
           $files = @(Get-ChildItem dist -File)
           if ($files.Count -ne 3) { throw 'Expected three Windows packages' }
           $files | ForEach-Object {
@@ -71,7 +75,7 @@ jobs:
           } | Set-Content dist/SHA256SUMS.txt -Encoding ascii
       - uses: actions/upload-artifact@v7
         with:
-          name: Plinth-windows-x64
+          name: Moye-windows-x64
           path: dist/
           compression-level: 0
           if-no-files-found: error

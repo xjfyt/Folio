@@ -66,6 +66,6 @@ $license = (Get-Content "$root/LICENSE" -Raw).Replace('\', '\\').Replace('{', '\
 $msi = "$bundle/msi/$stem.msi"
 & "$wix/candle.exe" -nologo -arch $targetInfo.WixArch "-dVersion=$($config.msiVersion)" "-dSource=$stage" -out "$stage/installer.wixobj" "$root/release/windows/installer.wxs"
 if ($LASTEXITCODE -ne 0) { throw "candle failed with $LASTEXITCODE" }
-& "$wix/light.exe" -nologo -ext WixUIExtension -out $msi "$stage/installer.wixobj"
+& "$wix/light.exe" -nologo -ext WixUIExtension -cultures:zh-cn -out $msi "$stage/installer.wixobj"
 if ($LASTEXITCODE -ne 0) { throw "light failed with $LASTEXITCODE" }
 & "$PSScriptRoot/sign.ps1" -Target $Target -FilePath @($nsis, $msi)

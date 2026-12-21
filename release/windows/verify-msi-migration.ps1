@@ -4,7 +4,7 @@ param(
     [Parameter(Mandatory)][string]$Directory
 )
 $ErrorActionPreference = 'Stop'
-# Use only on a clean runner. The two Plinth fixtures deliberately reuse shipped ProductCodes.
+# Use only on a clean runner. Stable and Beta deliberately reuse shipped ProductCodes.
 $uninstallKey = 'HKLM:\Software\Microsoft\Windows\CurrentVersion\Uninstall'
 function Install-LegacyFixture([string]$Label, [string]$Code, [string]$Version) {
     if (Test-Path -LiteralPath "$uninstallKey\{$Code}") { throw "Already installed: $Code" }
@@ -20,6 +20,8 @@ function Install-LegacyFixture([string]$Label, [string]$Code, [string]$Version) 
 }
 function Assert-LegacyProducts([bool]$Migrated) {
     $markers = Get-ItemProperty 'HKLM:\Software\Plinth\InstallerTests'
+    $oldShortcut = Join-Path ([Environment]::GetFolderPath('CommonPrograms')) 'Plinth\Plinth.lnk'
+    if ((Test-Path -LiteralPath $oldShortcut) -eq $Migrated) { throw 'msi: wrong English Start menu shortcut state' }
     foreach ($label in $fixtures.Keys) {
         $expected = !$Migrated -or $label -eq 'Winc'
         $registered = Test-Path -LiteralPath "$uninstallKey\$($fixtures[$label])"
@@ -35,6 +37,7 @@ try {
     $fixtures.Beta = Install-LegacyFixture Beta 'CFB75744-3557-490C-9A1A-D16D82C9EB47' '0.1.0.4'
     # Same UpgradeCode and version as Stable, different ProductCode.
     $fixtures.Winc = Install-LegacyFixture Winc ([guid]::NewGuid().ToString('D').ToUpperInvariant()) '0.0.8'
+    $fixtures.English = Install-LegacyFixture English ([guid]::NewGuid().ToString('D').ToUpperInvariant()) '0.1.0'
     Assert-LegacyProducts $false
     $process = Start-Process msiexec.exe -ArgumentList "/i `"$Setup`" /qn /norestart INSTALLFOLDER=`"$Directory`"" -Wait -PassThru
     if ($process.ExitCode -notin @(0, 1641, 3010)) { throw "msi migration failed: $($process.ExitCode)" }

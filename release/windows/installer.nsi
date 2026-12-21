@@ -6,18 +6,23 @@ SetCompressor /SOLID lzma
 !include "Sections.nsh"
 !include "LogicLib.nsh"
 !include "FileFunc.nsh"
+!include "Win\COM.nsh"
 
-Name "Plinth"
+Name "墨页"
 OutFile "${OUT_FILE}"
 InstallDir "$LOCALAPPDATA\Programs\plinth"
 InstallDirRegKey HKCU "Software\Plinth\plinth" "InstallDir"
 Icon "${SOURCE}\plinth.ico"
 UninstallIcon "${SOURCE}\plinth.ico"
 VIProductVersion "${VIVERSION}"
-VIAddVersionKey /LANG=1033 "ProductName" "Plinth"
-VIAddVersionKey /LANG=1033 "FileDescription" "Plinth installer"
+VIAddVersionKey /LANG=1033 "ProductName" "Moye"
+VIAddVersionKey /LANG=1033 "FileDescription" "Moye installer"
 VIAddVersionKey /LANG=1033 "FileVersion" "${VERSION}"
 VIAddVersionKey /LANG=1033 "LegalCopyright" "Plinth Contributors"
+VIAddVersionKey /LANG=2052 "ProductName" "墨页"
+VIAddVersionKey /LANG=2052 "FileDescription" "墨页安装程序"
+VIAddVersionKey /LANG=2052 "FileVersion" "${VERSION}"
+VIAddVersionKey /LANG=2052 "LegalCopyright" "Plinth Contributors"
 !ifdef SIGN_SCRIPT
   !ifndef TARGET
     !define TARGET "x86_64-pc-windows-msvc"
@@ -35,28 +40,19 @@ VIAddVersionKey /LANG=1033 "LegalCopyright" "Plinth Contributors"
 !insertmacro MUI_PAGE_FINISH
 !insertmacro MUI_UNPAGE_CONFIRM
 !insertmacro MUI_UNPAGE_INSTFILES
-!insertmacro MUI_LANGUAGE "English"
 !insertmacro MUI_LANGUAGE "SimpChinese"
 
 ; Explorer commands are independent of Open With and are opt-in, including on upgrades.
-LangString FileMenuSection ${LANG_ENGLISH} "Add 'Open with Plinth' to file context menus"
-LangString FileMenuSection ${LANG_SIMPCHINESE} "在文件右键菜单中添加「通过 Plinth 打开」"
-LangString FileMenuText ${LANG_ENGLISH} "Adds a shortcut for supported files. Your default apps stay the same."
+LangString FileMenuSection ${LANG_SIMPCHINESE} "在文件右键菜单中添加「用墨页打开」"
 LangString FileMenuText ${LANG_SIMPCHINESE} "为支持的文件添加快捷入口，保留现有默认应用。"
-LangString FolderMenuSection ${LANG_ENGLISH} "Add 'Open in Plinth' to folder context menus"
-LangString FolderMenuSection ${LANG_SIMPCHINESE} "在文件夹右键菜单中添加「在 Plinth 中打开」"
-LangString FolderMenuText ${LANG_ENGLISH} "Open a folder from its context menu or by right-clicking its background."
-LangString FolderMenuText ${LANG_SIMPCHINESE} "右键点击文件夹或文件夹内的空白区域，即可在 Plinth 中打开该目录。"
-LangString FileTypesSection ${LANG_ENGLISH} "List Plinth in Open With for other file types"
-LangString FileTypesSection ${LANG_SIMPCHINESE} "将 Plinth 加到其他文件类型的「打开方式」"
-LangString FileTypesText ${LANG_ENGLISH} "Lists Plinth among the programs for other source and text files. A type opened with Plinth by default then shows its own document icon. Windows may ask once which program to use for these files."
-LangString FileTypesText ${LANG_SIMPCHINESE} "把 Plinth 列为其他源代码和文本文件的可选程序。设为默认程序的类型会显示各自的文档图标。Windows 可能会询问一次用哪个程序打开这些文件。"
+LangString FolderMenuSection ${LANG_SIMPCHINESE} "在文件夹右键菜单中添加「在墨页中打开」"
+LangString FolderMenuText ${LANG_SIMPCHINESE} "右键点击文件夹或文件夹内的空白区域，即可在墨页中打开该目录。"
+LangString FileTypesSection ${LANG_SIMPCHINESE} "在其他文件的「打开方式」中显示墨页"
+LangString FileTypesText ${LANG_SIMPCHINESE} "将墨页列为其他源代码和文本文件的可选程序。设为默认程序的类型会显示各自的文档图标。Windows 可能会询问一次用哪个程序打开这些文件。"
 
 ; Explorer context menu labels, in the installer's language.
-LangString OpenFileVerb ${LANG_ENGLISH} "Open with Plinth"
-LangString OpenFileVerb ${LANG_SIMPCHINESE} "通过 Plinth 打开"
-LangString OpenFolderVerb ${LANG_ENGLISH} "Open in Plinth"
-LangString OpenFolderVerb ${LANG_SIMPCHINESE} "在 Plinth 中打开"
+LangString OpenFileVerb ${LANG_SIMPCHINESE} "用墨页打开"
+LangString OpenFolderVerb ${LANG_SIMPCHINESE} "在墨页中打开"
 
 ; Types plinth can open, listed under Applications\plinth.exe\SupportedTypes: plinth appears in
 ; "Open with" > "Choose another app" for them. Only Markdown types get OpenWithProgids unless
@@ -160,7 +156,7 @@ LangString OpenFolderVerb ${LANG_SIMPCHINESE} "在 Plinth 中打开"
 ; The plinth.<type> ProgID is not listed under any non-Markdown type by default. Earlier versions
 ; listed it in the type's OpenWithProgids, and a user who then chose plinth as the default program
 ; has a choice that names this ProgID; keeping it keeps that choice working.
-; The verb under SystemFileAssociations adds "Open with Plinth" to the type's context menu without
+; The verb under SystemFileAssociations adds "Open with Moye" to the type's context menu without
 ; changing its default program. Windows 11 shows it under "Show more options".
 ; Keep the application icon independent of the document icons. Refer only to the local
 ; Typora asset when present, never to an arbitrary file from a user-controlled registry key.
@@ -244,7 +240,7 @@ LangString OpenFolderVerb ${LANG_SIMPCHINESE} "在 Plinth 中打开"
   DeleteRegKey /ifempty HKCU "Software\Classes\SystemFileAssociations\.${Type}"
 !macroend
 
-; "Open in Plinth" on a folder and on the empty space inside one (also the desktop); %V is that folder.
+; "Open in Moye" on a folder and on the empty space inside one (also the desktop); %V is that folder.
 !macro RegisterFolderVerb Key
   WriteRegStr HKCU "Software\Classes\${Key}\shell\plinth" "" "$(OpenFolderVerb)"
   WriteRegStr HKCU "Software\Classes\${Key}\shell\plinth" "Position" "Bottom"
@@ -259,7 +255,7 @@ LangString OpenFolderVerb ${LANG_SIMPCHINESE} "在 Plinth 中打开"
 ; The plinth: URL scheme: plinth://file/<absolute path>[:line[:column]] opens a file or folder in plinth,
 ; which receives the whole link as its argument.
 !macro RegisterUrlScheme
-  WriteRegStr HKCU "Software\Classes\plinth" "" "URL:Plinth"
+  WriteRegStr HKCU "Software\Classes\plinth" "" "URL:墨页"
   WriteRegStr HKCU "Software\Classes\plinth" "URL Protocol" ""
   WriteRegStr HKCU "Software\Classes\plinth\DefaultIcon" "" "$INSTDIR\plinth.exe,0"
   WriteRegStr HKCU "Software\Classes\plinth\shell\open\command" "" '"$INSTDIR\plinth.exe" "%1"'
@@ -310,7 +306,34 @@ LangString OpenFolderVerb ${LANG_SIMPCHINESE} "在 Plinth 中打开"
   retry_deleted_${RETRY}:
 !macroend
 
-Section "Plinth" SEC_MAIN
+; A matching shortcut name alone does not prove ownership. Read the stored path without
+; resolving the target and preserve custom shortcuts that supply their own arguments.
+!macro RemoveOwnedShortcut Link
+  ${If} ${FileExists} "${Link}"
+    !insertmacro ComHlpr_CreateInProcInstance ${CLSID_ShellLink} ${IID_IShellLink} r0 ""
+    ${If} $0 P<> 0
+      ${IUnknown::QueryInterface} $0 '("${IID_IPersistFile}",.r1)'
+      ${If} $1 P<> 0
+        ${IPersistFile::Load} $1 '("${Link}",${STGM_READ}).r2'
+        ${If} $2 = 0
+          ${IShellLink::GetPath} $0 '(.r3,${NSIS_MAX_STRLEN},0,4).r2'
+          ${If} $2 = 0
+          ${AndIf} $3 == "$INSTDIR\plinth.exe"
+            ${IShellLink::GetArguments} $0 '(.r3,${NSIS_MAX_STRLEN}).r2'
+            ${If} $2 = 0
+            ${AndIf} $3 == ""
+              Delete "${Link}"
+            ${EndIf}
+          ${EndIf}
+        ${EndIf}
+        ${IUnknown::Release} $1 ""
+      ${EndIf}
+      ${IUnknown::Release} $0 ""
+    ${EndIf}
+  ${EndIf}
+!macroend
+
+Section "墨页" SEC_MAIN
   SectionIn RO
   SetShellVarContext current
   SetOutPath "$INSTDIR"
@@ -331,7 +354,7 @@ Section "Plinth" SEC_MAIN
   !insertmacro UpdateUserPath "Add"
   WriteUninstaller "$INSTDIR\uninstall.exe"
   WriteRegStr HKCU "Software\Plinth\plinth" "InstallDir" "$INSTDIR"
-  WriteRegStr HKCU "Software\Microsoft\Windows\CurrentVersion\Uninstall\plinth" "DisplayName" "Plinth"
+  WriteRegStr HKCU "Software\Microsoft\Windows\CurrentVersion\Uninstall\plinth" "DisplayName" "墨页"
   WriteRegStr HKCU "Software\Microsoft\Windows\CurrentVersion\Uninstall\plinth" "DisplayVersion" "${VERSION}"
   WriteRegStr HKCU "Software\Microsoft\Windows\CurrentVersion\Uninstall\plinth" "Publisher" "Plinth"
   WriteRegStr HKCU "Software\Microsoft\Windows\CurrentVersion\Uninstall\plinth" "DisplayIcon" "$INSTDIR\plinth.ico"
@@ -339,18 +362,21 @@ Section "Plinth" SEC_MAIN
   WriteRegStr HKCU "Software\Microsoft\Windows\CurrentVersion\Uninstall\plinth" "QuietUninstallString" '$\"$INSTDIR\uninstall.exe$\" /S'
   WriteRegDWORD HKCU "Software\Microsoft\Windows\CurrentVersion\Uninstall\plinth" "NoModify" 1
   WriteRegDWORD HKCU "Software\Microsoft\Windows\CurrentVersion\Uninstall\plinth" "NoRepair" 1
-  ; The Start menu shows a shortcut's file name, and creating Plinth.lnk over an existing plinth.lnk
-  ; keeps the existing file name, so any shortcut of that name is removed first.
-  Delete "$SMPROGRAMS\plinth.lnk"
-  CreateShortcut "$SMPROGRAMS\Plinth.lnk" "$INSTDIR\plinth.exe" "" "$INSTDIR\plinth.ico"
-  WriteRegStr HKCU "Software\Classes\Applications\plinth.exe" "FriendlyAppName" "Plinth"
+  ${IfNot} ${FileExists} "$SMPROGRAMS\墨页.lnk"
+    ClearErrors
+    CreateShortcut "$SMPROGRAMS\墨页.lnk" "$INSTDIR\plinth.exe" "" "$INSTDIR\plinth.ico"
+    ${IfNot} ${Errors}
+      !insertmacro RemoveOwnedShortcut "$SMPROGRAMS\Plinth.lnk"
+    ${EndIf}
+  ${EndIf}
+  WriteRegStr HKCU "Software\Classes\Applications\plinth.exe" "FriendlyAppName" "墨页"
   WriteRegStr HKCU "Software\Classes\Applications\plinth.exe\DefaultIcon" "" "$INSTDIR\plinth.exe,0"
   WriteRegStr HKCU "Software\Classes\Applications\plinth.exe\shell\open\command" "" '"$INSTDIR\plinth.exe" "%1"'
   !insertmacro ForEachRetiredFileType UnregisterFileType
   ; Offer the per-type ProgIDs in Windows Default Apps without changing the user's choices.
   WriteRegStr HKCU "Software\RegisteredApplications" "Plinth" "Software\Plinth\plinth\Capabilities"
-  WriteRegStr HKCU "Software\Plinth\plinth\Capabilities" "ApplicationName" "Plinth"
-  WriteRegStr HKCU "Software\Plinth\plinth\Capabilities" "ApplicationDescription" "Plinth Markdown Editor"
+  WriteRegStr HKCU "Software\Plinth\plinth\Capabilities" "ApplicationName" "墨页"
+  WriteRegStr HKCU "Software\Plinth\plinth\Capabilities" "ApplicationDescription" "墨页 Markdown 编辑器"
   WriteRegStr HKCU "Software\Plinth\plinth\Capabilities" "ApplicationIcon" "$INSTDIR\plinth.exe,0"
   !insertmacro ForEachFileType RegisterFileType
   !insertmacro ForEachMarkdownType ListFileType
@@ -424,7 +450,7 @@ FunctionEnd
 
 Section "Uninstall"
   SetShellVarContext current
-  Delete "$SMPROGRAMS\Plinth.lnk"
+  !insertmacro RemoveOwnedShortcut "$SMPROGRAMS\墨页.lnk"
   Delete "$INSTDIR\plinth.exe"
   Delete "$INSTDIR\plinth-pty.exe"
   !insertmacro DeleteRetrying "OpenConsole.exe"

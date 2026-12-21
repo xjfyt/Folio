@@ -518,6 +518,19 @@ test("Windows shell launcher forwards desktop commands and converts absolute WSL
   assert.deepEqual(args("workspaces", "My Notes"), ["--launcher", "workspaces", "My Notes"]);
 });
 
+test("Windows installers use Simplified Chinese and upgrade existing English Plinth installations", () => {
+  const nsi = readFileSync(join(root, "release/windows/installer.nsi"), "utf8");
+  const wxs = readFileSync(join(root, "release/windows/installer.wxs"), "utf8");
+  const packaging = readFileSync(join(root, "release/windows/package.ps1"), "utf8");
+  assert.match(nsi, /^Name "墨页"/m);
+  assert.deepEqual([...nsi.matchAll(/^!insertmacro MUI_LANGUAGE "([^"]+)"/gm)].map(m => m[1]), ["SimpChinese"]);
+  assert.match(nsi, /InstallDir "\$LOCALAPPDATA\\Programs\\plinth"/);
+  assert.match(wxs, /<Product\b[^>]*Name="墨页"[^>]*Language="2052"[^>]*Codepage="936"/);
+  assert.match(wxs, /<MajorUpgrade\b[^>]*Schedule="afterInstallInitialize"/);
+  assert.match(wxs, /<Directory Id="INSTALLFOLDER" Name="plinth"/);
+  assert.match(packaging, /-ext WixUIExtension -cultures:zh-cn\b/);
+});
+
 test("Plinth keeps an independent MSI family and only detects the shared legacy family", () => {
   const source = readFileSync(join(root, "release/windows/installer.wxs"), "utf8");
   const product = source.match(/<Product\b[^>]*\bUpgradeCode="([^"]+)"/)?.[1];

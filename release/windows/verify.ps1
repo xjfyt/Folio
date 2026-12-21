@@ -36,13 +36,22 @@ function Assert-ShellIntegration([bool]$FileMenu, [bool]$FolderMenu) {
         if ((Test-Path -LiteralPath $key) -ne $enabled) { throw "${kind}: unexpected context menu state under $path" }
         if (-not $enabled) { continue }
         $verb = Get-ItemProperty -LiteralPath $key
-        if (-not $verb.'(default)' -or $verb.Position -ne 'Bottom') { throw "${kind}: invalid label or position under $path" }
+        $label = if ($folder) { '在墨页中打开' } else { '用墨页打开' }
+        if ($verb.'(default)' -cne $label -or $verb.Position -ne 'Bottom') { throw "${kind}: invalid label or position under $path" }
         if ($verb.Icon -ne "$directory\plinth.exe,0") { throw "${kind}: wrong icon under ${path}: $($verb.Icon)" }
         $argument = if ($folder) { '%V' } else { '%1' }
         $command = (Get-ItemProperty -LiteralPath "$key\command").'(default)'
         if ($command -ne "`"$directory\plinth.exe`" `"$argument`"") { throw "${kind}: wrong command under ${path}: $command" }
     }
 }
+function Assert-StartMenuShortcut {
+    $path = Join-Path $menu '墨页.lnk'
+    if (-not (Test-Path -LiteralPath $path) -or $links.CreateShortcut($path).TargetPath -ne "$directory\plinth.exe") {
+        throw "${kind}: missing or incorrect shortcut at $path"
+    }
+    if (Test-Path -LiteralPath $legacy) { throw "${kind}: duplicate shortcut at $legacy" }
+}
+$links = New-Object -ComObject WScript.Shell
 # File associations and the file manager take the icon from the executable itself.
 $shell = Add-Type -Name Shell -Namespace PlinthVerify -PassThru -MemberDefinition '[DllImport("shell32.dll", CharSet = CharSet.Unicode)] public static extern uint ExtractIconEx(string file, int index, IntPtr large, IntPtr small, uint count);'
 if ($shell::ExtractIconEx("$root/target/$Target/release/plinth.exe", -1, [IntPtr]::Zero, [IntPtr]::Zero, 0) -lt 1) { throw 'plinth.exe has no embedded icon' }
@@ -63,10 +72,8 @@ foreach ($kind in @('nsis', 'msi')) {
     # An earlier NSIS version listed plinth in each type's OpenWithProgids; installing must remove it.
     # `New-Item -Force` also creates missing parent keys, but it would recreate an existing key and
     # drop other programs' entries, so it runs only when the key is missing.
-    # The Start menu and Windows' app lists show the name Plinth. The NSIS shortcut goes in the user's
-    # Start menu, the MSI one in a Plinth folder of the machine's; an existing lowercase shortcut must
-    # not keep its name.
-    $menu = if ($kind -eq 'nsis') { [Environment]::GetFolderPath('Programs') } else { Join-Path ([Environment]::GetFolderPath('CommonPrograms')) 'Plinth' }
+    $menu = if ($kind -eq 'nsis') { [Environment]::GetFolderPath('Programs') } else { Join-Path ([Environment]::GetFolderPath('CommonPrograms')) '墨页' }
+    $legacy = if ($kind -eq 'nsis') { Join-Path $menu 'plinth.lnk' } else { Join-Path ([Environment]::GetFolderPath('CommonPrograms')) 'Plinth\Plinth.lnk' }
     if ($kind -eq 'nsis') {
         # Upgrade from an old Setup with mandatory verbs. The old Markdown flag isn't consent.
         $prefs = 'HKCU:\Software\Plinth\plinth'
@@ -76,7 +83,10 @@ foreach ($kind in @('nsis', 'msi')) {
             $old = "$classes\$path\shell\plinth"
             if (-not (Test-Path -LiteralPath $old)) { New-Item -Path $old -Force | Out-Null }
         }
-        Set-Content -LiteralPath (Join-Path $menu 'plinth.lnk') -Value ''
+        if (Test-Path -LiteralPath $legacy) { throw "Expected a clean runner, found $legacy" }
+        $shortcut = $links.CreateShortcut($legacy)
+        $shortcut.TargetPath = "$directory\plinth.exe"
+        $shortcut.Save()
         $listing = "$classes\.json\OpenWithProgids"
         if (-not (Test-Path -LiteralPath $listing)) { New-Item -Force -Path $listing | Out-Null }
         New-ItemProperty -Force -LiteralPath $listing -Name 'plinth.JSON' -Value '' | Out-Null
@@ -116,7 +126,8 @@ foreach ($kind in @('nsis', 'msi')) {
         foreach ($ext in @('.json', '.md', '.markdown')) {
             if ($null -eq (Get-ItemProperty -LiteralPath "$classes\Applications\plinth.exe\SupportedTypes").$ext) { throw "${kind}: $ext is not a supported type" }
         }
-        if ((Get-ItemProperty -LiteralPath "$classes\Applications\plinth.exe").FriendlyAppName -cne 'Plinth') { throw "${kind}: the application is not named Plinth" }
+        if ((Get-ItemProperty -LiteralPath "$classes\Applications\plinth.exe").FriendlyAppName -cne '墨页') { throw "${kind}: wrong application name" }
+        if ((Get-ItemProperty -LiteralPath "$software\Plinth\plinth\Capabilities").ApplicationName -cne '墨页') { throw "${kind}: wrong Default Apps name" }
         $appPaths = if ($kind -eq 'nsis') { 'HKCU:\Software\Microsoft\Windows\CurrentVersion\App Paths\plinth.exe' } else { 'HKLM:\Software\Microsoft\Windows\CurrentVersion\App Paths\plinth.exe' }
         if ((Get-ItemProperty -LiteralPath $appPaths).'(default)' -ne "$directory\plinth.exe") { throw "${kind}: wrong App Paths executable" }
         if ((Get-ItemProperty -LiteralPath $appPaths).Path.TrimEnd('\') -ne $directory) { throw "${kind}: wrong App Paths directory" }
@@ -125,10 +136,8 @@ foreach ($kind in @('nsis', 'msi')) {
         if ($null -eq (Get-ItemProperty -LiteralPath "$classes\plinth").'URL Protocol') { throw "${kind}: plinth is not a URL scheme" }
         $command = (Get-ItemProperty -LiteralPath "$classes\plinth\shell\open\command").'(default)'
         if ($command -ne "`"$directory\plinth.exe`" `"%1`"") { throw "${kind}: wrong URL scheme command: $command" }
-        $link = Get-ChildItem -LiteralPath $menu -Filter 'plinth.lnk'
-        if (@($link).Count -ne 1 -or $link.Name -cne 'Plinth.lnk') { throw "${kind}: the Start menu shortcut is not named Plinth" }
-        if ($kind -eq 'msi' -and (Get-Item -LiteralPath $menu).Name -cne 'Plinth') { throw 'msi: the Start menu folder is not named Plinth' }
-        if ($kind -eq 'nsis' -and (Get-ItemProperty -LiteralPath 'HKCU:\Software\Microsoft\Windows\CurrentVersion\Uninstall\plinth').DisplayName -cne 'Plinth') { throw 'nsis: the installed app is not listed as Plinth' }
+        Assert-StartMenuShortcut
+        if ($kind -eq 'nsis' -and (Get-ItemProperty -LiteralPath 'HKCU:\Software\Microsoft\Windows\CurrentVersion\Uninstall\plinth').DisplayName -cne '墨页') { throw 'nsis: wrong installed app name' }
         # A handler listed under a type makes Windows ask which program to use, and for types it runs
         # on double-click (BAT, CMD) the question replaces running the script.
         foreach ($type in @('json', 'txt', 'bat', 'cmd')) {
@@ -202,6 +211,7 @@ foreach ($kind in @('nsis', 'msi')) {
             throw "$kind updater failed: $detail"
         }
         Assert-ShellIntegration $true $true
+        Assert-StartMenuShortcut
         foreach ($file in @('plinth.exe', 'plinth-pty.exe')) {
             if ((Get-FileHash "$directory/$file").Hash -ne (Get-FileHash "$root/target/$Target/release/$file").Hash) {
                 throw "$kind update changed $file"
@@ -240,7 +250,7 @@ foreach ($kind in @('nsis', 'msi')) {
         if (Test-Path -LiteralPath "$classes\$key\shell\plinth") { throw "${kind}: uninstall left the context menu under $key" }
     }
     if (Test-Path -LiteralPath "$classes\plinth") { throw "${kind}: uninstall left the URL scheme behind" }
-    if (Test-Path -LiteralPath (Join-Path $menu 'Plinth.lnk')) { throw "${kind}: uninstall left the Start menu shortcut behind" }
+    if (Test-Path -LiteralPath (Join-Path $menu '墨页.lnk')) { throw "${kind}: uninstall left the Start menu shortcut behind" }
     if ($kind -eq 'msi' -and $Target -eq 'x86_64-pc-windows-msvc') {
         & "$PSScriptRoot/verify-msi-migration.ps1" -Setup $setup -Work $work -Directory $directory
     }
