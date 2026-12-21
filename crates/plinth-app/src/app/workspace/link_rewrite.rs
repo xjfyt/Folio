@@ -373,7 +373,7 @@ mod tests {
         std::fs::write(&ref_note, "See [[Old]] and [link](Old.md).\n").unwrap();
 
         let mut app = crate::app::snapshot::blank_app(false);
-        app.open_path(&dir);
+        app.open_folder_now(&dir);
         app.config.auto_update_links_on_rename = Some(plinth_config::LinkUpdatePolicy::Never);
         app.relocate_workspace_references(&old_note, &new_note);
         assert_eq!(
@@ -419,7 +419,7 @@ mod tests {
 
         let mut app = crate::app::snapshot::blank_app(false);
         app.history.local_history_root = Some(history.clone());
-        app.open_path(&dir);
+        app.open_folder_now(&dir);
         app.config.auto_update_links_on_rename = Some(plinth_config::LinkUpdatePolicy::Always);
 
         let layout = plinth_config::WorkspaceLayout::new(&dir);

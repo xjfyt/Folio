@@ -26,6 +26,20 @@ fn opening_a_folder_browses_only_the_selected_level_without_mounting_it() {
     assert_eq!(folder.entries[0].path, root.join("sub"));
     assert_eq!(folder.entries[1].path, root.join("sample.md"));
 
+    app.config.files_show_hidden = Some(true);
+    app.set_files_visibility(plinth_config::FileTreeVisibility::All);
+    assert_eq!(
+        app.panels.sidebar.browser.as_ref().unwrap().entries.len(),
+        5
+    );
+    app.config.files_show_hidden = Some(false);
+    app.set_files_visibility(plinth_config::FileTreeVisibility::Custom);
+    assert_eq!(
+        app.panels.sidebar.browser.as_ref().unwrap().entries.len(),
+        2
+    );
+    paint(&mut app);
+
     let row = app.tree_rows().row(0).0;
     press(&mut app, row);
     let folder = app.panels.sidebar.browser.as_ref().unwrap();

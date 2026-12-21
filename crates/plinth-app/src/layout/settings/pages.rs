@@ -115,12 +115,7 @@ impl SettingsPage {
 
     /// 返回这一页的各组设置项，组内的项从上到下排列。
     pub fn sections(self) -> Vec<Section> {
-        self.sections_for_platform(cfg!(target_os = "macos"))
-    }
-
-    /// 控件、搜索结果与键盘导航共用实际可见分组。
-    pub fn visible_sections(self, modules: Modules) -> Vec<Section> {
-        let mut sections = self.sections();
+        let mut sections = self.sections_for_platform(cfg!(target_os = "macos"));
         // The settings catalog also describes old configurations. Limit the desktop UI
         // (including search and keyboard traversal) to options used by document windows.
         if !cfg!(target_arch = "wasm32") {
@@ -152,6 +147,13 @@ impl SettingsPage {
                 });
             }
         }
+        sections.retain(|section| !section.items.is_empty());
+        sections
+    }
+
+    /// 控件、搜索结果与键盘导航共用实际可见分组。
+    pub fn visible_sections(self, modules: Modules) -> Vec<Section> {
+        let mut sections = self.sections();
         if matches!(self, Self::General | Self::Extensions) {
             for section in &mut sections {
                 section.items.retain(|setting| match setting {
@@ -673,10 +675,6 @@ impl SettingsPage {
     /// 返回这一页的第一项；切换到这一页时选中第一项。
     pub fn first(self) -> Setting {
         match self {
-            SettingsPage::Files if !cfg!(target_arch = "wasm32") => {
-                Setting::FileSwitch(FileSwitch::RememberRecentFiles)
-            }
-            SettingsPage::Workspaces if !cfg!(target_arch = "wasm32") => Setting::FilesVisibility,
             SettingsPage::Keys => Setting::KeySearch,
             page => page.sections()[0].items[0],
         }
@@ -918,7 +916,7 @@ mod tests {
             SettingsPage::Files,
             SettingsPage::Images,
         ] {
-            assert!(visible.contains(&page.first()));
+            assert!(visible.contains(&page.first()), "{page:?}");
         }
         for setting in [
             Setting::WorkspaceNewManaged,

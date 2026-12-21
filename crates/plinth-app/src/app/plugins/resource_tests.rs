@@ -51,7 +51,7 @@ fn offline_language_switch_uses_trusted_confirmations_and_restores_the_builtin()
     let mut app = blank_app(false);
     let root = sample_folder("localized-permanent-delete");
     fs::write(root.join("draft.md"), "keep").unwrap();
-    app.open_path(&root);
+    app.open_folder_now(&root);
     let draft = app.editor.workspace.as_ref().unwrap().root.join("draft.md");
     app.set_experimental_extensions(true);
     for (index, tag) in ["ja-JP", "ko-KR", "de-DE", "fr-FR"].iter().enumerate() {

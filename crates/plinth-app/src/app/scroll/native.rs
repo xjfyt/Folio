@@ -169,7 +169,7 @@ mod tests {
     fn expanding_tree_scrolls_without_a_changing_native_range() {
         let dir = crate::app::snapshot::sample_folder("tree-during-scroll");
         let mut app = crate::app::snapshot::blank_app(false);
-        app.open_path(&dir);
+        app.open_folder_now(&dir);
         app.layout.tree.h = 64.0;
         let target = ScrollTarget::Tree;
         assert!(Track::new(&app, target).is_some());

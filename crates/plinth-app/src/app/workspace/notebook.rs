@@ -182,6 +182,7 @@ impl App {
     }
 
     pub(in crate::app) fn refresh_sidebar_entries(&mut self) {
+        self.refresh_browser_filters();
         self.panels.tree.motion = None;
         self.relayout();
         self.clamp_tree_scroll();

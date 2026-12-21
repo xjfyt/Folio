@@ -275,6 +275,7 @@ cmd-cli-usage =
       -v, --version         Show the version
 cmd-cli-no-config = Cannot determine the user configuration directory
 cmd-cli-missing-path = File or folder unavailable: { $path }
+cmd-cli-workspace-unknown = The “{ $key }” command is no longer available. Open a document with plinth open PATH.
 cmd-cli-invalid-path = Expected a local path inside the working folder without symlinks: { $path }
 cmd-cli-moved-partial = File moved. Some links could not be updated.
 cmd-cli-unknown-option = Unrecognized option “{ $flag }”

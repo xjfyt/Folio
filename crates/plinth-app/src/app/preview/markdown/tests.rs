@@ -42,10 +42,11 @@ impl MarkdownPreview {
         self.pending.is_some() || self.images.is_busy() || viewer_busy
     }
 
-    /// 测试用：等一个后台结果，最多等 10 秒。
+    /// 测试用：深层嵌套样本在并行调试构建中解析较慢，给解析任务单独留出时间。
     fn wait(&self) -> Option<Done> {
+        let seconds = if self.pending.is_some() { 30 } else { 10 };
         self.receiver
-            .recv_timeout(std::time::Duration::from_secs(10))
+            .recv_timeout(std::time::Duration::from_secs(seconds))
             .ok()
     }
 }

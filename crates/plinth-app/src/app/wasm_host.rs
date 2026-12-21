@@ -66,7 +66,8 @@ impl WebApp {
         app.measure_fonts();
 
         if !workspace_root.is_empty() {
-            app.open_path(Path::new(workspace_root));
+            // The embedded demo owns a virtual filesystem, outside desktop folder browsing.
+            app.open_folder_now(Path::new(workspace_root));
         }
         if !initial_file.is_empty() {
             app.open_path(Path::new(initial_file));

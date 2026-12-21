@@ -17,7 +17,7 @@ fn setup(name: &str, source: &str) -> (App, PathBuf) {
     fs::write(pack.join("plugin.json"), source).unwrap();
     fs::write(dir.join("words.txt"), "one two 三").unwrap();
     let mut app = blank_app(false);
-    app.open_path(&dir);
+    app.open_folder_now(&dir);
     app.open_path(&dir.join("words.txt"));
     app.config.experimental_extensions = Some(true);
     app.extensions.scan_dir(&root);

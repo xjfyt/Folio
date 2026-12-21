@@ -760,6 +760,8 @@ fn mermaid_preview_matrix_renders_all_examples() {
         include_str!("../testdata/mermaid-all-diagrams.md"),
         include_str!("../testdata/mermaid-variants.md"),
     ] {
+        // Windows checkouts may have converted the fixtures to CRLF.
+        let text = text.replace("\r\n", "\n");
         for block in text.split("```mermaid\n").skip(1) {
             let src = block.split_once("```").unwrap().0;
             let laid = lay(&format!("```mermaid\n{src}```\n"), 720.);

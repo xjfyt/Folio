@@ -240,7 +240,7 @@ fn delayed_link_rewrites_skip_changed_notes_and_still_update_unchanged_ones() {
     }
     let mut app = crate::app::snapshot::blank_app(false);
     app.config.auto_save = Some(plinth_config::AutoSave::Off);
-    app.open_path(&dir);
+    app.open_folder_now(&dir);
     app.open_path(&open);
     let plan = app.plan_relocated_links(&old, &new, &dir, &old, &new, false);
     assert_eq!(plan.edits.len(), 3);
@@ -316,7 +316,7 @@ fn attached_relocation_rejects_plans_after_the_folder_is_detached() {
     std::fs::create_dir(&root).unwrap();
     std::fs::create_dir(&extra).unwrap();
     let mut app = crate::app::snapshot::blank_app(false);
-    app.open_path(&root);
+    app.open_folder_now(&root);
     let ws = app.editor.workspace.as_mut().unwrap();
     let b = ws.add_folder(&extra).unwrap();
     let old = b.join("Old.md");

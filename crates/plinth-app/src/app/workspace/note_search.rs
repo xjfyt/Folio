@@ -506,7 +506,7 @@ mod tests {
             Bench::from_env(),
             Config::default(),
         );
-        app.open_path(&dir);
+        app.open_folder_now(&dir);
         let root = app.editor.root().unwrap().to_path_buf();
         let note = root.join("original.md");
         std::fs::write(&note, "original").unwrap();

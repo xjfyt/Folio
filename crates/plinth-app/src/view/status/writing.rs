@@ -675,7 +675,19 @@ fn draw_writing_group(
                     }
                 }
                 StatusIcon::Source => {
-                    icons::ui(frame, UiIcon::CodeXml, (cx, cy), 16.0, icon_ink, container);
+                    use plinth_render::Stroke::Line;
+                    frame.stroke(
+                        &[
+                            Line(cx - 3.5, cy - 3.5, cx - 7.0, cy),
+                            Line(cx - 7.0, cy, cx - 3.5, cy + 3.5),
+                            Line(cx - 1.5, cy + 5.0, cx + 1.5, cy - 5.0),
+                            Line(cx + 3.5, cy - 3.5, cx + 7.0, cy),
+                            Line(cx + 7.0, cy, cx + 3.5, cy + 3.5),
+                        ],
+                        1.2,
+                        icon_ink,
+                        container,
+                    );
                 }
                 StatusIcon::Spell => {
                     use plinth_render::Stroke::Line;

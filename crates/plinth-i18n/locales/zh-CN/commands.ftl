@@ -275,6 +275,7 @@ cmd-cli-usage =
       -v, --version         显示版本号
 cmd-cli-no-config = 无法确定用户配置目录
 cmd-cli-missing-path = 文件或目录不可用：{ $path }
+cmd-cli-workspace-unknown = 已移除「{ $key }」命令，请使用 plinth open 路径 打开文稿。
 cmd-cli-invalid-path = 请提供当前目录内不经过符号链接的本地路径：{ $path }
 cmd-cli-moved-partial = 文件已移动，部分链接未能更新。
 cmd-cli-unknown-option = 无法识别的选项「{ $flag }」

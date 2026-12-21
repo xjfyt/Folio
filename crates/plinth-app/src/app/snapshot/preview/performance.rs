@@ -787,6 +787,10 @@ fn developer_mode_does_not_leave_panel_pixels_behind_when_scrolling() {
     app.wait_for_markdown();
     app.redraw();
     let panel = app.performance_bounds().unwrap();
+    // Keep the thumb visible in both frames. On a busy runner cloning the pixels
+    // can outlast the automatic hide delay and change the reference image.
+    let track = app.preview.markdown.area;
+    app.update_scrollbar_hover(track.right() - 1.0, track.y + track.h * 0.5);
     for delta in [-60.0, -48.0, -120.0, 36.0, 72.0, 60.0] {
         app.scroll_markdown(delta);
         app.redraw();

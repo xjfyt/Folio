@@ -19,7 +19,13 @@ pub(crate) struct Entry {
 }
 
 impl Folder {
-    fn read(path: &Path, excludes: &[String], report: &mut ScanReport) -> io::Result<Self> {
+    fn read(
+        path: &Path,
+        excludes: &[String],
+        show_hidden: bool,
+        all_files: bool,
+        report: &mut ScanReport,
+    ) -> io::Result<Self> {
         const LIMIT: usize = 4096;
         let path = plinth_config::files::canonicalize(path)?;
         // A virtual remote path must never be inspected as a local directory
@@ -47,9 +53,10 @@ impl Folder {
             let name = Path::new(&item.name);
             let directory = item.kind.is_dir();
             if name.file_name() != Some(item.name.as_os_str())
-                || name.as_os_str().to_string_lossy().starts_with('.')
+                || (!show_hidden && name.as_os_str().to_string_lossy().starts_with('.'))
                 || !(directory
-                    || item.kind.is_file() && plinth_preview::markdown::is_markdown(name))
+                    || item.kind.is_file()
+                        && (all_files || plinth_preview::markdown::is_markdown(name)))
                 || !visible(name, directory)
             {
                 continue;
@@ -82,15 +89,41 @@ impl App {
         if self.editor.active().is_none() {
             self.ensure_default_home_tab();
         }
+        if !self.load_browser_folder(&path) {
+            return false;
+        }
+        self.show_files();
+        self.focus = Focus::Editor;
+        self.relayout();
+        true
+    }
+
+    // Re-read the list on filter changes without activating the Files tab
+    // or stealing focus from a settings field.
+    pub(in crate::app) fn refresh_browser_filters(&mut self) {
+        if let Some(folder) = &self.panels.sidebar.browser {
+            let path = folder.path.clone();
+            self.load_browser_folder(&path);
+            self.relayout();
+        }
+    }
+
+    fn load_browser_folder(&mut self, path: &Path) -> bool {
         let mut report = ScanReport::default();
-        let folder = match Folder::read(&path, self.effective_file_filters().1, &mut report) {
+        let folder = match Folder::read(
+            path,
+            self.effective_file_filters().1,
+            self.config.files_show_hidden == Some(true),
+            self.config.files_visibility == Some(plinth_config::FileTreeVisibility::All),
+            &mut report,
+        ) {
             Ok(folder) => folder,
             Err(error) => {
                 self.notify(
                     NoticeKind::Error,
                     t!(
                         "workspace-open-folder-failed",
-                        name = plinth_editor::display_name(&path),
+                        name = plinth_editor::display_name(path),
                         error = error.to_string()
                     ),
                 );
@@ -99,9 +132,6 @@ impl App {
         };
         self.panels.sidebar.browser = Some(folder);
         self.panels.tree.scroll = 0.0;
-        self.show_files();
-        self.focus = Focus::Editor;
-        self.relayout();
         let mut warnings = Vec::new();
         if let Some(limit) = report.truncated_at.take() {
             warnings.push(t!("browser-limit", limit = limit));

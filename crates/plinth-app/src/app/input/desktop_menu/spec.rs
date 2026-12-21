@@ -548,8 +548,11 @@ pub(crate) fn paragraph_entries() -> Vec<DesktopEntry> {
             ],
         ),
         Divider,
-        MarkdownCodeBlock.into(),
-        MarkdownMathBlock.into(),
+        Submenu(
+            t!("menu-code-and-math-group"),
+            Some(MenuAnchorIcon::Code),
+            vec![MarkdownCodeBlock.into(), MarkdownMathBlock.into()],
+        ),
         MarkdownFrontMatter.into(),
         Divider,
         Submenu(

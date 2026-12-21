@@ -46,7 +46,7 @@ pub(crate) fn dispatch(args: impl IntoIterator<Item = OsString>) -> Result<Optio
             Ok(open(item))
         }
         // 拒绝旧命令，避免把工作区名称当成新文件名打开。
-        Some("workspaces") => Err(usage()),
+        Some("workspaces") => Err(t!("cmd-cli-workspace-unknown", key = "workspaces")),
         Some("mv") => {
             let (dry_run, from, to) = match rest {
                 [src, dst] => (false, src, dst),

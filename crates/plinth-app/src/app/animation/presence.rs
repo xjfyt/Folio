@@ -139,7 +139,13 @@ impl App {
             // 保持区要包含让位距离和整个关闭按钮。跟到 × 的另一侧也不能收回。
             trigger_right + SIDEBAR_TRIGGER_W + SIDEBAR_TRIGGER_GAP + BUTTON
         } else {
-            sb_x + SIDEBAR_TRIGGER_W + SIDEBAR_TRIGGER_GAP + 62.0 + 18.0
+            // 侧栏开关移到底部时，导航按钮和新建按钮同时左移。
+            let sidebar_space = if self.sidebar_button_shown() {
+                SIDEBAR_TRIGGER_W + SIDEBAR_TRIGGER_GAP
+            } else {
+                0.0
+            };
+            sb_x + sidebar_space + 62.0 + 18.0
         };
         let in_top_left = self.layout.top_bar.h > 0.0
             && my >= 0.0

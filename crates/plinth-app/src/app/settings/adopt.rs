@@ -130,7 +130,7 @@ impl App {
                 .default_line_ending
                 .map(plinth_config::DefaultEol::to_line_ending);
         }
-        if file_excludes {
+        if file_excludes || hidden_changed {
             self.apply_file_filters();
         }
         if hidden_changed {

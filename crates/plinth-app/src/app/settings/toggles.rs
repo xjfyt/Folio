@@ -34,6 +34,7 @@ impl App {
 
     /// 把当前的 `files.visibility` 与 `files.exclude` 应用到工作区文件树、⌘P 索引与全局搜索。
     pub(in crate::app) fn apply_file_filters(&mut self) {
+        self.refresh_browser_filters();
         let hidden = self.tree_hidden_entries();
         let (supported_only, excludes) = self.effective_file_filters();
         let excludes = excludes.to_vec();

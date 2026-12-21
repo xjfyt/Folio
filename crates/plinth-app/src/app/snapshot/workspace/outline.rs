@@ -70,6 +70,35 @@ fn document_sidebar_starts_open_remembers_collapse_and_accepts_an_empty_draft() 
 }
 
 #[test]
+fn document_sidebar_keeps_the_code_language_selector_inside_the_editor() {
+    let mut app = blank_app(false);
+    app.panels.sidebar.legacy_chrome = false;
+    app.window.app_menu = true;
+    app.window.controls = true;
+    app.restore_panel_width();
+    app.restore_sidebar_for_window();
+    app.new_file_with_text("# Plinth\n\n## 示例\n\n```shell\necho \"Hello, Plinth!\"\n```\n");
+    app.set_preview_mode(plinth_editor::PreviewMode::Preview);
+    app.show_outline();
+    settle(&mut app);
+    app.track_words();
+    app.poll_words();
+    shoot(&mut app, "document-writing");
+    assert!(app.editor.root().is_none());
+    assert_eq!(app.panels.outline.items.len(), 2);
+    let code = app.hits.markdown_codes[0];
+    let (language, _) = app
+        .hits
+        .markdown_links
+        .iter()
+        .find(|(_, url)| url.starts_with(plinth_richtext::layout::CODE_LANG))
+        .expect("language selector");
+    assert!(language.y >= code.bottom());
+    assert!(language.x >= app.layout.sidebar.right());
+    assert!(language.right() <= app.layout.editor.right());
+}
+
+#[test]
 fn document_sidebar_jumps_to_a_single_heading_in_source_and_preview() {
     let mut app = blank_app(true);
     app.panels.sidebar.legacy_chrome = false;
