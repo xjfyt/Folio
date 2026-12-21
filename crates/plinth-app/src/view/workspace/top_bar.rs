@@ -179,6 +179,13 @@ pub(super) fn draw_nav_breadcrumbs(
 
 /// 顶栏绘制：每个窗格自己的标签栏、新建标签按钮及工具按钮，窗口最右端还有窗口按钮。
 pub(in crate::view) fn draw_top_bar(app: &mut App, frame: &mut Frame<'_>) {
+    if app.document_title_bar() {
+        app.tabs.view = Rect::default();
+        app.tabs.new_tab = Rect::default();
+        app.tabs.list = None;
+        draw_document_title(app, frame);
+        return;
+    }
     let draw = |app: &mut App, frame: &mut Frame<'_>| {
         draw_tabs(app, frame);
         draw_preview_button(app, frame);
@@ -201,6 +208,33 @@ pub(in crate::view) fn draw_top_bar(app: &mut App, frame: &mut Frame<'_>) {
     } else {
         paint(app, frame);
     }
+}
+
+/// 单行窗口标题。不论文件名多长，都为未保存标记和应用名预留位置。
+fn draw_document_title(app: &App, frame: &mut Frame<'_>) {
+    let p = &app.palette;
+    let l = &app.layout;
+    let bar = l.top_bar;
+    let bg = if p.dark {
+        p.secondary_bg()
+    } else {
+        p.accent.mix(p.editor_bg, 0.055)
+    };
+    frame.rect(bar, bg);
+    let left = l.app_menu_button.right() + 8.0;
+    let row = Rect::new(left, bar.y, (l.controls.x - left - 8.0).max(0.0), bar.h);
+    if row.w < 16.0 {
+        return;
+    }
+    let icon = Rect::new(left, center(row).1 - 8.0, 16.0, 16.0);
+    super::start::draw_app_icon(frame, icon, row);
+    let x = icon.right() + 6.0;
+    let (name, suffix) = app.document_caption();
+    let size = app.fonts.ui_small;
+    let room = (row.right() - x - frame.measure(FontKind::Ui, size, &suffix)).max(0.0);
+    let name = ellipsize(frame, &name, size, room);
+    let end = ui_text_small(frame, app, x, row, &name, p.text, row);
+    ui_text_small(frame, app, end, row, &suffix, p.text, row);
 }
 
 /// 绘制顶栏右端的窗口按钮（最小化、最大化或还原、关闭），由应用绘制标题栏时才有。
@@ -240,6 +274,7 @@ pub(in crate::view) fn draw_window_controls(app: &App, frame: &mut Frame<'_>) {
     let basis = crate::ui::text_basis(app.fonts.ui, app.metrics.ui);
     let window = app.layout.window;
     let maximized = app.window_maximized();
+    let document = app.document_title_bar();
     let input: FrameInput<'static, ()> = app.ui_input();
     for (button, control) in app.window_control_rects() {
         let close = control == WindowControl::Close;
@@ -256,8 +291,8 @@ pub(in crate::view) fn draw_window_controls(app: &App, frame: &mut Frame<'_>) {
             input,
             None,
             Some(hover),
-            RADIUS_ROW,
-            p.text_muted,
+            if document { 0.0 } else { RADIUS_ROW },
+            if document { p.text } else { p.text_muted },
             move |frame, r, color, _| {
                 let at = center(r);
                 match control {

@@ -2,6 +2,15 @@
 
 use std::path::Path;
 
+/// 文稿标题保留文件扩展名和特殊页面名称，只翻译尚未保存的新文稿。
+pub(crate) fn document_title(doc: &plinth_editor::Document) -> String {
+    if doc.path.is_none() && doc.title.is_none() && doc.reading.is_none() && doc.diff.is_none() {
+        plinth_i18n::t!("document-untitled").to_owned()
+    } else {
+        doc.name().into_owned()
+    }
+}
+
 /// 返回同名文件 `path` 的标签后标注的上级目录，用于与 `others`（其他同名文件）区分。
 ///
 /// 从上一级目录起，不足以区分时逐级向上添加，直到与每个同名文件都不同，如 `a/src` 与

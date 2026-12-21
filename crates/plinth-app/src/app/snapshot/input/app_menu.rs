@@ -3,6 +3,71 @@
 use super::*;
 
 #[test]
+fn document_caption_tracks_unsaved_changes_and_keeps_the_file_extension() {
+    let mut app = blank_app(false);
+    assert_eq!(app.document_caption().1, crate::layout::PRODUCT_NAME);
+    app.editor.new_untitled_note();
+    assert_eq!(
+        app.document_caption().0,
+        plinth_i18n::t!("document-untitled")
+    );
+    assert_eq!(app.document_caption().1, " - Plinth");
+    app.run_source_edit(plinth_editor::Command::Insert("Example".into()));
+    assert_eq!(app.document_caption().1, " • - Plinth");
+    app.editor.active_mut().unwrap().path = Some("example.md".into());
+    assert_eq!(app.document_caption().0, "example.md");
+}
+
+#[cfg(windows)]
+#[test]
+fn windows_document_title_leaves_the_menu_and_editor_clickable() {
+    let mut app = blank_app(false);
+    app.panels.sidebar.legacy_chrome = false;
+    app.window.app_menu = true;
+    app.window.controls = true;
+    app.editor.new_untitled_note();
+    paint(&mut app);
+    let bar = app.layout.top_bar;
+    assert_eq!(bar, Rect::new(0.0, 0.0, app.layout.window.w, 32.0));
+    assert_eq!(app.layout.menu_bar.y, bar.bottom());
+    assert_eq!(app.layout.editor.y, app.layout.menu_bar.bottom());
+    assert_eq!(app.layout.sidebar.y, app.layout.menu_bar.bottom());
+    assert_eq!(app.layout.controls.right(), bar.right());
+    assert_eq!(app.window_hit_test().caption_height, bar.h * app.zoom());
+    assert!(app.over_title_bar(100.0, 16.0));
+    assert!(app.title_bar_double_click_zooms(100.0));
+    assert!(!app.over_title_bar(10.0, bar.bottom() + 1.0));
+    for (rect, control) in app.window_control_rects() {
+        let x = rect.x + rect.w * 0.5;
+        assert_eq!((rect.w, rect.h), (46.0, bar.h));
+        assert_eq!(app.window_control_at(x, 16.0), Some(control));
+        assert!(!app.title_bar_double_click_zooms(x));
+    }
+
+    app.editor.new_untitled_note();
+    paint(&mut app);
+    assert_eq!(app.editor.tab_count(), 2);
+    assert_eq!(app.layout.top_bar, bar);
+    assert_eq!(app.layout.view_header, Rect::default());
+    assert_eq!(app.layout.doc_actions, Rect::default());
+    assert_eq!(app.layout.card, Rect::default());
+    assert_eq!(app.tabs.new_tab, Rect::default());
+    assert!(app.hits.tabs.is_empty());
+    assert_eq!(app.hits.workspace_history, [Rect::default(); 2]);
+    assert!(app.menu_mnemonic("v"));
+    app.run_menu_command(MenuCommand::ToggleMenuBar);
+    paint(&mut app);
+    assert_eq!(app.layout.editor.y, bar.bottom());
+    assert!(app.layout.app_menu_button.w > 0.0);
+    assert!(!app.over_title_bar(100.0, bar.bottom() + 1.0));
+
+    app.config.ui_tab_bar_mode = Some(plinth_config::TabBarMode::Always);
+    paint(&mut app);
+    assert!(app.tab_strip_shown());
+    assert_eq!(app.hits.tabs.len(), 2);
+}
+
+#[test]
 fn horizontal_menu_switches_sections_and_round_trips_to_compact_mode() {
     use crate::app::desktop_menu::spec::MenuSection;
     use winit::keyboard::{Key, NamedKey};

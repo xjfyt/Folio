@@ -126,6 +126,35 @@ impl App {
         self.place_traffic_lights();
     }
 
+    /// 窗口和任务栏共用标题；标题栏仅在空间不足时截短文件名部分。
+    pub(crate) fn document_caption(&self) -> (String, String) {
+        let product = crate::layout::PRODUCT_NAME;
+        let Some(doc) = self.editor.active() else {
+            return (String::new(), product.to_owned());
+        };
+        let mark = if doc.is_dirty() { " •" } else { "" };
+        let name = crate::app::workspace::tab_names::document_title(doc);
+        (name, format!("{mark} - {product}"))
+    }
+
+    /// 切换、重命名和保存文稿后，Alt+Tab 和任务栏应能识别当前文件。
+    #[cfg(windows)]
+    pub(super) fn sync_document_caption(&mut self) {
+        if !self.document_sidebar() || self.settings.standalone {
+            self.window.document_caption = None;
+            return;
+        }
+        let Some(window) = &self.window.handle else {
+            return;
+        };
+        let (mut title, suffix) = self.document_caption();
+        title.push_str(&suffix);
+        if self.window.document_caption.as_ref() != Some(&title) {
+            window.set_title(&title);
+            self.window.document_caption = Some(title);
+        }
+    }
+
     /// 点击程序坞图标时重新显示窗口，不重新挂载旧目录。
     pub(in crate::app) fn reopen_window(&mut self) {
         self.show_window();
@@ -360,7 +389,8 @@ impl App {
     ///
     /// 写作工作区收起侧栏且仅余单个未固定文档时，即使设为「始终显示」也收敛为单行极简顶栏。
     pub(crate) fn tab_strip_shown(&self) -> bool {
-        if self.window.standalone_doc || self.editor.tabs().is_empty() {
+        if self.window.standalone_doc || self.editor.tabs().is_empty() || self.document_title_bar()
+        {
             return false;
         }
         let multi_needed = self.editor.tab_count() > 1
@@ -640,6 +670,8 @@ pub(in crate::app) fn frame_interval(window: &Window) -> Duration {
 /// 系统窗口及其状态：窗口句柄、是否有焦点、是否隐藏、是否由应用绘制窗口按钮、保存的位置。
 pub struct WindowState {
     pub(in crate::app) handle: Option<Arc<Window>>,
+    #[cfg(windows)]
+    document_caption: Option<String>,
     /// 由系统辅助功能显示选项通知更新，保留用户原有的毛玻璃偏好。
     #[cfg(target_os = "macos")]
     pub(in crate::app) reduce_transparency: bool,
@@ -682,6 +714,8 @@ impl Default for WindowState {
     fn default() -> Self {
         Self {
             handle: None,
+            #[cfg(windows)]
+            document_caption: None,
             #[cfg(target_os = "macos")]
             reduce_transparency: false,
             #[cfg(target_os = "macos")]

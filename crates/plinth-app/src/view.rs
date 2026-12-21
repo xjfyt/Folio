@@ -924,6 +924,15 @@ fn draw_card_outline(
 fn round_editor_corners(app: &App, frame: &mut Frame<'_>) {
     let l = &app.layout;
     let border = app.palette.chrome_border();
+    if app.document_title_bar() {
+        if l.sidebar.right() >= 1.0 && !app.panels.sidebar.peek {
+            frame.rect(
+                Rect::new(l.sidebar.right() - 1.0, l.sidebar.y, 1.0, l.sidebar.h),
+                border,
+            );
+        }
+        return;
+    }
     if let Some(sheet) = app.panes.card {
         if sheet.x >= 1.0 {
             frame.rect(

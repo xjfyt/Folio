@@ -29,6 +29,10 @@ impl WindowControl {
 /// 窗口按钮一组的宽度（逻辑像素）：三个按钮，彼此相隔 `BUTTON_GAP`。
 pub(crate) const WINDOW_CONTROLS_W: f32 = 3.0 * BUTTON + 2.0 * BUTTON_GAP;
 
+/// Windows 文稿窗口采用系统标题栏的逻辑尺寸，三个按钮首尾相接。
+const DOCUMENT_TITLE_HEIGHT: f32 = 32.0;
+const CAPTION_BUTTON_WIDTH: f32 = 46.0;
+
 /// 窗口边缘可以拖动改变大小的宽度（逻辑像素）。
 pub(in crate::app) const RESIZE_EDGE: f32 = 4.0;
 
@@ -47,6 +51,36 @@ pub(crate) fn resize_cursor(direction: ResizeDirection) -> CursorIcon {
 }
 
 impl App {
+    /// 文件窗口用侧栏切换文稿。强制显示标签、分屏与文件夹仍使用工作区布局。
+    pub(crate) fn document_title_bar(&self) -> bool {
+        cfg!(windows)
+            && self.window.controls
+            && self.window.app_menu
+            && self.document_sidebar()
+            && !self.editor.panes.is_split()
+            && self.effective_tab_bar_mode() == plinth_config::TabBarMode::MultiOnly
+    }
+
+    pub(super) fn place_document_title(&mut self) {
+        let l = &mut self.layout;
+        l.top_bar = Rect::new(0.0, 0.0, l.window.w, DOCUMENT_TITLE_HEIGHT);
+        l.tabs = Rect::default();
+        l.sidebar_button = Rect::default();
+        if l.app_menu_button.w > 0.0 {
+            l.app_menu_button.x = 4.0;
+            l.app_menu_button.y = (DOCUMENT_TITLE_HEIGHT - l.app_menu_button.h) / 2.0;
+        }
+    }
+
+    /// 原生窗口过程和应用内鼠标命中必须使用相同边界，避免拖动区域盖住菜单。
+    pub(crate) fn caption_height(&self) -> f32 {
+        if self.document_title_bar() {
+            DOCUMENT_TITLE_HEIGHT
+        } else {
+            TOP_BAR_END
+        }
+    }
+
     /// 按配置决定是否由应用绘制标题栏，并相应地打开或关闭系统的边框和标题栏。
     pub(in crate::app) fn sync_title_bar(&mut self) {
         self.window.controls = !self.settings.standalone
@@ -64,10 +98,16 @@ impl App {
     ///
     /// 不由应用绘制标题栏时为空矩形。
     pub(in crate::app) fn place_window_controls(&mut self) {
+        let document = self.document_title_bar();
         let writing = self.writing_workspace();
         let l = &mut self.layout;
         l.controls = Rect::default();
         if !self.window.controls {
+            return;
+        }
+        if document {
+            let width = 3.0 * CAPTION_BUTTON_WIDTH;
+            l.controls = Rect::new(l.window.right() - width, 0.0, width, DOCUMENT_TITLE_HEIGHT);
             return;
         }
         let top = ISLAND_MARGIN + (TOP_BAR - BUTTON) / 2.0;
@@ -87,9 +127,14 @@ impl App {
     /// 每个窗口按钮的位置。
     pub(crate) fn window_control_rects(&self) -> [(Rect, WindowControl); 3] {
         let c = self.layout.controls;
+        let (width, step) = if self.document_title_bar() {
+            (CAPTION_BUTTON_WIDTH, CAPTION_BUTTON_WIDTH)
+        } else {
+            (BUTTON, BUTTON + BUTTON_GAP)
+        };
         std::array::from_fn(|i| {
-            let x = c.x + i as f32 * (BUTTON + BUTTON_GAP);
-            (Rect::new(x, c.y, BUTTON, BUTTON), WindowControl::ALL[i])
+            let x = c.x + i as f32 * step;
+            (Rect::new(x, c.y, width, c.h), WindowControl::ALL[i])
         })
     }
 

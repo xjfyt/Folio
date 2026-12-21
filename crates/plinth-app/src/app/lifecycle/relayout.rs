@@ -83,8 +83,13 @@ impl App {
         };
         // ⌘P 面板高度随结果数变化：至少一行（显示「正在整理文件…」「没有匹配」），最多
         // `PICKER_MAX_ROWS` 行，且不能延伸到状态栏。
+        let document_title = self.document_title_bar();
         let menu_height = if self.window.app_menu && self.menu_bar_enabled() {
-            (self.fonts.ui + 10.0).ceil().max(24.0)
+            if document_title {
+                (self.fonts.ui_small + 8.0).ceil().max(22.0)
+            } else {
+                (self.fonts.ui + 10.0).ceil().max(24.0)
+            }
         } else {
             0.0
         };
@@ -92,7 +97,7 @@ impl App {
             let row_height = self.compact_picker_row_height();
             let room = (h
                 - status_height
-                - TOP_BAR_END
+                - self.caption_height()
                 - menu_height
                 - BAR_HEIGHT
                 - 2.0 * PICKER_PAD
@@ -115,7 +120,9 @@ impl App {
             status_height,
         );
         self.place_app_menu_button();
-        if self.writing_workspace() {
+        if document_title {
+            self.place_document_title();
+        } else if self.writing_workspace() {
             let show_app_menu = self.window.app_menu && self.app_menu_button_shown();
             let lights = crate::layout::traffic_lights_end();
             let fixed_x = if show_app_menu {
@@ -146,7 +153,9 @@ impl App {
             };
             l.tabs.w = (right - l.tabs.x).max(0.0);
         }
-        self.place_writing_card(shown);
+        if !document_title {
+            self.place_writing_card(shown);
+        }
         self.place_menu_bar(menu_height);
         // 差异标签：查找条放在差异的标题栏下面，不盖住标题栏右端的按钮。
         if self.layout.search.h > 0.0 && self.editor.active().is_some_and(|d| d.diff.is_some()) {
@@ -353,11 +362,11 @@ impl App {
 
     /// 在标题栏和文档之间插入整行菜单，不改变窗口按钮、标签栏或状态栏的坐标。
     fn place_menu_bar(&mut self, height: f32) {
-        if height <= 0.0 {
+        if height <= 0.0 && !self.document_title_bar() {
             return;
         }
+        let top = self.layout.top_bar.bottom().max(self.caption_height());
         let l = &mut self.layout;
-        let top = l.top_bar.bottom().max(TOP_BAR_END);
         l.menu_bar = Rect::new(0.0, top, l.window.w, height);
         let bottom = l.menu_bar.bottom();
         let shift = bottom - l.editor.y;
@@ -417,6 +426,12 @@ impl App {
     fn place_view_header(&mut self) {
         use crate::app::workspace::doc_chrome::{DOC_ACTIONS_H, DOC_ACTIONS_W, VIEW_HEADER_H};
 
+        self.extensions.toolbar.clear();
+        self.layout.view_header = Rect::default();
+        self.layout.doc_actions = Rect::default();
+        if self.document_title_bar() {
+            return;
+        }
         let has_doc = !self.settings.standalone
             && self
                 .editor
@@ -425,7 +440,6 @@ impl App {
         let standalone = self.window.standalone_doc;
         let tabbed = self.tab_strip_shown();
         let show_doc = has_doc && self.writing_workspace();
-        self.extensions.toolbar.clear();
         #[cfg(not(target_arch = "wasm32"))]
         if has_doc && !self.extensions.items.is_empty() {
             let available = if show_doc && !standalone && tabbed && self.layout.editor.h > 120.0 {
@@ -440,8 +454,6 @@ impl App {
         }
         let actions_w = DOC_ACTIONS_W * (self.extensions.toolbar.len() + 1) as f32;
         let l = &mut self.layout;
-        l.view_header = Rect::default();
-        l.doc_actions = Rect::default();
         if !show_doc && self.extensions.toolbar.is_empty() {
             return;
         }

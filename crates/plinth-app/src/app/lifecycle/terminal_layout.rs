@@ -13,6 +13,7 @@ impl App {
     pub(super) fn place_terminal(&mut self) {
         let (shown, right) = self.terminal_shown();
         let full = self.terminal_fill();
+        let document = self.document_title_bar();
         let l = &mut self.layout;
         l.terminal = Rect::default();
         l.terminal_divider = Rect::default();
@@ -21,13 +22,17 @@ impl App {
             self.terminal.drawn_right = right;
             return;
         }
-        // 编辑区一栏：顶栏那一行连同下面的编辑区。
-        let column = Rect::new(
-            l.top_bar.x,
-            l.top_bar.y,
-            l.top_bar.w,
-            l.editor.bottom() - l.top_bar.y,
-        );
+        // 文稿窗口的标题和菜单横跨整个窗口，终端只占用下方的编辑区。
+        let column = if document {
+            l.editor
+        } else {
+            Rect::new(
+                l.top_bar.x,
+                l.top_bar.y,
+                l.top_bar.w,
+                l.editor.bottom() - l.top_bar.y,
+            )
+        };
         l.column = column;
         if full >= 1.0 {
             self.terminal.drawn_right = right;
@@ -56,7 +61,10 @@ impl App {
             };
             let w = w.clamp(terminal::MIN_WIDTH, room);
             let shrink = ((w + TERMINAL_GAP) * shown).round();
-            for rect in [&mut l.top_bar, &mut l.tabs, &mut l.editor, &mut l.text] {
+            if !document {
+                l.top_bar.w = (l.top_bar.w - shrink).max(0.0);
+            }
+            for rect in [&mut l.tabs, &mut l.editor, &mut l.text] {
                 rect.w = (rect.w - shrink).max(0.0);
             }
             // 查找条贴着编辑区右边；⌘P 面板在编辑区里居中，放不下时变窄。
@@ -65,7 +73,7 @@ impl App {
                 l.picker.w = l.picker.w.min(l.editor.w - 48.0).max(0.0);
                 l.picker.x = (l.editor.x + (l.editor.w - l.picker.w) / 2.0).round();
             }
-            let top = l.top_bar.y;
+            let top = column.y;
             let h = l.editor.bottom() - top;
             l.terminal = Rect::new(l.editor.right() + TERMINAL_GAP, top, w, h);
             if shown >= 1.0 {
@@ -111,6 +119,7 @@ impl App {
     /// 打开、收起的动画里面板整个从窗口边上滑进滑出（下面的滑到状态栏后面，右边的滑出窗口），
     /// 这时编辑区照常显示在它后面。
     fn place_full_terminal(&mut self, column: Rect, shown: f32, right: bool) {
+        let document = self.document_title_bar();
         let l = &mut self.layout;
         let slide = 1.0 - shown;
         l.terminal = if right {
@@ -123,13 +132,10 @@ impl App {
         if shown < 1.0 {
             return;
         }
-        for rect in [
-            &mut l.top_bar,
-            &mut l.tabs,
-            &mut l.editor,
-            &mut l.gutter,
-            &mut l.text,
-        ] {
+        if !document {
+            l.top_bar.w = 0.0;
+        }
+        for rect in [&mut l.tabs, &mut l.editor, &mut l.gutter, &mut l.text] {
             rect.w = 0.0;
         }
         l.search = Rect::default();

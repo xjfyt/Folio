@@ -27,7 +27,7 @@ impl App {
         // 窗口过程只除以系统 DPI；布局区域需先乘应用缩放，与其输入坐标保持一致。
         let zoom = self.zoom();
         crate::windows::WindowHitTest {
-            caption_height: TOP_BAR_END * zoom,
+            caption_height: self.caption_height() * zoom,
             resize_border: if self.window.controls {
                 crate::app::lifecycle::title_bar::RESIZE_EDGE * zoom
             } else {
@@ -124,7 +124,8 @@ impl App {
         if l.doc_actions.w > 0.0 {
             client.push(l.doc_actions);
         }
-        client.retain(|r| r.w > 0.0 && r.h > 0.0 && r.y < TOP_BAR_END && r.bottom() > 0.0);
+        let height = self.caption_height();
+        client.retain(|r| r.w > 0.0 && r.h > 0.0 && r.y < height && r.bottom() > 0.0);
         client
     }
 

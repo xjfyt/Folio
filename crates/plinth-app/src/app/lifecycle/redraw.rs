@@ -140,6 +140,8 @@ impl App {
         if self.unseen() {
             return;
         }
+        #[cfg(windows)]
+        self.sync_document_caption();
         // 切换标签的路径很多，个别没经过 `activate_tab` 的也在绘制之前开始读（见
         // `Document::pending`）。
         self.load_active_in_background();

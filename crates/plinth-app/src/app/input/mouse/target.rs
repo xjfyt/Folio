@@ -328,7 +328,7 @@ impl App {
             }
             return Target::TerminalHeader(hit);
         }
-        if y < TOP_BAR_END || l.top_bar.contains(x, y) {
+        if y < self.caption_height() || l.top_bar.contains(x, y) {
             return Target::TitleBar;
         }
         if l.terminal.contains(x, y) {

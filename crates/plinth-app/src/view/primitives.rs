@@ -50,7 +50,8 @@ pub(in crate::view) fn field_box(
 /// 侧栏中空列表说明的居中范围（逻辑像素）：顶栏以下的整个侧栏。
 pub(in crate::view) fn sidebar_span(app: &App) -> Rect {
     let s = app.layout.sidebar;
-    Rect::new(s.x, TOP_BAR_END, s.w, (s.bottom() - TOP_BAR_END).max(0.0))
+    let top = s.y.max(app.caption_height());
+    Rect::new(s.x, top, s.w, (s.bottom() - top).max(0.0))
 }
 
 /// 绘制列表为空时（没有结果、没有更改、尚无提交）的说明文字。
