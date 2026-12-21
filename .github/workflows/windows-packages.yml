@@ -1,0 +1,77 @@
+name: Windows packages
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [feat/document-editor]
+    paths:
+      - 'crates/**'
+      - 'release/windows/**'
+      - 'Cargo.*'
+      - 'VERSION'
+
+permissions:
+  contents: read
+
+concurrency:
+  group: windows-packages-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  windows:
+    runs-on: windows-2022
+    timeout-minutes: 60
+    env:
+      TARGET: x86_64-pc-windows-msvc
+      CARGO_INCREMENTAL: 0
+      CARGO_PROFILE_RELEASE_LTO: thin
+      CARGO_PROFILE_RELEASE_CODEGEN_UNITS: 8
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+      - name: Install pinned Rust toolchain
+        shell: pwsh
+        run: rustup show active-toolchain
+      - uses: Swatinem/rust-cache@v2
+        with:
+          key: windows-packages
+      - name: Build editor and terminal helper
+        shell: bash
+        run: |
+          # Only use the version metadata. Personal builds do not poll upstream feeds.
+          env -u GITHUB_ENV node release/common/config.mjs --output "$RUNNER_TEMP/build-config.json"
+          bash release/build.sh --target "$TARGET" -p plinth -p plinth-pty
+          cargo xtask icons "target/$TARGET/release/bundle/icons"
+      - name: Install packaging tools and stage console host
+        shell: pwsh
+        run: |
+          ./release/windows/conpty.ps1 -Destination "target/$env:TARGET/release" -Target $env:TARGET
+          choco install nsis --version=3.11 --allow-downgrade --yes --no-progress
+          if ($LASTEXITCODE) { throw "NSIS installation failed" }
+          choco install wixtoolset --version=3.14.1 --allow-downgrade --yes --no-progress
+      - name: Package unsigned installers and portable archive
+        shell: pwsh
+        run: |
+          ./release/windows/package.ps1 -Phase installers -Target $env:TARGET
+          ./release/windows/package.ps1 -Phase portable -Target $env:TARGET
+      - name: Test install, reinstall, uninstall and portable contents
+        shell: pwsh
+        run: ./release/windows/verify.ps1 -Target $env:TARGET
+      - name: Collect packages and checksums
+        shell: pwsh
+        run: |
+          $bundle = "target/$env:TARGET/release/bundle"
+          New-Item -Type Directory -Path dist | Out-Null
+          Copy-Item "$bundle/nsis/*-setup.exe", "$bundle/msi/*.msi", "$bundle/portable/*.zip" dist
+          $files = @(Get-ChildItem dist -File)
+          if ($files.Count -ne 3) { throw 'Expected three Windows packages' }
+          $files | ForEach-Object {
+            "$((Get-FileHash $_.FullName -Algorithm SHA256).Hash.ToLowerInvariant())  $($_.Name)"
+          } | Set-Content dist/SHA256SUMS.txt -Encoding ascii
+      - uses: actions/upload-artifact@v7
+        with:
+          name: Plinth-windows-x64
+          path: dist/
+          compression-level: 0
+          if-no-files-found: error
