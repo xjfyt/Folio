@@ -1,10 +1,4 @@
-<h1 align="center">
-  <picture>
-    <source media="(prefers-color-scheme: dark)" srcset="../../.github/assets/brand/plinth-on-dark.svg" />
-    <source media="(prefers-color-scheme: light)" srcset="../../.github/assets/brand/plinth-on-light.svg" />
-    <img src="../../.github/assets/brand/plinth.svg" alt="Plinth" width="288" />
-  </picture>
-</h1>
+<h1 align="center">墨页 · Moye</h1>
 
 <p align="center">
   <b>用 Rust 编写的本地优先 Markdown 编辑器，支持 macOS、Windows 和 Linux。</b><br />
@@ -15,7 +9,7 @@
   <a href="../../README.md">English</a> · 简体中文
 </p>
 
-**Plinth 个人版**由 xjfyt 基于 [DEEIX-AI/plinth](https://github.com/DEEIX-AI/plinth) 开发。请从 [Windows packages](https://github.com/xjfyt/Plinth/actions/workflows/windows-packages.yml) 下载本仓库的 Windows x64 构建。上游官网和发行页仅提供原版。首图为个人版界面，下方功能示例沿用上游截图。
+**墨页**由 xjfyt 基于 [DEEIX-AI/plinth](https://github.com/DEEIX-AI/plinth) 开发。请从 [Windows packages](https://github.com/xjfyt/Plinth/actions/workflows/windows-packages.yml) 下载本仓库的 Windows x64 构建。上游官网和发行页仅提供原版。文稿列表和目录树截图来自墨页，其余示例沿用上游截图。
 
 <p align="center">
   <a href="https://plinthwrite.com/zh">上游官网</a> ·
@@ -26,7 +20,7 @@
 </p>
 
 <p align="center">
-  <a href="https://github.com/xjfyt/Plinth/actions/workflows/windows-packages.yml"><img src="../../.github/assets/download-zh.svg" alt="下载 Plinth Windows 个人版" width="208" /></a>
+  <a href="https://github.com/xjfyt/Plinth/actions/workflows/windows-packages.yml"><img src="../../.github/assets/download-zh.svg" alt="下载墨页 Windows 版" width="208" /></a>
 </p>
 
 <p align="center">
@@ -36,7 +30,7 @@
 </p>
 
 <p align="center">
-  <a href="#为什么选择-plinth">为什么选择 Plinth</a> ·
+  <a href="#为什么选择墨页">为什么选择墨页</a> ·
   <a href="#核心功能">核心功能</a> ·
   <a href="#性能实测">性能实测</a> ·
   <a href="#快速开始">快速开始</a> ·
@@ -47,11 +41,11 @@
   <img src="../../.github/assets/plinth-windows-files.png" width="100%" alt="Windows 个人版中打开了三篇文稿，左侧可切换文件，右侧显示当前文稿的正文、引用、表格和代码。" />
 </p>
 
-## 为什么选择 Plinth
+## 为什么选择墨页
 
-启动后可直接在空白文稿里写作。上次若有未保存的草稿，Plinth 会优先恢复。双击 Markdown 文件可直接打开文稿。Plinth 在本地解析 Markdown、排版并绘制文字，桌面编辑器无需 WebView。实时排版、源码和分屏预览使用同一份文档。切换视图后，仍可以撤销刚才的编辑。
+启动后可直接在空白文稿里写作。上次若有未保存的草稿，墨页会优先恢复。双击 Markdown 文件可直接打开文稿。墨页在本地解析 Markdown、排版并绘制文字，桌面编辑器无需 WebView。实时排版、源码和分屏预览使用同一份文档。切换视图后，仍可以撤销刚才的编辑。
 
-菜单栏默认平铺，也可以收起。编辑区底部左侧可折叠侧栏、切换源码，右侧可查看拼写检查和字数统计。
+菜单栏默认平铺，也可以收起。编辑区底部左侧可折叠侧栏、切换源码，鼠标靠近右下角时显示拼写检查和字数统计。
 
 ## 核心功能
 
@@ -65,9 +59,11 @@
 
 ### 浏览文件和大纲
 
-按 **Ctrl+O** 或点击侧栏底部的「打开文件…」，可以一次选中多篇文稿。「文件」页只显示打开的文稿，悬停可关闭，右键可查看文件操作。按 **Ctrl+P** 快速查找文件，切换到「大纲」可跳转到当前文章的标题。
+按 **Ctrl+O** 或使用「文件」菜单，可以一次选中多篇文稿。「文件」页只显示打开的文稿，悬停可关闭，右键可查看文件操作。按 **Ctrl+P** 快速查找文件，切换到「大纲」可跳转到当前文章的标题。
 
-需要浏览目录时，在「文件」菜单中选择「打开文件夹…」，也可以拖入文件夹。点击目录名右侧的 × 即可返回文稿列表，已打开的文件会保留。
+把鼠标移到侧栏底部，点击「打开文件夹…」，也可以直接拖入文件夹。点击子目录可原地展开或收起，其他分支保持原状。点击根目录右侧的 × 返回文稿列表，已打开的文件会保留。
+
+![墨页目录树中展开的多层文件夹与当前文稿](../../.github/assets/moye-tree.png)
 
 ### 把参考资料放在笔记旁边
 
@@ -83,7 +79,7 @@
 
 ## 快速开始
 
-在 [Windows packages](https://github.com/xjfyt/Plinth/actions/workflows/windows-packages.yml) 选择一次构建成功的运行记录，登录 GitHub 后从 **Artifacts** 下载 `Plinth-windows-x64`。解压后可选用 EXE 安装程序、MSI 或便携 ZIP。个人版未进行代码签名，包内的 `SHA256SUMS.txt` 可用于核对文件完整性。
+在 [Windows packages](https://github.com/xjfyt/Plinth/actions/workflows/windows-packages.yml) 选择一次构建成功的运行记录，登录 GitHub 后从 **Artifacts** 下载 `Moye-windows-x64`。解压后可选用 EXE 安装程序、MSI 或便携 ZIP。个人版未进行代码签名，包内的 `SHA256SUMS.txt` 可用于核对文件完整性。
 
 ### 从源码运行
 
@@ -118,4 +114,4 @@ plinth mv notes/Old.md archive/New.md
 
 ## 许可证与致谢
 
-本分支的 Plinth 采用 [GNU GPL 第 3 版或后续版本](../../LICENSE)（`GPL-3.0-or-later`）。历史发行版沿用各自随附的许可，包括 [v0.0.8 的 Apache-2.0](https://github.com/DEEIX-AI/plinth/blob/v0.0.8/LICENSE)。Plinth 最初基于 [Winc](https://github.com/DEEIX-AI/Winc) 开发，上游和第三方声明见 [NOTICE](../../NOTICE)。
+墨页采用 [GNU GPL 第 3 版或后续版本](../../LICENSE)（`GPL-3.0-or-later`）。历史发行版沿用各自随附的许可，包括 [v0.0.8 的 Apache-2.0](https://github.com/DEEIX-AI/plinth/blob/v0.0.8/LICENSE)。Plinth 最初基于 [Winc](https://github.com/DEEIX-AI/Winc) 开发，上游和第三方声明见 [NOTICE](../../NOTICE)。
