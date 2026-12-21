@@ -41,6 +41,14 @@ impl ReadingColumn {
         };
         let width = (area.w - padding_x * 2.0).clamp(1.0, max_width).floor();
         let left = (area.x + (area.w - width) / 2.0).round();
+        // 宽表格可伸出正文列。居中后两侧有余量时，为表格源码按钮和滚动条留出空间。
+        let padding_x = if padding.is_none() {
+            horizontal_pad(area.w)
+                .min(((area.w - width) * 0.5).floor())
+                .max(padding_x)
+        } else {
+            padding_x
+        };
         Self {
             left,
             width,
@@ -64,6 +72,7 @@ fn reading_column_respects_breakpoints_and_caps_theme_padding() {
     }
     let centered = ReadingColumn::compute(Rect::new(50.0, 0.0, 1000.0, 800.0), 800.0, None);
     assert_eq!((centered.left, centered.width), (150.0, 800.0));
+    assert_eq!(centered.padding_x, plinth_richtext::PAD_X);
     let themed = column(650.0, Some(48));
     assert_eq!((themed.padding_x, themed.padding_y), (36.0, 48.0));
     let narrow = column(250.0, Some(96));

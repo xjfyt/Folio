@@ -10,7 +10,9 @@ fn switching_modes_keeps_the_place() {
     let (mut app, dir) = live_doc("md-switch", &text);
     // 预览滚动到第 30 节：切换为源代码后文字顶部是第 30 节的标题（第 120 行）。
     let y = app.preview.markdown.anchor_top("第-30-节").unwrap();
-    app.scroll_markdown_to(y);
+    // anchor_top 相对正文原点，视口滚动量还包括页首留白。
+    let padding = app.markdown_column(app.preview.markdown.area).padding_y;
+    app.scroll_markdown_to(y + padding);
     paint(&mut app);
     app.set_preview_mode(PreviewMode::Source);
     paint(&mut app);
@@ -23,7 +25,7 @@ fn switching_modes_keeps_the_place() {
     let y = app.preview.markdown.anchor_top("第-10-节").unwrap();
     // 差值来自预览顶部的留白，分栏同步滚动的映射同样包含这段留白。
     let pad = app.preview.markdown.scroll() - y;
-    assert!((0.0..=40.0).contains(&pad), "{pad}");
+    assert!((pad - padding).abs() < 1.0, "{pad}");
     assert!(!app.preview.markdown.full_text().unwrap().contains("## "));
 
     let _ = std::fs::remove_dir_all(&dir);
