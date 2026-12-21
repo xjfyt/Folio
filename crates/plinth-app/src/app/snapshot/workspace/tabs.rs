@@ -130,7 +130,7 @@ fn pinned_tabs_stay_left_survive_closes_and_persist_in_session() {
     );
 
     let mut app = blank_app(true);
-    app.open_path(&dir);
+    app.open_folder_now(&dir);
     app.open_file(&a, false);
     app.open_file(&b, false);
     app.open_file(&c, false);

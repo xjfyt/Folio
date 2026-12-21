@@ -13,7 +13,7 @@ fn a_dropped_folder_is_added_or_opened_as_configured() {
     let third = plinth_config::files::canonicalize(search_folder("folders-drop-third")).unwrap();
     let mut app = blank_app(false);
     app.panels.sidebar.legacy_chrome = false;
-    app.open_path(&main);
+    app.open_folder_now(&main);
     app.open_path(&main.join("short.rs"));
     paint(&mut app);
     assert!(app.writing_workspace());
@@ -60,12 +60,23 @@ fn a_dropped_folder_is_added_or_opened_as_configured() {
     assert_eq!(app.editor.root(), Some(third.as_path()));
     assert!(app.extra_folders().is_empty());
 
-    // 设置页中暴露拖入文件夹与拖放移动前确认。
+    // 旧设置的目录归属保留，文稿设置页不再列出挂载目录的选项。
     assert_eq!(Setting::OpenFolder.page(), Some(SettingsPage::Files));
     assert_eq!(Setting::DropFolder.page(), Some(SettingsPage::Files));
     assert_eq!(
         Setting::FileSwitch(crate::layout::FileSwitch::ConfirmDragAndDrop).page(),
         Some(SettingsPage::Files)
+    );
+    app.open_settings_page(Some(SettingsPage::Files));
+    let layout = app.settings_layout();
+    assert!(layout.row(Setting::OpenFolder).is_none());
+    assert!(layout.row(Setting::DropFolder).is_none());
+    assert!(
+        layout
+            .row(Setting::FileSwitch(
+                crate::layout::FileSwitch::ConfirmDragAndDrop
+            ))
+            .is_none()
     );
     for dir in [&main, &other, &third] {
         let _ = std::fs::remove_dir_all(dir);
@@ -92,7 +103,7 @@ fn extra_folder_search_menu_and_external_move_work_end_to_end() {
 
     let mut app = blank_app(false);
     app.panels.sidebar.legacy_chrome = false;
-    app.open_path(&main);
+    app.open_folder_now(&main);
     app.open_path(&main_note);
     paint(&mut app);
 

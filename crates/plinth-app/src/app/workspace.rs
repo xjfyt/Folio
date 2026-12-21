@@ -17,6 +17,7 @@ pub(crate) mod doc_chrome;
 pub(super) mod file_drop;
 pub(super) mod files;
 pub(crate) mod flat_list;
+pub(crate) mod folder_browser;
 pub(super) mod folders;
 pub(super) mod global;
 pub(super) mod history;
@@ -64,13 +65,14 @@ pub struct Sidebar {
     /// 侧栏是否因进入专注模式而自动收起，退出专注模式时自动恢复。
     pub(in crate::app) focus_hidden: bool,
     pub(in crate::app) motion: Option<SidebarMotion>,
-    /// 侧栏当前显示文件树还是全局搜索。
+    /// 侧栏当前显示文件、大纲或搜索。
     pub(crate) view: SidebarView,
     /// 写作侧栏文件区域当前显示文件树还是平铺笔记列表。
     pub(crate) file_mode: SidebarFileMode,
     /// 切换侧栏视图时，视图切换器中选中的一段从上一个视图滑入：记录上一个视图和动画时钟。
     pub(crate) view_slide: Option<(SidebarView, crate::app::animation::Clock)>,
     pub(crate) navigation: notebook::Navigation,
+    pub(crate) browser: Option<folder_browser::Folder>,
     pub(crate) flat_notes: flat_list::FlatNotes,
     pub(in crate::app) reverse_name_order: bool,
     pub(in crate::app) sort_by_modified: bool,
@@ -97,6 +99,7 @@ impl Default for Sidebar {
             file_mode: SidebarFileMode::Tree,
             view_slide: None,
             navigation: notebook::Navigation::default(),
+            browser: None,
             flat_notes: flat_list::FlatNotes::default(),
             reverse_name_order: false,
             sort_by_modified: false,

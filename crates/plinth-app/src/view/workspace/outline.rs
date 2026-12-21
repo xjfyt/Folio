@@ -19,7 +19,9 @@ pub(in crate::view) fn draw_outline(app: &mut App, frame: &mut Frame<'_>) {
         return;
     }
 
-    let clip = if app.layout.card.w > 0.0 && app.layout.card.h > 0.0 {
+    let clip = if display == OutlineDisplay::Sidebar {
+        app.layout.sidebar
+    } else if app.layout.card.w > 0.0 && app.layout.card.h > 0.0 {
         app.layout.card
     } else {
         app.layout.window
@@ -29,14 +31,14 @@ pub(in crate::view) fn draw_outline(app: &mut App, frame: &mut Frame<'_>) {
     let mut hits = Vec::new();
 
     match display {
-        OutlineDisplay::Docked => {
+        OutlineDisplay::Docked | OutlineDisplay::Sidebar => {
             let rect = app.layout.outline;
             if rect.w <= 0.0 || rect.h <= 0.0 {
                 app.hits.outline.clear();
                 return;
             }
             app.reveal_outline_current();
-            let show_pin = app.panels.outline.dock_hovered;
+            let show_pin = display == OutlineDisplay::Docked && app.panels.outline.dock_hovered;
             frame.within(clip, |frame| {
                 draw_heading_list(app, frame, rect, true, show_pin, active, &mut hits);
             });

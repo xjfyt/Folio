@@ -152,6 +152,10 @@ impl App {
             }
             return Target::Picker;
         }
+        if l.menu_bar.contains(x, y) {
+            return hit(&self.hits.menu_sections, x, y)
+                .map_or(Target::Blocked, Target::MenuSection);
+        }
         if self.panels.sidebar.peek
             && !self.sidebar_open()
             && l.sidebar.right() > 0.0
@@ -514,10 +518,7 @@ impl App {
 
     /// 返回侧栏顶部切换按钮、页内目录与搜索面板中的悬停目标；不在这些位置时返回 `None`。
     pub(super) fn panel_hover_at(&self, x: f32, y: f32) -> Option<Hover> {
-        if self.layout.outline.contains(x, y)
-            && !(self.panels.sidebar.peek
-                && !self.panels.sidebar.visible
-                && self.layout.sidebar.contains(x, y))
+        if self.outline_hit_at(x, y)
             && !(self.panels.sidebar.visible
                 && self.layout.sidebar.contains(x, y)
                 && self.layout.splitter.contains(x, y))
@@ -675,6 +676,7 @@ pub(super) enum Target {
     TreeTool(crate::layout::TreeTool),
     ProjectName,
     AppMenuButton,
+    MenuSection(crate::app::desktop_menu::spec::MenuSection),
     SidebarButton,
     WorkspaceHistory(bool),
     Json(crate::app::preview::json::Target),

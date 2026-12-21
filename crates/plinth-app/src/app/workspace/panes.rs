@@ -443,6 +443,7 @@ impl App {
             || l.terminal_button.contains(x, y)
             || l.controls.contains(x, y)
             || (self.sidebar_button_shown() && l.sidebar_button.contains(x, y))
+            || l.menu_bar.contains(x, y)
             || l.app_menu_button.contains(x, y)
         {
             return None;

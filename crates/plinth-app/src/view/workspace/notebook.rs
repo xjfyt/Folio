@@ -490,7 +490,7 @@ pub(super) fn draw_footer(app: &App, frame: &mut Frame<'_>) {
     });
 }
 
-pub(super) fn draw_empty_sidebar(app: &App, frame: &mut Frame<'_>) {
+pub(super) fn draw_empty_sidebar(app: &mut App, frame: &mut Frame<'_>) {
     let p = &app.palette;
     let nav = &app.panels.sidebar.navigation;
     let clip = app.layout.sidebar;
@@ -513,22 +513,27 @@ pub(super) fn draw_empty_sidebar(app: &App, frame: &mut Frame<'_>) {
         p.accent,
         open,
     );
+    let browser = app.panels.sidebar.browser.as_ref();
+    let title = browser.map(|folder| plinth_editor::display_name(&folder.path));
     let label = ellipsize(
         frame,
-        t!("workspace-notebook-open-folder"),
+        title
+            .as_deref()
+            .unwrap_or_else(|| t!("workspace-notebook-open-folder")),
         app.fonts.ui,
         (open.w - 40.0).max(0.0),
     );
     ui_text(frame, app, open.x + 32.0, open, &label, p.text, open);
-    let more = nav.more;
-    let hover = app.shell_hovered(more, clip);
-    draw_button(frame, p, more, clip, hover, false);
-    icons::more(
-        frame,
-        center(more),
-        if hover { p.text } else { p.text_muted },
-        more,
-    );
+    for (button, icon) in [
+        (nav.parent_folder, icons::UiIcon::ArrowUp),
+        (nav.refresh_folder, icons::UiIcon::RefreshCw),
+    ] {
+        if button.w > 0.0 {
+            let hover = app.shell_hovered(button, clip);
+            draw_button(frame, p, button, clip, hover, false);
+            icons::ui(frame, icon, center(button), 15.0, p.text_muted, button);
+        }
+    }
 
     for (rows, title) in [
         (&nav.open_tabs, t!("workspace-notebook-open-tabs")),
@@ -559,9 +564,51 @@ pub(super) fn draw_empty_sidebar(app: &App, frame: &mut Frame<'_>) {
             continue;
         };
         draw_button(frame, p, row, clip, app.shell_hovered(row, clip), false);
-        let name = app.workspace_name(path);
+        let name = plinth_editor::display_name(path);
         draw_folder_icon(frame, app, (row.x + 9.0, center(row).1), &name, row);
         let name = ellipsize(frame, &name, app.fonts.ui, (row.w - 40.0).max(0.0));
         ui_text(frame, app, row.x + 32.0, row, &name, p.text, row);
+    }
+    if let Some(folder) = browser {
+        let rows = app.tree_rows();
+        let tree = app.layout.tree;
+        let active = app.editor.active().and_then(|doc| doc.path.as_ref());
+        if folder.entries.is_empty() {
+            let label = Rect::new(tree.x, tree.y, tree.w, rows.height);
+            ui_text_small(
+                frame,
+                app,
+                tree.x + 18.0,
+                label,
+                t!("browser-empty"),
+                p.text_dim,
+                tree,
+            );
+        }
+        for i in rows.visible() {
+            let Some(entry) = folder.entries.get(i) else {
+                continue;
+            };
+            let (row, clip) = rows.row(i);
+            let row = row.inset(10.0, 0.0);
+            draw_button(
+                frame,
+                p,
+                row,
+                clip,
+                app.shell_hovered(row, clip),
+                active == Some(&entry.path),
+            );
+            let name = plinth_editor::display_name(&entry.path);
+            let at = (row.x + 9.0, center(row).1);
+            if entry.directory {
+                draw_folder_icon(frame, app, at, &name, clip);
+            } else {
+                draw_file_icon(frame, app, at, &name, clip);
+            }
+            let name = ellipsize(frame, &name, app.fonts.ui, (row.w - 40.0).max(0.0));
+            ui_text(frame, app, row.x + 32.0, row, &name, p.text, clip);
+        }
+        draw_viewport_scrollbar(app, frame, ScrollArea::Tree, 0, rows.view);
     }
 }

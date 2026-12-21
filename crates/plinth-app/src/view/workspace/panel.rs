@@ -26,6 +26,49 @@ const VIEW_ICON: f32 = 0.93;
 /// 其下的文本在该区域内逐渐淡出，而不是被直接截断。
 const COVER_FADE: f32 = 20.0;
 
+/// 等宽文字标签与选中下划线。点击区域包括整行，不局限于文字。
+fn draw_document_tabs(app: &App, frame: &mut Frame<'_>, tabs: &[(Rect, SidebarView)]) {
+    let p = &app.palette;
+    let size = app.fonts.ui;
+    for &(rect, view) in tabs {
+        let active = app.panels.sidebar.view == view;
+        let hovered = app.shell_hovered(rect, app.layout.sidebar);
+        let color = if active || hovered {
+            p.text
+        } else {
+            p.text_muted
+        };
+        let style = Faux {
+            bold: false,
+            italic: false,
+            weight: Some(if active { 600 } else { 400 }),
+        };
+        let label = view.label();
+        let width = frame.measure_faux(FontKind::Ui, style, size, &label);
+        let x = (center(rect).0 - width / 2.0).round();
+        frame.text_faux(
+            FontKind::Ui,
+            style,
+            size,
+            x,
+            ui_baseline(app, rect, size),
+            &label,
+            color,
+            rect,
+        );
+        if active {
+            let w = (rect.w * 0.72).min(84.0).round();
+            let mark = Rect::new(
+                (center(rect).0 - w / 2.0).round(),
+                rect.bottom() - 4.0,
+                w,
+                4.0,
+            );
+            frame.rect_clipped(mark, p.text, 0.0, rect);
+        }
+    }
+}
+
 /// 绘制顶栏里侧栏开关右边的视图切换（文件、搜索、提交）。
 ///
 /// 各段放在一条浅灰的底槽里，当前视图那一段凸起来：浅色配色里是白底、一圈细边，深色配色里比
@@ -36,6 +79,10 @@ pub(super) fn draw_view_tabs(app: &App, frame: &mut Frame<'_>) {
     let p = &app.palette;
     let clip = app.layout.sidebar;
     let tabs = app.sidebar_tabs();
+    if app.document_sidebar() {
+        draw_document_tabs(app, frame, &tabs);
+        return;
+    }
     let (Some(first), Some(last)) = (tabs.first(), tabs.last()) else {
         return;
     };
@@ -95,6 +142,7 @@ pub(super) fn draw_view_tabs(app: &App, frame: &mut Frame<'_>) {
         };
         icons::with_emphasized(on, || match view {
             SidebarView::Files => icons::files(frame, center(rect), scale, color, clip),
+            SidebarView::Outline => {}
             SidebarView::Search => icons::search(frame, center(rect), scale, color, clip),
         });
     }

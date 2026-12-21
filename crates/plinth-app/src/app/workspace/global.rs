@@ -395,6 +395,9 @@ impl GlobalSearch {
 impl App {
     /// 返回侧栏中顶栏以下的区域，搜索面板绘制在这里。
     pub(crate) fn panel_rect(&self) -> Rect {
+        if self.document_sidebar() {
+            return self.document_sidebar_body();
+        }
         let s = self
             .sidebar_card()
             .map_or(self.layout.sidebar, |(rect, _)| rect);
@@ -569,6 +572,9 @@ impl App {
         if self.window.standalone_doc {
             return;
         }
+        if self.document_sidebar() {
+            self.remember_sidebar_outline(false);
+        }
         self.set_sidebar_view(SidebarView::Files);
 
         if self.writing_workspace() {
@@ -577,7 +583,11 @@ impl App {
             self.set_sidebar(true);
         }
 
-        self.focus = Focus::Tree;
+        self.focus = if self.document_sidebar() {
+            Focus::Editor
+        } else {
+            Focus::Tree
+        };
         self.request_redraw();
     }
 

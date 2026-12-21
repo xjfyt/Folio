@@ -20,7 +20,7 @@ fn double_clicking_file_requests_standalone_window_with_minimal_chrome() {
         let app = plinth.app(key);
         app.panels.sidebar.legacy_chrome = false;
         app.panels.sidebar.file_mode = crate::app::workspace::SidebarFileMode::Tree;
-        app.open_path(&dir);
+        app.open_folder_now(&dir);
         app.open_path(&first);
         app.show_files();
         paint(app);
@@ -47,7 +47,7 @@ fn double_clicking_file_requests_standalone_window_with_minimal_chrome() {
     let (requests, _) = plinth.settle_for_test();
     assert_eq!(requests, [Request::OpenStandaloneFile(second.clone())]);
 
-    // 验证独立文档窗口（`window.standalone_doc = true`）默认保持纯净：隐藏侧栏、标签栏、终端按钮与状态栏，
+    // 独立文档窗口隐藏侧栏、标签栏、终端按钮，状态栏沿用用户设置，
     // 保留右上角 `⋮`，单标题文档不显示页内大纲刻度条。
     let mut solo = blank_app(false);
     solo.panels.sidebar.legacy_chrome = false;
@@ -61,7 +61,9 @@ fn double_clicking_file_requests_standalone_window_with_minimal_chrome() {
 
     assert!(!solo.sidebar_open());
     assert!(!solo.sidebar_button_shown());
-    assert!(!solo.status_bar_shown());
+    assert!(solo.status_bar_shown());
+    assert!(!solo.hits.status_capsules.is_empty());
+    assert!(!solo.hits.status.is_empty());
     assert_eq!(solo.layout.terminal_button, Rect::default());
     assert_eq!(solo.layout.sidebar.right(), 0.0);
     assert!(solo.hits.tabs.is_empty());
@@ -73,6 +75,10 @@ fn double_clicking_file_requests_standalone_window_with_minimal_chrome() {
 
     // `ToggleStatusBar` 在独立窗口内独立生效，不改写全局 `config.status_bar`。
     let saved_global_status = solo.config.status_bar;
+    assert!(solo.run_action(Action::ToggleStatusBar));
+    paint(&mut solo);
+    assert!(!solo.status_bar_shown());
+    assert_eq!(solo.config.status_bar, saved_global_status);
     assert!(solo.run_action(Action::ToggleStatusBar));
     paint(&mut solo);
     assert!(solo.status_bar_shown());
@@ -94,7 +100,7 @@ fn note_pinning_floats_in_tree_and_flat_list_relocates_prunes_and_persists_local
 
     let mut app = blank_app(false);
     app.panels.sidebar.legacy_chrome = false;
-    app.open_path(&dir);
+    app.open_folder_now(&dir);
     paint(&mut app);
 
     // Pin `zeta.md` via context menu command; it floats above `alpha.md` in tree & flat list.
@@ -153,7 +159,7 @@ fn note_pinning_floats_in_tree_and_flat_list_relocates_prunes_and_persists_local
 
     // Reopening folder restores pinned notes from state.json.
     app.close_folder();
-    app.open_path(&dir);
+    app.open_folder_now(&dir);
     assert!(app.is_note_pinned(&renamed));
 
     // Unpinning returns note to alphabetical order.
@@ -177,6 +183,7 @@ fn standalone_window_regains_sidebar_when_opening_a_workspace() {
     let mut app = blank_app(false);
     app.panels.sidebar.legacy_chrome = false;
     app.state.panel_width = Some(248.0);
+    app.config.status_bar_mode = Some(plinth_config::StatusBarMode::Floating);
     app.config.ui_animations = Some(true);
     app.config.terminal_enabled = Some(false);
     app.frame
@@ -190,8 +197,8 @@ fn standalone_window_regains_sidebar_when_opening_a_workspace() {
     assert_eq!(app.layout.sidebar.right(), 0.0);
     assert!(!app.sidebar_button_shown());
 
-    // 从独立文档窗口切换到目录，再打开其中的笔记并切回前台。
-    app.switch_folder(&root);
+    // 恢复旧目录会话时先关闭原有独立文档，再打开其中的笔记并切回前台。
+    app.request_close(CloseRequest::Switch(root.clone()));
     app.open_path(&note);
     app.set_preview_mode(plinth_editor::PreviewMode::Preview);
     app.hide_window();
@@ -215,6 +222,7 @@ fn standalone_window_stays_minimal_until_reused() {
     std::fs::write(&note, "# Note\n").unwrap();
     let mut app = blank_app(false);
     app.panels.sidebar.legacy_chrome = false;
+    app.config.status_bar_mode = Some(plinth_config::StatusBarMode::Floating);
     app.init_standalone_doc();
     app.open_path(&note);
     app.open_folder_now(&dir.join("missing"));
@@ -226,12 +234,14 @@ fn standalone_window_stays_minimal_until_reused() {
     assert!(!app.sidebar_open());
     assert_eq!(app.layout.sidebar.right(), 0.0);
 
-    // 关闭最后一个独立窗口后，从程序坞重新打开，开始页应能作为普通窗口使用。
+    // 从程序坞重新打开时应提供可编辑的新文稿。
     app.request_close(CloseRequest::CloseWindow);
     assert!(app.window.hidden);
     app.reopen_window();
     assert!(!app.window.standalone_doc);
-    assert!(app.is_start_home());
+    assert!(!app.start_page_shown());
+    let draft = app.editor.active().unwrap();
+    assert!(draft.path.is_none() && !draft.is_dirty() && draft.text().end_pos() == 0);
     app.open_path(&note);
     assert!(app.run_action(Action::ShowFiles));
     paint(&mut app);
@@ -246,6 +256,7 @@ fn reused_standalone_window_honors_hidden_workspace_sidebar() {
     std::fs::write(&note, "# Note\n").unwrap();
     let mut app = blank_app(false);
     app.panels.sidebar.legacy_chrome = false;
+    app.config.status_bar_mode = Some(plinth_config::StatusBarMode::Floating);
     app.init_standalone_doc();
     app.open_path(&note);
     app.request_close(CloseRequest::CloseWindow);

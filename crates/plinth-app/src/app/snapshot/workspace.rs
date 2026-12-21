@@ -4,6 +4,7 @@
 use super::*;
 
 pub(super) mod doc_chrome;
+mod folder_browser;
 pub(super) mod folders;
 pub(super) mod loading;
 mod local_history;
@@ -55,7 +56,7 @@ fn note_app(name: &str) -> (App, PathBuf) {
     let mut app = blank_app(false);
     app.panels.sidebar.legacy_chrome = false;
     App::apply_preview_state(&mut app.editor, &app.state);
-    app.open_path(&root);
+    app.open_folder_now(&root);
     let root = app.editor.root().unwrap().to_path_buf();
     (app, root)
 }

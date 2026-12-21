@@ -1135,6 +1135,7 @@ impl App {
         }
         self.focus = match self.panels.sidebar.view {
             SidebarView::Files => Focus::Tree,
+            SidebarView::Outline => Focus::Outline,
             SidebarView::Search => Focus::GlobalQuery,
         };
     }

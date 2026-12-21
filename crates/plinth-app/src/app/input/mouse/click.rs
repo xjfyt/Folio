@@ -82,8 +82,10 @@ impl App {
             let in_sheet = self.layout.sidebar.contains(x, y)
                 || self.in_tree_overflow(x, y)
                 || self.in_result_overflow(x, y);
-            let on_toggle =
-                self.sidebar_button_shown() && self.layout.sidebar_button.contains(x, y);
+            let on_toggle = (self.sidebar_button_shown()
+                && self.layout.sidebar_button.contains(x, y))
+                || crate::layout::hit(&self.hits.status, x, y)
+                    == Some(crate::app::StatusItem::Sidebar);
             if !in_sheet && !on_toggle {
                 self.close_sidebar_sheet();
             }
@@ -363,6 +365,7 @@ impl App {
             Target::TreeMore => self.open_tree_tools_menu(),
             Target::ProjectName => self.open_project_menu(),
             Target::AppMenuButton => self.toggle_app_menu(),
+            Target::MenuSection(section) => self.open_menu_section(section),
             Target::SidebarButton => self.toggle_sidebar(),
             Target::Json(target) => self.click_json(target, x, y),
             Target::Base(target) => self.click_base(target, x, y),

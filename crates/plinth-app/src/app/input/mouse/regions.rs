@@ -470,11 +470,7 @@ impl App {
 
     /// 是否已处理对侧栏顶部切换按钮或搜索面板的点击。
     pub(super) fn click_panel(&mut self, x: f32, y: f32) -> bool {
-        if self.layout.outline.contains(x, y)
-            && !(self.panels.sidebar.peek
-                && !self.panels.sidebar.visible
-                && self.layout.sidebar.contains(x, y))
-        {
+        if self.outline_hit_at(x, y) {
             if self.panels.sidebar.visible
                 && self.layout.sidebar.contains(x, y)
                 && self.layout.splitter.contains(x, y)
@@ -483,7 +479,7 @@ impl App {
             }
             if let Some(target) = hit(&self.hits.outline, x, y) {
                 self.press_outline(target);
-            } else if self.outline_list().contains(x, y) {
+            } else if !self.panels.outline.items.is_empty() && self.outline_list().contains(x, y) {
                 self.focus = Focus::Outline;
             }
             self.request_redraw();
@@ -501,6 +497,7 @@ impl App {
         if let Some(view) = hit(&self.sidebar_tabs(), x, y) {
             match view {
                 SidebarView::Files => self.show_files(),
+                SidebarView::Outline => self.show_outline(),
                 SidebarView::Search => self.open_global_search(false),
             }
 

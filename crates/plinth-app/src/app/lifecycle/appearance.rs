@@ -298,23 +298,23 @@ impl App {
 
     /// 切换底部状态栏显示并写回配置；纯净独立文档窗口仅切换当前窗口显示态。
     pub(in crate::app) fn toggle_status_bar(&mut self) {
-        if self.window.standalone_doc {
-            self.window.standalone_status_bar = !self.window.standalone_status_bar;
-            self.relayout();
-            self.request_redraw();
-            return;
-        }
         let current = self.status_bar_mode();
         let next = if current == plinth_config::StatusBarMode::Hidden {
             self.status
                 .last_visible_mode
                 .filter(|&m| m != plinth_config::StatusBarMode::Hidden)
-                .unwrap_or(plinth_config::StatusBarMode::Floating)
+                .unwrap_or_default()
         } else {
             self.status.last_visible_mode = Some(current);
             plinth_config::StatusBarMode::Hidden
         };
-        self.set_status_bar_mode(next);
+        if self.window.standalone_doc {
+            self.window.standalone_status_bar = Some(next);
+            self.relayout();
+            self.request_redraw();
+        } else {
+            self.set_status_bar_mode(next);
+        }
     }
 
     /// 设置状态栏显示模式（隐藏 / 底部通栏 / 悬浮胶囊）并兼容旧 `editor.statusBar` 配置。
@@ -361,22 +361,14 @@ impl App {
 
     /// 返回状态栏设置（模式、显示内容、字数单位、日期格式、自动淡出）是否全部处于默认状态。
     pub(crate) fn status_bar_is_default(&self) -> bool {
-        let default_mode = if matches!(
-            self.effective_layout_preset(),
-            plinth_config::LayoutPreset::Workbench
-        ) {
-            plinth_config::StatusBarMode::Floating
-        } else {
-            plinth_config::StatusBarMode::Hidden
-        };
-        self.status_bar_mode() == default_mode
+        self.status_bar_mode() == plinth_config::StatusBarMode::default()
             && !self.status_bar_show_position()
-            && self.status_bar_show_save_state()
-            && !self.status_bar_show_spell_check()
+            && !self.status_bar_show_save_state()
+            && self.status_bar_show_spell_check()
             && !self.status_bar_show_encoding()
             && self.status_bar_show_words()
             && !self.status_bar_show_lines()
-            && self.status_bar_show_read_time()
+            && !self.status_bar_show_read_time()
             && !self.status_bar_show_backlinks()
             && !self.status_bar_show_modified()
             && !self.status_bar_show_created()

@@ -264,7 +264,9 @@ impl App {
     }
 
     pub(in crate::app) fn default_sidebar_width(&self) -> f32 {
-        if self.writing_workspace() {
+        if self.document_sidebar() {
+            270.0
+        } else if self.writing_workspace() {
             crate::theme::DEFAULT_WRITING_PANEL_WIDTH
         } else {
             crate::theme::DEFAULT_PANEL_WIDTH
@@ -302,15 +304,18 @@ impl App {
             && self.editor.documents.is_empty()
     }
 
-    /// 顶栏左侧的侧栏开关按钮是否显示（起始主页与独立文档窗口隐藏）。
+    /// 固定底栏自带侧栏开关，隐藏或悬浮时仍可用顶栏开关。
     pub(crate) fn sidebar_button_shown(&self) -> bool {
-        !self.is_start_home() && !self.window.standalone_doc
+        !self.is_start_home()
+            && !self.window.standalone_doc
+            && !(self.writing_workspace()
+                && self.status_bar_mode() == plinth_config::StatusBarMode::Bar)
     }
 
     /// 将当前窗口标记为默认纯净的独立文档窗口（无工作区目录栏）。
     pub(crate) fn init_standalone_doc(&mut self) {
         self.window.standalone_doc = true;
-        self.window.standalone_status_bar = false;
+        self.window.standalone_status_bar = None;
         self.panels.sidebar.visible = false;
         self.panels.sidebar.view = SidebarView::Files;
     }
@@ -321,7 +326,7 @@ impl App {
             return;
         }
         self.window.standalone_doc = false;
-        self.window.standalone_status_bar = false;
+        self.window.standalone_status_bar = None;
         self.restore_panel_width();
     }
 
@@ -448,12 +453,20 @@ impl App {
     /// 窗口建好时按现场恢复侧栏的开关：启动时恢复的目录在窗口创建之前打开。
     ///
     /// 侧栏直接到位，没有收起动画。
-    #[cfg(not(target_arch = "wasm32"))]
+    #[cfg(any(test, not(target_arch = "wasm32")))]
     pub(in crate::app) fn restore_sidebar_for_window(&mut self) {
         if self.window.standalone_doc {
             self.panels.sidebar.visible = false;
             self.panels.sidebar.view = SidebarView::Files;
             self.panels.sidebar.motion = None;
+            return;
+        }
+        // IPC 创建窗口时，文件可能在首次布局之后才到达。
+        if self.document_sidebar() {
+            self.panels.sidebar.visible = self.state.draft_sidebar_open.unwrap_or(true);
+            self.panels.sidebar.motion = None;
+            self.restore_sidebar_view();
+            self.sync_sidebar_for_width(0.0, self.layout.window.w);
             return;
         }
         let session = self
@@ -468,17 +481,6 @@ impl App {
             self.panels.sidebar.visible = false;
             self.panels.sidebar.motion = None;
         }
-        if self.editor.workspace.is_none()
-            && !self.is_start_home()
-            && let Some(open) = self.state.draft_sidebar_open
-        {
-            self.panels.sidebar.visible = open;
-            self.panels.sidebar.motion = None;
-            if open && self.state.sidebar_outline && self.markdown_outline_eligible() {
-                self.restore_sidebar_view();
-            }
-            return;
-        }
         if !self.is_start_home() && self.state.sidebar_outline {
             self.restore_sidebar_view();
         }
@@ -489,6 +491,7 @@ impl App {
         matches!(
             self.focus,
             Focus::Tree
+                | Focus::Outline
                 | Focus::GlobalQuery
                 | Focus::GlobalReplace
                 | Focus::GlobalInclude
@@ -497,8 +500,33 @@ impl App {
         )
     }
 
-    /// 项目侧栏顶栏的视图按钮。笔记侧栏在目录栏提供自己的入口。
+    /// 普通文稿窗口共用一个侧栏，独立阅读窗口仍使用页内大纲。
+    pub(crate) fn document_sidebar(&self) -> bool {
+        self.writing_workspace() && !self.window.standalone_doc && self.editor.root().is_none()
+    }
+
+    /// 文稿侧栏中切换文件与大纲的标签行。平铺菜单另占一行，窄窗浮层也复用此布局。
+    fn document_tab_bar(&self) -> Rect {
+        let side = self.layout.sidebar;
+        Rect::new(side.x, side.y.max(TOP_BAR_END), side.w, 44.0).intersect(side)
+    }
+
+    /// 文稿侧栏的文件、搜索及标题列表共用标签下方的区域。
+    pub(crate) fn document_sidebar_body(&self) -> Rect {
+        let side = self.layout.sidebar;
+        let top = self.document_tab_bar().bottom();
+        Rect::new(side.x, top, side.w, (side.bottom() - top).max(0.0))
+    }
+
+    /// 侧栏顶部的视图按钮。
     pub(crate) fn sidebar_views(&self) -> Vec<crate::layout::SidebarView> {
+        if self.document_sidebar() {
+            let mut views = vec![SidebarView::Files];
+            if self.config.outline != Some(false) {
+                views.push(SidebarView::Outline);
+            }
+            return views;
+        }
         if self.writing_workspace() {
             return Vec::new();
         }
@@ -507,6 +535,22 @@ impl App {
 
     /// 顶栏里各视图切换图标的位置。
     pub(crate) fn sidebar_tabs(&self) -> Vec<(Rect, crate::layout::SidebarView)> {
+        if self.document_sidebar() {
+            let bar = self.document_tab_bar();
+            let views = self.sidebar_views();
+            let inset = (bar.w * 0.06).min(16.0);
+            let width = (bar.w - 2.0 * inset) / views.len() as f32;
+            return views
+                .into_iter()
+                .enumerate()
+                .map(|(i, view)| {
+                    (
+                        Rect::new(bar.x + inset + i as f32 * width, bar.y, width, bar.h),
+                        view,
+                    )
+                })
+                .collect();
+        }
         let views: Vec<_> = self
             .sidebar_views()
             .into_iter()
@@ -670,7 +714,7 @@ impl App {
             self.open_sidebar_sheet();
             self.focus = match self.panels.sidebar.view {
                 SidebarView::Files if self.editor.workspace.is_some() => Focus::Tree,
-                SidebarView::Files => Focus::Editor,
+                SidebarView::Files | SidebarView::Outline => Focus::Editor,
                 SidebarView::Search => Focus::GlobalQuery,
             };
             return;
@@ -682,7 +726,7 @@ impl App {
         }
         self.focus = match (self.panels.sidebar.visible, self.panels.sidebar.view) {
             (true, SidebarView::Files) if self.editor.workspace.is_some() => Focus::Tree,
-            (true, SidebarView::Files) => Focus::Editor,
+            (true, SidebarView::Files | SidebarView::Outline) => Focus::Editor,
             (true, SidebarView::Search) => Focus::GlobalQuery,
             (false, _) if self.focus == Focus::Terminal => Focus::Terminal,
             (false, _) => Focus::Editor,
@@ -747,7 +791,16 @@ impl App {
     }
 
     pub(crate) fn tree_rows(&self) -> TreeRows {
-        let rows = self.editor.workspace.as_ref().map_or(0, |w| w.rows().len());
+        let rows = self.editor.workspace.as_ref().map_or_else(
+            || {
+                self.panels
+                    .sidebar
+                    .browser
+                    .as_ref()
+                    .map_or(0, |folder| folder.entries.len())
+            },
+            |w| w.rows().len(),
+        );
         let motion = self.panels.tree.motion.as_ref().filter(|m| m.parent < rows);
         let height = self.tree_row_height();
         let hidden = motion.map_or(0.0, |m| m.hidden(height));

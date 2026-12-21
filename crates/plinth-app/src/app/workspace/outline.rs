@@ -1,5 +1,4 @@
-//! Linear 风格的 Markdown 页内大纲：仅在 Markdown 文档中启用，默认以左侧极简刻度线呈现，
-//! 悬停平滑浮出目录卡片，并支持固定为无边框常驻边栏；窄窗或源码模式自动降级为浮层或边缘触发。
+//! Markdown 标题大纲。普通文稿在侧栏显示，独立阅读窗口在正文边距中显示。
 
 use std::path::Path;
 use std::sync::mpsc::{self, Receiver, TryRecvError};
@@ -48,6 +47,8 @@ pub enum OutlineDisplay {
     /// 不适用（非 Markdown、标题不足两个或设置中已关闭）。
     #[default]
     Hidden,
+    /// 文稿侧栏的「大纲」标签。
+    Sidebar,
     /// 超窄窗口：不画刻度线，仅在左边缘保留细触发区。
     EdgeOnly,
     /// 未固定（或边距不足以停靠）：左侧极简刻度线。
@@ -148,7 +149,17 @@ impl App {
     }
 
     pub(in crate::app) fn outline_view_available(&self) -> bool {
-        self.markdown_outline_eligible() && self.panels.outline.has_sections()
+        self.markdown_outline_eligible()
+            && (self.document_sidebar() || self.panels.outline.has_sections())
+    }
+
+    pub(in crate::app) fn sidebar_outline_selected(&self) -> bool {
+        if self.document_sidebar() {
+            self.panels.sidebar.view == SidebarView::Outline
+                && (self.sidebar_open() || self.panels.sidebar.peek)
+        } else {
+            self.panels.outline.pinned && self.outline_view_available()
+        }
     }
 
     /// 当前大纲内容所在的画布区域，以及是否为分栏/源码模式。
@@ -181,6 +192,15 @@ impl App {
         self.layout.outline.w > 0.0 && self.outline_list().h > 0.0
     }
 
+    /// 窄窗侧栏会挡住页内浮层，但侧栏中的大纲本身仍可交互。
+    pub(in crate::app) fn outline_hit_at(&self, x: f32, y: f32) -> bool {
+        self.layout.outline.contains(x, y)
+            && (self.document_sidebar()
+                || !self.panels.sidebar.peek
+                || self.sidebar_open()
+                || !self.layout.sidebar.contains(x, y))
+    }
+
     /// 供块拖拽手柄避让的左侧 x 边界（为 0.0 表示无需避让）。
     pub(crate) fn outline_left_exclusion_x(&self) -> f32 {
         match self.panels.outline.display {
@@ -197,7 +217,8 @@ impl App {
                     area_x + 32.0
                 }
             }
-            OutlineDisplay::Ticks
+            OutlineDisplay::Sidebar
+            | OutlineDisplay::Ticks
             | OutlineDisplay::Popover
             | OutlineDisplay::EdgeOnly
             | OutlineDisplay::Hidden => 0.0,
@@ -221,6 +242,16 @@ impl App {
         self.panels.outline.ticks_visible = false;
         self.panels.outline.display = OutlineDisplay::Hidden;
         self.panels.outline.visual_rect = Rect::default();
+
+        if self.document_sidebar() {
+            if self.sidebar_outline_selected() && self.markdown_outline_eligible() {
+                self.panels.outline.display = OutlineDisplay::Sidebar;
+                self.layout.outline = self.document_sidebar_body();
+            } else {
+                self.hits.outline.clear();
+            }
+            return;
+        }
 
         if !self.markdown_outline_eligible() {
             if !self.panels.outline.items.is_empty() || self.panels.outline.source.is_some() {
@@ -327,7 +358,7 @@ impl App {
             OutlineDisplay::EdgeOnly => {
                 self.layout.outline_rail = edge_rail();
             }
-            OutlineDisplay::Hidden => {}
+            OutlineDisplay::Sidebar | OutlineDisplay::Hidden => {}
         }
     }
 
@@ -379,6 +410,9 @@ impl App {
 
     /// 在鼠标移动时更新大纲悬停触发与停靠区取消固定按钮显隐。
     pub(in crate::app) fn update_outline_hover(&mut self, x: f32, y: f32) {
+        if self.document_sidebar() {
+            return;
+        }
         let blocked = self.settings.open
             || self.overlays.form_dialog.is_some()
             || self.overlays.picker.open
@@ -484,13 +518,31 @@ impl App {
     /// 设置中关闭大纲开关时清理大纲状态。
     pub(in crate::app) fn outline_disabled(&mut self) {
         self.clear_outline_state();
+        if self.panels.sidebar.view == SidebarView::Outline {
+            self.set_sidebar_view(SidebarView::Files);
+        }
         self.place_outline();
     }
 
-    /// 快捷键 `⌘7` / 菜单命令：切换固定停靠（宽屏）或浮层目录（窄窗/源码模式）。
+    /// 大纲标签、快捷键和菜单共用入口。空文稿选中标签后仍可直接输入。
     pub(in crate::app) fn show_outline(&mut self) {
         if self.config.outline == Some(false) {
             self.flash(t!("workspace-outline-off"));
+            return;
+        }
+        if self.document_sidebar() {
+            self.set_sidebar_view(SidebarView::Outline);
+            self.remember_sidebar_outline(true);
+            self.ensure_sidebar_open();
+            self.sync_outline(Instant::now());
+            self.place_outline();
+            self.panels.outline.selected = None;
+            self.focus = if self.panels.outline.items.is_empty() {
+                Focus::Editor
+            } else {
+                Focus::Outline
+            };
+            self.request_redraw();
             return;
         }
         if !self.markdown_outline_eligible() {
@@ -532,7 +584,19 @@ impl App {
 
     /// 从全局持久化状态恢复「大纲是否固定停靠」偏好。
     pub(crate) fn restore_sidebar_view(&mut self) {
-        self.panels.outline.pinned = self.state.sidebar_outline;
+        if self.document_sidebar() {
+            self.panels.sidebar.view =
+                if self.state.sidebar_outline && self.config.outline != Some(false) {
+                    SidebarView::Outline
+                } else {
+                    SidebarView::Files
+                };
+        } else {
+            if self.panels.sidebar.view == SidebarView::Outline {
+                self.panels.sidebar.view = SidebarView::Files;
+            }
+            self.panels.outline.pinned = self.state.sidebar_outline;
+        }
         if self.markdown_outline_eligible() {
             self.sync_outline(Instant::now());
             self.place_outline();
@@ -555,6 +619,9 @@ impl App {
             return None;
         }
         if self.editor.active().is_some_and(|doc| doc.is_pending()) {
+            if self.panels.outline.shown.is_some() {
+                self.clear_outline_state();
+            }
             return None;
         }
         let current = self.editor.active().map(|doc| (doc.id, doc.revision));
@@ -622,6 +689,9 @@ impl App {
         } else {
             plinth_syntax::find("markdown").unwrap_or(doc.highlighter.language())
         };
+        if self.panels.outline.shown.is_some_and(|shown| shown != id) {
+            self.clear_outline_state();
+        }
         let o = &mut self.panels.outline;
         o.source = Some((id, revision));
         o.seen = o.source;
@@ -654,7 +724,14 @@ impl App {
             return;
         };
         match receiver.try_recv() {
-            Ok((id, revision, items)) if self.panels.outline.source == Some((id, revision)) => {
+            Ok((id, revision, items))
+                if self.panels.outline.source == Some((id, revision))
+                    && self
+                        .editor
+                        .active()
+                        .is_some_and(|doc| doc.id == id && doc.revision == revision)
+                    && self.markdown_outline_eligible() =>
+            {
                 self.apply_outline(Some(id), items);
             }
             Ok(_) | Err(TryRecvError::Disconnected) => {}
@@ -663,13 +740,15 @@ impl App {
     }
 
     fn apply_outline(&mut self, id: Option<DocumentId>, items: Vec<Symbol>) {
+        let sidebar = self.document_sidebar();
+        self.hits.outline.clear();
         let min_heading = items.iter().map(|s| s.heading.max(1)).min().unwrap_or(1);
         let o = &mut self.panels.outline;
         let switched = o.shown != id;
         o.items = items;
         o.min_heading = min_heading;
         o.shown = id;
-        if !o.has_sections() {
+        if o.items.is_empty() || (!sidebar && !o.has_sections()) {
             self.reset_outline_interaction();
         } else if switched {
             o.scroll = 0.0;
@@ -773,6 +852,12 @@ impl App {
 
     /// 点击大纲中的某一行跳转到对应标题。
     pub(in crate::app) fn jump_to_outline(&mut self, i: usize) {
+        if self.editor.active().map(|doc| (doc.id, doc.revision)) != self.panels.outline.source
+            || self.panels.outline.pending.is_some()
+        {
+            self.sync_outline(Instant::now());
+            return;
+        }
         let Some(symbol) = self.panels.outline.items.get(i) else {
             return;
         };
@@ -792,6 +877,9 @@ impl App {
         }
         if self.panels.outline.popover_forced {
             self.dismiss_outline_popover();
+        }
+        if self.document_sidebar() && self.panels.sidebar.peek {
+            self.close_sidebar_sheet();
         }
     }
 

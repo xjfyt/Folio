@@ -195,7 +195,7 @@ fn writing_drag_app(name: &str) -> (PathBuf, PathBuf, App) {
 
     let mut app = blank_app(false);
     app.panels.sidebar.legacy_chrome = false;
-    app.open_path(&root);
+    app.open_folder_now(&root);
     app.open_path(&root.join("active.md"));
     paint(&mut app);
     assert!(app.writing_workspace());

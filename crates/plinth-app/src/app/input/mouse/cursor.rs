@@ -59,6 +59,7 @@ impl App {
             Target::TreeTool(tool) => Hover::TreeTool(tool),
             Target::ProjectName => Hover::ProjectName,
             Target::AppMenuButton => Hover::AppMenuButton,
+            Target::MenuSection(section) => Hover::MenuSection(section),
             Target::SidebarButton => Hover::SidebarButton,
             Target::WorkspaceHistory(forward) => Hover::WorkspaceHistory(forward),
             Target::Json(target) => Hover::Json(target),

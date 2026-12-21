@@ -55,6 +55,8 @@ pub struct Layout {
     pub splitter: Rect,
     /// 非 macOS 桌面端左上角主菜单按钮（`☰`）；macOS 与独立设置窗口为空矩形。
     pub app_menu_button: Rect,
+    /// 标题栏下方横向菜单行，收起或由系统提供菜单栏时为空。
+    pub menu_bar: Rect,
     /// 侧栏开关按钮：固定在红绿灯右侧，侧栏展开、收起时都不动。
     pub sidebar_button: Rect,
     /// 编辑区卡片顶部的顶栏。
@@ -217,6 +219,7 @@ impl Layout {
             card_radius: 0.0,
             splitter,
             app_menu_button: Rect::default(),
+            menu_bar: Rect::default(),
             sidebar_button,
             top_bar,
             controls: Rect::default(),

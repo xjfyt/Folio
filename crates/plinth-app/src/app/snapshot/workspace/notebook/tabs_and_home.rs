@@ -150,7 +150,9 @@ fn start_page_without_workspace_opens_recent_folders_and_new_documents() {
         app.layout.sidebar.bottom() - 12.0,
     );
     click(&mut app, blank);
-    assert!(app.start_page_shown());
+    assert!(!app.start_page_shown());
+    assert_eq!(app.editor.active().unwrap().id, draft);
+    assert_eq!(app.editor.tab_count(), 1);
     assert!(app.editor.document(draft).unwrap().is_dirty());
     let _ = std::fs::remove_dir_all(dir);
 }
@@ -227,8 +229,9 @@ fn start_locations_and_single_file_sidebar_use_the_same_workspace_paths() {
     );
     click(&mut app, blank);
     paint(&mut app);
-    assert!(app.start_page_shown());
-    // 仅够显示一行时，空标签也不能挤走之前打开的文稿。
+    assert!(!app.start_page_shown());
+    assert_eq!(app.editor.active().unwrap().path.as_ref(), Some(&external));
+    // 仅够显示一行时，仍能点击当前文稿。
     let full_height = app.layout.sidebar.h;
     let row = app.panels.sidebar.navigation.open_tabs[0].0;
     app.layout.sidebar.h = row.bottom() - app.layout.sidebar.y + 1.0;
@@ -249,7 +252,9 @@ fn start_locations_and_single_file_sidebar_use_the_same_workspace_paths() {
     app.overlays.picker.input.set_text(&root.to_string_lossy());
     app.picker_refresh();
     app.picker_accept();
-    assert_eq!(app.editor.root(), Some(root.as_path()));
+    assert!(app.editor.root().is_none());
+    assert_eq!(app.panels.sidebar.browser.as_ref().unwrap().path, root);
+    assert_eq!(app.editor.active().unwrap().path.as_ref(), Some(&external));
     let _ = std::fs::remove_dir_all(dir);
 }
 
@@ -600,6 +605,7 @@ fn collapsed_header_keeps_new_tab_still_on_hover() {
 #[test]
 fn writing_workspace_card_tabs_and_header_behavior() {
     let (mut app, root) = note_app("writing-card-behavior");
+    app.config.status_bar_mode = Some(plinth_config::StatusBarMode::Floating);
     let mint = root.join("薄荷.md");
     let tea = root.join("Recipes/茶.md");
     paint(&mut app);
@@ -990,6 +996,7 @@ fn windows_custom_title_bar_aligns_controls_above_writing_card() {
     let tea = root.join("Recipes/茶.md");
     let mint = root.join("薄荷.md");
     app.window.app_menu = true;
+    app.config.ui_menu_bar = Some(false);
     app.window.controls = true;
     app.open_path(&tea);
     for _ in 0..3 {

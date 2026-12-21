@@ -577,6 +577,7 @@ pub enum Hover {
     TreeMore,
     /// 左上角主菜单按钮（`☰`）。
     AppMenuButton,
+    MenuSection(desktop_menu::spec::MenuSection),
     /// 侧栏顶部的「文件」「搜索」切换按钮。
     ViewTab(SidebarView),
     /// 搜索面板中的按钮。
@@ -624,6 +625,9 @@ impl Hover {
                 )
                 | Hover::Status(
                     StatusItem::Settings
+                        | StatusItem::Sidebar
+                        | StatusItem::SourceMode
+                        | StatusItem::SpellCheck
                         | StatusItem::ReadOnly
                         | StatusItem::Update
                         | StatusItem::Words
@@ -651,7 +655,10 @@ impl Hover {
                         | workspace::notebook::SidebarTarget::CollapseAll
                         | workspace::notebook::SidebarTarget::TreeMenu
                         | workspace::notebook::SidebarTarget::ViewModeToggle
-                        | workspace::notebook::SidebarTarget::MoreFolders
+                        | workspace::notebook::SidebarTarget::OpenFolder
+                        | workspace::notebook::SidebarTarget::RefreshFolder
+                        | workspace::notebook::SidebarTarget::ParentFolder
+                        | workspace::notebook::SidebarTarget::BrowseEntry(_)
                         | workspace::notebook::SidebarTarget::Settings
                 )
                 | Hover::Outline(OutlineTarget::Pin)

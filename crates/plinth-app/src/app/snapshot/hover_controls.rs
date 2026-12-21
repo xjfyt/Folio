@@ -15,7 +15,7 @@ fn folder_actions_do_not_replace_a_quick_click_on_the_name() {
         std::fs::create_dir_all(&folder).unwrap();
         let mut app = blank_app(false);
         app.panels.sidebar.legacy_chrome = false;
-        app.open_path(&root);
+        app.open_folder_now(&root);
         app.open_path(&root.join("short.rs"));
         paint(&mut app);
         let row = row_of(&app, "A very long");

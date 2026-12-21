@@ -27,8 +27,14 @@ use tree::draw_tree;
 pub(in crate::view) fn draw_sidebar(app: &mut App, frame: &mut Frame<'_>) {
     panel::draw_view_tabs(app, frame);
 
+    if app.panels.sidebar.view == SidebarView::Outline {
+        super::notebook::draw_top_tools(app, frame);
+        super::outline::draw_outline(app, frame);
+        return;
+    }
+
     if app.panels.sidebar.view == SidebarView::Search {
-        if app.notebook_sidebar() {
+        if app.notebook_sidebar() || app.document_sidebar() {
             super::notebook::draw_top_tools(app, frame);
         } else {
             let right = app.panel_parts().tools[0].0.x - 4.0;

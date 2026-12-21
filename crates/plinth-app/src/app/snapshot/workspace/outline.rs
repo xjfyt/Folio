@@ -1,5 +1,4 @@
-//! Linear 风格 Markdown 大纲的测试：仅对 Markdown 生效、默认极简刻度条、悬停浮出圆角卡片、
-//! 固定停靠为无边框边栏而不挤压正文、点击跳转标题，以及窄屏自动回退为刻度条或边缘触发。
+//! 文稿侧栏、独立阅读窗口和原有目录视图的 Markdown 大纲。
 
 use web_time::{Duration, Instant};
 
@@ -21,6 +20,113 @@ fn hit_rect(app: &App, target: OutlineTarget) -> Rect {
         .find(|(_, t)| *t == target)
         .unwrap_or_else(|| panic!("missing outline hit target {target:?}"))
         .0
+}
+
+#[test]
+fn document_sidebar_starts_open_remembers_collapse_and_accepts_an_empty_draft() {
+    let mut app = blank_app(false);
+    app.panels.sidebar.legacy_chrome = false;
+    app.window.app_menu = true;
+    app.restore_panel_width();
+    app.restore_sidebar_for_window();
+    app.new_file();
+    shoot(&mut app, "document-sidebar-files");
+    assert!(app.sidebar_open());
+    assert_eq!(app.layout.sidebar.w, 270.0);
+    assert!(app.editor.root().is_none());
+    assert_eq!(
+        app.sidebar_views(),
+        [SidebarView::Files, SidebarView::Outline]
+    );
+    let tabs = app.sidebar_tabs();
+    let (files, outline) = (tabs[0].0, tabs[1].0);
+    assert!(files.right() <= outline.x);
+    assert!(outline.y >= app.layout.menu_bar.bottom());
+    assert!(files.bottom() <= app.panels.sidebar.navigation.open_folder.y);
+
+    click(&mut app, (outline.x + 10.0, outline.y + 10.0));
+    shoot(&mut app, "document-sidebar-outline");
+    assert!(app.state.sidebar_outline);
+    assert_eq!(app.panels.outline.display, OutlineDisplay::Sidebar);
+    assert_eq!(app.layout.outline.y, outline.bottom());
+    assert_eq!(app.focus, Focus::Editor);
+    assert!(app.panels.outline.items.is_empty());
+    assert!(app.panels.sidebar.navigation.open_tabs.is_empty());
+    app.toggle_sidebar();
+    app.restore_sidebar_for_window();
+    paint(&mut app);
+    assert!(!app.sidebar_open());
+    assert_eq!(app.layout.outline, Rect::default());
+    app.toggle_sidebar();
+    app.panels.sidebar.motion = None;
+    paint(&mut app);
+    assert!(app.sidebar_outline_selected());
+    click(&mut app, (files.x + 10.0, files.y + 10.0));
+    paint(&mut app);
+    assert!(!app.state.sidebar_outline);
+    assert_eq!(app.panels.sidebar.view, SidebarView::Files);
+    assert_eq!(app.focus, Focus::Editor);
+    assert_eq!(app.layout.outline, Rect::default());
+}
+
+#[test]
+fn document_sidebar_jumps_to_a_single_heading_in_source_and_preview() {
+    let mut app = blank_app(true);
+    app.panels.sidebar.legacy_chrome = false;
+    app.new_file_with_text("Introduction.\n\n## Heading\n\nBody.\n");
+    app.restore_sidebar_for_window();
+    for mode in [
+        plinth_editor::PreviewMode::Source,
+        plinth_editor::PreviewMode::Preview,
+    ] {
+        app.set_preview_mode(mode);
+        app.select(0, 0);
+        settle(&mut app);
+        assert!(app.desktop_menu_state(Action::ShowOutline).enabled);
+        app.run_action(Action::ShowOutline);
+        settle(&mut app);
+        assert_eq!(app.panels.outline.display, OutlineDisplay::Sidebar);
+        assert_eq!(app.layout.outline_rail, Rect::default());
+        let row = hit_rect(&app, OutlineTarget::Row(0));
+        assert!(row.right() <= app.layout.sidebar.right());
+        assert!(row.x >= app.layout.sidebar.x);
+        click(&mut app, (row.x + 8.0, row.y + 8.0));
+        settle(&mut app);
+        let doc = app.editor.active().unwrap();
+        assert_eq!(doc.text().pos_to_line_col(doc.selection.head).0, 2);
+        assert_eq!(app.focus, Focus::Editor);
+    }
+    app.config.outline = Some(false);
+    app.outline_disabled();
+    paint(&mut app);
+    assert_eq!(app.sidebar_views(), [SidebarView::Files]);
+    assert_eq!(app.panels.sidebar.view, SidebarView::Files);
+    assert!(app.hits.outline.is_empty());
+}
+
+#[test]
+fn narrow_document_sidebar_accepts_outline_clicks_without_covering_the_editor_after_jump() {
+    let mut app = blank_app(false);
+    app.panels.sidebar.legacy_chrome = false;
+    app.window.app_menu = true;
+    app.new_file_with_text("# Top\n\n## Next\n");
+    app.set_preview_mode(plinth_editor::PreviewMode::Source);
+    app.frame
+        .renderer
+        .as_mut()
+        .unwrap()
+        .resize_offscreen(560.0, 700.0, SCALE);
+    paint(&mut app);
+    app.restore_sidebar_for_window();
+    app.show_outline();
+    shoot(&mut app, "document-sidebar-narrow");
+    assert!(app.panels.sidebar.peek);
+    let row = hit_rect(&app, OutlineTarget::Row(1));
+    click(&mut app, (row.x + 8.0, row.y + 8.0));
+    paint(&mut app);
+    assert!(!app.panels.sidebar.peek);
+    let doc = app.editor.active().unwrap();
+    assert_eq!(doc.text().pos_to_line_col(doc.selection.head).0, 2);
 }
 
 #[test]
@@ -120,6 +226,7 @@ fn markdown_outline_hover_popover_pin_dock_jump_and_responsive_fallback() {
 
     let mut app = blank_app(false);
     app.panels.sidebar.legacy_chrome = false;
+    app.init_standalone_doc();
     app.open_path(&md);
     app.set_preview_mode(plinth_editor::PreviewMode::Preview);
     settle(&mut app);
@@ -215,6 +322,7 @@ fn narrow_edge_only_outline_trigger_matches_card_y_and_hides_pin() {
 
     let mut app = blank_app(false);
     app.panels.sidebar.legacy_chrome = false;
+    app.init_standalone_doc();
     app.open_path(&md);
     app.set_preview_mode(plinth_editor::PreviewMode::Preview);
     app.panels.outline.pinned = true;
@@ -287,6 +395,7 @@ fn narrow_split_pane_source_mode_and_base_view_never_overlap_content_with_outlin
     // 1. 约 1060 点宽窗口 + 侧栏展开 + 左右平分：两侧窗格均降级为 EdgeOnly（不绘制刻度或按钮），不压标题首字。
     let mut app = blank_app(false);
     app.panels.sidebar.legacy_chrome = false;
+    app.open_folder_now(&dir);
     app.open_path(&md);
     app.set_preview_mode(plinth_editor::PreviewMode::Preview);
     app.set_sidebar(true);
@@ -376,7 +485,7 @@ fn crossing_the_rail_does_not_capture_a_checkbox_click() {
     app.panels.sidebar.legacy_chrome = false;
     app.frame.renderer =
         Some(Renderer::offscreen(1100.0, 650.0, SCALE, app.palette.frame_bg, None, None).unwrap());
-    app.open_path(&dir);
+    app.open_folder_now(&dir);
     app.open_path(&path);
     app.set_preview_mode(plinth_editor::PreviewMode::Preview);
     settle(&mut app);

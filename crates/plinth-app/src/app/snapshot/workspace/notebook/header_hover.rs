@@ -104,6 +104,7 @@ fn split_preview_remains_reachable_after_terminal_reveal() {
 fn overflowing_tabs(style: TabStyle) -> App {
     let mut app = blank_app(false);
     app.panels.sidebar.legacy_chrome = false;
+    app.config.status_bar_mode = Some(plinth_config::StatusBarMode::Floating);
     app.config.ui_tab_style = Some(style);
     app.set_sidebar(false);
     for i in 0..12 {

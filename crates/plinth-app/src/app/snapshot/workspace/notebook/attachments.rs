@@ -20,27 +20,20 @@ fn workspace_image_folder_and_image_drag_drop_embed_preserve_sources() {
 
     let mut app = blank_app(false);
     App::apply_preview_state(&mut app.editor, &app.state);
-    app.open_path(&root);
+    app.open_folder_now(&root);
     app.open_path(&note);
     paint(&mut app);
 
-    // Set workspace attachments folder in .plinth/config.json via settings.
+    // The legacy field still writes .plinth/config.json but is absent from document settings.
     app.open_settings();
     app.settings_show_page(crate::layout::SettingsPage::Images);
     paint(&mut app);
-    let settings_layout = app.settings_layout();
-    let row_y = settings_layout
-        .row(crate::layout::Setting::WorkspaceImageFolder)
-        .unwrap()
-        .control
-        .y;
-    let max_scroll = app.settings_scroll_area().1;
-    app.settings.scroll = (row_y - settings_layout.body.y - 40.0).clamp(0.0, max_scroll);
-    paint(&mut app);
-    click_part(
-        &mut app,
-        crate::layout::SettingsPart::Field(crate::layout::Setting::WorkspaceImageFolder),
+    assert!(
+        app.settings_layout()
+            .row(Setting::WorkspaceImageFolder)
+            .is_none()
     );
+    app.settings_start_editing(Setting::WorkspaceImageFolder);
     app.edit_field(|f| {
         f.select_all();
         f.insert("attachments")
@@ -141,7 +134,7 @@ fn clean_unused_images_scans_markdown_html_wiki_and_unsaved_buffers_then_trashes
         Ok(())
     };
 
-    app.open_path(&root);
+    app.open_folder_now(&root);
     app.open_path(&open_unsaved);
     app.run(Command::Insert(
         "![unsaved](assets/used-unsaved.png)\n".into(),
@@ -150,7 +143,10 @@ fn clean_unused_images_scans_markdown_html_wiki_and_unsaved_buffers_then_trashes
     let (_, found) = app.find_unused_images().unwrap();
     assert_eq!(found.len(), 2, "{found:?}");
 
-    assert!(app.run_action(crate::keymap::Action::CleanUnusedImages));
+    // The removed command must have no effect. Exercise the retained scan independently.
+    assert!(!app.run_action(crate::keymap::Action::CleanUnusedImages));
+    assert!(trashed.lock().unwrap().is_empty());
+    app.clean_unused_images();
     let deleted = trashed.lock().unwrap();
     assert_eq!(deleted.len(), 2, "{deleted:?}");
     let canon_deleted: std::collections::HashSet<PathBuf> = deleted
@@ -186,7 +182,7 @@ fn cleanup_rejects_a_different_trash_destination_after_preview() {
 fn cleanup_respects_workspace_trash_and_cannot_permanently_delete_an_image() {
     let dir = sample_folder("cleanup-workspace-trash");
     let mut app = blank_app(false);
-    app.open_path(&dir);
+    app.open_folder_now(&dir);
     let root = app.editor.workspace.as_ref().unwrap().root.clone();
     let image = root.join("unused.png");
     let trashed = root.join(".trash/unused.png");
@@ -216,7 +212,7 @@ fn cleanup_only_trashes_images_in_the_scanned_workspace() {
     std::fs::write(root.join("orphan.png"), b"local").unwrap();
 
     let mut app = blank_app(false);
-    app.open_path(&root);
+    app.open_folder_now(&root);
     app.open_path(&note);
     for folder in [
         "../shared".to_owned(),
@@ -258,7 +254,7 @@ fn cleanup_protects_pending_utf16_notes_and_both_sides_of_unsaved_replacements()
         std::fs::write(root.join(name), b"image").unwrap();
     }
     let mut app = blank_app(false);
-    app.open_path(&root);
+    app.open_folder_now(&root);
     let index = app.editor.open_pending(&pending);
     app.open_path(&draft);
     app.config.auto_save = Some(plinth_config::AutoSave::Off);
@@ -282,7 +278,7 @@ fn cleanup_rechecks_late_references_and_cancels_on_incomplete_notes() {
     let note = root.join("索引.md");
     std::fs::write(&note, "![旧版](入口%20甲.png)").unwrap();
     let mut app = blank_app(false);
-    app.open_path(&root);
+    app.open_folder_now(&root);
     app.trash = |_| panic!("stale or incomplete scan must not trash files");
     let (scope, unused) = app.find_unused_images().unwrap();
     assert_eq!(unused, [scope.join("新图.png")]);
@@ -309,7 +305,7 @@ fn cleanup_keeps_picked_images_in_untitled_notes_and_rejects_same_path_replaceme
     std::fs::write(&draft, b"draft").unwrap();
     std::fs::write(&other, b"before").unwrap();
     let mut app = blank_app(false);
-    app.open_path(&root);
+    app.open_folder_now(&root);
     app.editor.new_untitled_note();
     app.insert_picked_file(&draft);
     assert!(app.editor.active().unwrap().path.is_none());
@@ -338,7 +334,7 @@ fn insertion_and_cleanup_distinguish_html_entity_filenames() {
     let note = root.join("ref.md");
     std::fs::write(&note, "![legacy](AT&amp;T.png)").unwrap();
     let mut app = blank_app(false);
-    app.open_path(&root);
+    app.open_folder_now(&root);
     assert!(app.find_unused_images().unwrap().1.is_empty());
     let snippet = plinth_editor::paste::markdown_links(Some(&root), Some(&root), &[literal]);
     assert!(snippet.text.ends_with("(AT%26amp;T.png)"));
@@ -379,7 +375,7 @@ fn cleanup_skips_images_in_shared_attachment_directories() {
     app.state.recent.push(ws_b.clone());
     app.state.recent.push(ws_c.clone());
     app.config.markdown_image_folder = Some(ws_a.join("global-assets").to_string_lossy().into());
-    app.open_path(&ws_a);
+    app.open_folder_now(&ws_a);
 
     let (scope, unused) = app.find_unused_images().unwrap();
     assert_eq!(unused, [scope.join("local/orphan.png")]);

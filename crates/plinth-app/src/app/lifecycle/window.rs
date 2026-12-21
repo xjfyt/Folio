@@ -126,17 +126,12 @@ impl App {
         self.place_traffic_lights();
     }
 
-    /// 点击程序坞图标重新显示关掉的窗口（`UserEvent::Reopen`）：关掉时开着目录的，重新打开该目录，
-    /// 标签和未保存的内容都恢复；目录已不存在或开在别的窗口里时只显示开始页。
+    /// 点击程序坞图标时重新显示窗口，不重新挂载旧目录。
     pub(in crate::app) fn reopen_window(&mut self) {
-        let folder = self.window.reopen_folder.take();
         self.show_window();
-        if let Some(folder) = folder
-            && self.editor.root().is_none()
-            && plinth_backend::fs::is_dir(&folder)
-        {
-            self.switch_folder(&folder);
-        }
+        self.ensure_default_home_tab();
+        self.relayout();
+        self.request_redraw();
     }
 
     /// 隐藏窗口（macOS 上关闭窗口时）：应用留在程序坞中，点击图标时由 [`App::show_window`]
@@ -158,38 +153,14 @@ impl App {
             .any(|doc| doc.path.as_deref() == Some(canonical))
     }
 
-    /// 打开 `targets` 里的文件（目录跳过：已经是本窗口的目录），`文件:行:列` 跳到该位置，再把
-    /// 窗口切到前台。
+    /// 文件交给编辑器，目录只交给侧栏。打开后切到前台。
     pub(crate) fn open_files(&mut self, targets: &[crate::cli::Target]) {
-        if !targets.iter().any(|t| self.is_folder(&t.path))
-            && let Some(first_file) = targets.first().map(|t| t.path.as_path())
-        {
-            let canon = plinth_config::files::canonicalize(first_file)
-                .unwrap_or_else(|_| first_file.to_path_buf());
-            if self
-                .editor
-                .root()
-                .is_none_or(|root| !canon.starts_with(root))
-                && !self.has_open_document(&canon)
-                && let Some(ws_root) = self.state.recorded_workspace_for(first_file)
-                && self.writing_workspace()
-                && self
-                    .link
-                    .shared
-                    .window_with(&ws_root, self.link.key)
-                    .is_none()
-                && self.switch_folder_for(&ws_root, targets)
-            {
-                self.raise();
-                return;
-            }
-        }
-        let mut opened_file = false;
+        let mut folder = None;
         for target in targets {
             if self.is_folder(&target.path) {
+                folder.get_or_insert(&target.path);
                 continue;
             }
-            opened_file = true;
             // 从窗口外打开的文件总在新标签里打开，不替换正在看的文件。
             if self.writing_workspace() {
                 self.open_file_with(&target.path, false, true);
@@ -211,11 +182,11 @@ impl App {
                 self.jump_to_with_pulse(line, target.col.unwrap_or(0), 0);
             }
         }
-        if self.state.sidebar_outline {
+        self.ensure_default_home_tab();
+        if let Some(folder) = folder {
+            self.browse_folder(folder.to_owned());
+        } else if self.state.sidebar_outline {
             self.restore_sidebar_view();
-        }
-        if !opened_file && self.editor.workspace.is_none() && self.panels.sidebar.visible {
-            self.set_sidebar(false);
         }
         self.raise();
     }
@@ -441,12 +412,10 @@ impl App {
 
     /// 当前生效的状态栏显示模式（隐藏 / 底部通栏 / 悬浮胶囊）。
     pub(crate) fn status_bar_mode(&self) -> plinth_config::StatusBarMode {
-        if self.window.standalone_doc {
-            return if self.window.standalone_status_bar {
-                plinth_config::StatusBarMode::Floating
-            } else {
-                plinth_config::StatusBarMode::Hidden
-            };
+        if self.window.standalone_doc
+            && let Some(mode) = self.window.standalone_status_bar
+        {
+            return mode;
         }
         #[cfg(test)]
         if self.panels.sidebar.legacy_chrome && self.config.status_bar_mode.is_none() {
@@ -466,14 +435,7 @@ impl App {
                 plinth_config::StatusBarMode::Hidden
             };
         }
-        if matches!(
-            self.effective_layout_preset(),
-            plinth_config::LayoutPreset::Workbench
-        ) {
-            plinth_config::StatusBarMode::Floating
-        } else {
-            plinth_config::StatusBarMode::Hidden
-        }
+        plinth_config::StatusBarMode::default()
     }
 
     /// 是否显示底部状态栏（`Bar` 或 `Floating` 任一非隐藏模式）。
@@ -481,9 +443,16 @@ impl App {
         self.status_bar_mode() != plinth_config::StatusBarMode::Hidden
     }
 
-    /// 配置是否允许显示左上角主菜单按钮（`ui.menuButton`，默认显示）。
+    /// 已明确隐藏按钮的旧配置升级后仍只通过 Alt 呼出菜单。
+    pub(crate) fn menu_bar_enabled(&self) -> bool {
+        self.config
+            .ui_menu_bar
+            .unwrap_or(self.config.ui_menu_button != Some(false))
+    }
+
+    /// 平铺菜单栏收起后保留原来的按钮和 Alt 快捷键。
     pub(crate) fn app_menu_button_shown(&self) -> bool {
-        self.config.ui_menu_button != Some(false)
+        !self.menu_bar_enabled() && self.config.ui_menu_button != Some(false)
     }
 
     /// 返回从本窗口打开的新窗口的位置（外框左上角，物理像素）和本窗口的缩放比例：比本窗口往
@@ -615,7 +584,7 @@ impl App {
     /// 重新显示隐藏的窗口，并让它成为前台窗口；窗口没有隐藏时不做任何事。
     ///
     /// 先在隐藏的窗口上画好一帧（开始页）再显示，不会先显示关闭前的画面。
-    pub(in crate::app) fn show_window(&mut self) {
+    pub(crate) fn show_window(&mut self) {
         if !self.window.hidden {
             return;
         }
@@ -624,21 +593,8 @@ impl App {
         // macOS 可复用最后一个已关闭的窗口。回到开始页时不再沿用上篇文档的独立模式。
         if self.is_start_home() {
             self.leave_standalone_doc();
-        }
-        if self.editor.root().is_none()
-            && self.editor.documents.is_empty()
-            && self.config.effective_startup_behavior()
-                == plinth_config::StartupBehavior::RestoreFilesAndFolders
-            && let Some(session) = self.state.folderless_session.clone()
-        {
-            let restored = crate::app::restore_tabs_with(
-                &mut self.editor,
-                Some(&session),
-                self.backup.root.as_deref(),
-                true,
-            );
-            self.adopt_restored(restored);
-            self.load_active_in_background();
+            #[cfg(not(target_arch = "wasm32"))]
+            self.restore_sidebar_for_window();
         }
         self.restore_hidden_frame();
         // 关着时系统当它看不见；显示之前先画好一帧，不等 `Occluded(false)`。
@@ -691,10 +647,10 @@ pub struct WindowState {
     #[cfg(target_os = "macos")]
     pub(in crate::app) vibrancy: crate::macos::SidebarVibrancy,
     pub(in crate::app) always_on_top: bool,
-    /// 是否为双击单篇文档打开的纯净独立文档窗口（默认隐藏侧栏、标签栏与状态栏）。
+    /// 是否为双击单篇文档打开的纯净独立文档窗口（默认隐藏侧栏和标签栏）。
     pub(crate) standalone_doc: bool,
     /// 纯净独立文档窗口内按当前窗口临时开关底部状态栏（不写入全局配置）。
-    pub(crate) standalone_status_bar: bool,
+    pub(crate) standalone_status_bar: Option<plinth_config::StatusBarMode>,
     /// 是否由应用绘制标题栏和窗口按钮（见 `lifecycle::title_bar`）。
     pub(crate) controls: bool,
     /// 非 macOS 桌面端是否显示左上角主菜单按钮并响应单按 `Alt` 呼出。
@@ -732,7 +688,7 @@ impl Default for WindowState {
             vibrancy: Default::default(),
             always_on_top: false,
             standalone_doc: false,
-            standalone_status_bar: false,
+            standalone_status_bar: None,
             controls: false,
             app_menu: false,
             focused: true,

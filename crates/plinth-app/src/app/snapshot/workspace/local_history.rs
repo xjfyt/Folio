@@ -26,7 +26,7 @@ fn local_version_history_records_on_save_and_restores_with_undo() {
     assert!(!app.overlays.picker.open);
 
     // Open saved file and record two distinct saved revisions.
-    app.open_path(&dir);
+    app.open_folder_now(&dir);
     app.open_path(&file);
     assert!(app.desktop_menu_state(Action::LocalHistory).enabled);
     app.config.status_bar = Some(false);

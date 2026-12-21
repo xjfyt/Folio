@@ -83,10 +83,21 @@ impl App {
         };
         // ⌘P 面板高度随结果数变化：至少一行（显示「正在整理文件…」「没有匹配」），最多
         // `PICKER_MAX_ROWS` 行，且不能延伸到状态栏。
+        let menu_height = if self.window.app_menu && self.menu_bar_enabled() {
+            (self.fonts.ui + 10.0).ceil().max(24.0)
+        } else {
+            0.0
+        };
         let picker_list_height = if self.overlays.picker.open {
             let row_height = self.compact_picker_row_height();
-            let room =
-                (h - status_height - TOP_BAR_END - BAR_HEIGHT - 2.0 * PICKER_PAD - 16.0).max(0.0);
+            let room = (h
+                - status_height
+                - TOP_BAR_END
+                - menu_height
+                - BAR_HEIGHT
+                - 2.0 * PICKER_PAD
+                - 16.0)
+                .max(0.0);
             let most = ((room / row_height).floor() as usize).clamp(1, PICKER_MAX_ROWS);
             self.overlays.picker.hits.len().clamp(1, most) as f32 * row_height
         } else {
@@ -117,7 +128,11 @@ impl App {
             // 在查询展开比例之前就固定开关位置，让热区与绘制使用同一坐标。
             self.layout.sidebar_button.x = fixed_x;
             let auto_hide = self.closed_header_tools_auto_hide();
-            let share = self.closed_header_tools_share();
+            let share = if self.sidebar_button_shown() {
+                self.closed_header_tools_share()
+            } else {
+                0.0
+            };
             let tabs_inset = if self.tab_strip_shown() { 0.0 } else { 8.0 };
             let l = &mut self.layout;
             l.sidebar_button.y = ISLAND_MARGIN + (TOP_BAR - BUTTON) / 2.0;
@@ -132,6 +147,7 @@ impl App {
             l.tabs.w = (right - l.tabs.x).max(0.0);
         }
         self.place_writing_card(shown);
+        self.place_menu_bar(menu_height);
         // 差异标签：查找条放在差异的标题栏下面，不盖住标题栏右端的按钮。
         if self.layout.search.h > 0.0 && self.editor.active().is_some_and(|d| d.diff.is_some()) {
             self.layout.search.y += crate::app::diff::DIFF_HEADER;
@@ -176,8 +192,18 @@ impl App {
         {
             if self.writing_workspace() {
                 let sheet_x = CARD_MARGIN;
-                let sheet_top = self.layout.top_bar.bottom().max(TOP_BAR_END) + 4.0;
-                let sheet_bottom = (h - 12.0).max(sheet_top + 120.0).min(h - 4.0);
+                let sheet_top = self
+                    .layout
+                    .top_bar
+                    .bottom()
+                    .max(TOP_BAR_END)
+                    .max(self.layout.menu_bar.bottom())
+                    + 4.0;
+                // 窄窗侧栏不能遮挡底栏的收起按钮。
+                let sheet_bottom = (h - 12.0)
+                    .max(sheet_top + 120.0)
+                    .min(h - 4.0)
+                    .min(self.layout.status.y);
                 // 浮动侧栏不占正文宽度，可以沿用用户设置的侧栏宽度。
                 let sheet_w = panel.round().min((w - sheet_x * 2.0).max(0.0));
                 let sheet_h = (sheet_bottom - sheet_top).max(0.0);
@@ -303,7 +329,11 @@ impl App {
         };
         let right_inset = if !outer_tabs && tabbed { 6.0 } else { 8.0 };
         let auto_hide = self.closed_header_tools_auto_hide();
-        let share = self.closed_header_tools_share();
+        let share = if self.sidebar_button_shown() {
+            self.closed_header_tools_share()
+        } else {
+            0.0
+        };
         let mut tabs_x = if auto_hide {
             self.layout.sidebar_button.x
         } else {
@@ -319,6 +349,40 @@ impl App {
             (top_bar.right() - right_inset - tabs_x).max(0.0),
             top_bar.h,
         );
+    }
+
+    /// 在标题栏和文档之间插入整行菜单，不改变窗口按钮、标签栏或状态栏的坐标。
+    fn place_menu_bar(&mut self, height: f32) {
+        if height <= 0.0 {
+            return;
+        }
+        let l = &mut self.layout;
+        let top = l.top_bar.bottom().max(TOP_BAR_END);
+        l.menu_bar = Rect::new(0.0, top, l.window.w, height);
+        let bottom = l.menu_bar.bottom();
+        let shift = bottom - l.editor.y;
+        for rect in [
+            &mut l.editor,
+            &mut l.gutter,
+            &mut l.text,
+            &mut l.sidebar,
+            &mut l.splitter,
+        ] {
+            rect.h = (rect.bottom() - bottom).max(0.0);
+            rect.y = bottom;
+        }
+        if l.card.h > 0.0 && l.card.y >= top {
+            l.card.y += height;
+            l.card.h = (l.card.h - height).max(0.0);
+        }
+        l.sidebar_header.y = bottom;
+        l.tree.h = (l.tree.bottom() - l.sidebar_header.bottom()).max(0.0);
+        l.tree.y = l.sidebar_header.bottom();
+        for rect in [&mut l.search, &mut l.picker] {
+            if rect.h > 0.0 {
+                rect.y += shift;
+            }
+        }
     }
 
     /// 非 macOS 桌面端在顶栏左上角放置主菜单按钮（`☰`），并将侧栏开关和标签栏让到其右侧。

@@ -21,7 +21,7 @@ fn scrolling_fades_rows_without_painting_bands_on_sidebar_glass() {
     let mut app = blank_app(false);
     app.panels.sidebar.legacy_chrome = false;
     app.config.ui_animations = Some(false);
-    app.open_path(&root);
+    app.open_folder_now(&root);
     app.set_sidebar(true);
     app.window.vibrancy = SidebarVibrancy::Simulated;
     app.panels.tree.scroll = 180.0;
