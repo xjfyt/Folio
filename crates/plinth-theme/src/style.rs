@@ -230,7 +230,7 @@ pub struct DocColors {
     pub alerts: [Option<Rgba>; 5],
 }
 
-/// Markdown 排版参数。默认值复现内置主题。
+/// Markdown 排版参数。默认值供引擎与未指定样式的主题包使用。
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub struct TypesetStyle {
     /// 正文字号（逻辑像素）；空值保留跟随应用字号的行为。
@@ -296,7 +296,7 @@ pub struct TypesetStyle {
 }
 
 impl TypesetStyle {
-    /// 内置主题的排版参数。
+    /// 排版引擎的基础参数，保留既有主题包的缺省值。
     pub const BUILTIN: Self = Self {
         font_size: None,
         line_height: 1.5,
@@ -398,6 +398,29 @@ pub struct Theme {
 
 impl Default for Theme {
     fn default() -> Self {
+        let title = |scale, line_height, rule| HeadingStyle {
+            line_height,
+            weight: Some(700),
+            margin_top: Some(1.0),
+            margin_bottom: Some(1.0),
+            ..heading(scale, rule)
+        };
+        let style = TypesetStyle {
+            font_size: Some(16.0),
+            line_height: 1.6,
+            paragraph_gap: 0.8,
+            content_width: Some(800),
+            headings: [
+                title(2.25, 1.2, HeadingRule::Below),
+                title(1.75, 1.225, HeadingRule::Below),
+                title(1.5, 1.43, HeadingRule::None),
+                title(1.25, 1.4, HeadingRule::None),
+                title(1.0, 1.4, HeadingRule::None),
+                title(1.0, 1.4, HeadingRule::None),
+            ],
+            list_gap: Some(0.36),
+            ..TypesetStyle::BUILTIN
+        };
         let variant = |palette| ThemeVariant {
             has_inks: false,
             overrides: None,
@@ -407,7 +430,7 @@ impl Default for Theme {
             tree_selected_text: None,
             palette,
             colors: DocColors::default(),
-            style: TypesetStyle::BUILTIN,
+            style,
         };
         Self {
             meta: ThemeMeta {

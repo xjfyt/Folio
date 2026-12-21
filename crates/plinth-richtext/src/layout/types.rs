@@ -20,10 +20,10 @@ pub const NARROW_WIDTH: f32 = 600.0;
 pub const MAX_WIDTH: f32 = 720.0;
 /// 「较宽」给表格和双语长段留出空间，保留两侧页边距。
 pub const WIDE_WIDTH: f32 = 1040.0;
-/// 区域不窄于 600 逻辑像素时文档四周的留白（逻辑像素，经验值）。
-pub const PAD: f32 = 32.0;
-/// 窄的时候（分栏，区域宽不足 600 逻辑像素）两边的留白（逻辑像素，经验值）。
-pub const PAD_NARROW: f32 = 20.0;
+/// 区域不窄于 600 逻辑像素时文档上下的留白。
+pub const PAD: f32 = 50.0;
+/// 窄分栏中略微收紧文档上下的留白。
+pub const PAD_NARROW: f32 = 40.0;
 /// Wide viewport (`>= 720px`) horizontal left/right margin for Markdown documents.
 pub const PAD_X: f32 = 48.0;
 /// Medium viewport (`540..720px`) horizontal left/right margin.

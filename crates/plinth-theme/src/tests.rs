@@ -253,6 +253,35 @@ fn rejects_excessive_package_depth_and_entry_counts() {
 }
 
 #[test]
+fn default_document_typography_keeps_theme_package_fallbacks_independent() {
+    let theme = Theme::default();
+    for dark in [false, true] {
+        let style = theme.variant(dark).unwrap().style;
+        let size = style.font_size.unwrap();
+        assert_eq!(
+            (size, style.line_height, style.content_width),
+            (16.0, 1.6, Some(800))
+        );
+        assert_eq!(style.list_gap, Some(0.36));
+        for (heading, px) in style.headings.iter().zip([36.0, 28.0]) {
+            assert_eq!(heading.scale * size, px);
+            assert_eq!(heading.rule, HeadingRule::Below);
+        }
+        assert!(
+            style.headings[2..]
+                .iter()
+                .all(|h| h.rule == HeadingRule::None)
+        );
+    }
+
+    let package = resolve_theme(parse_manifest(MINIMAL).unwrap()).unwrap();
+    let style = package.variant(false).unwrap().style;
+    assert_eq!(style.line_height, 1.5);
+    assert_eq!(style.content_width, Some(720));
+    assert_eq!(style.headings[0].rule, HeadingRule::None);
+}
+
+#[test]
 fn all_builtin_themes_pass_wcag_aaa_body_and_validation() {
     let themes = builtin_themes();
     assert_eq!(

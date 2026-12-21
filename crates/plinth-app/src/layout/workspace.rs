@@ -19,6 +19,7 @@ impl ReadingColumn {
     pub(crate) fn compute(area: Rect, max_width: f32, padding: Option<u8>) -> Self {
         use plinth_richtext::{PAD, PAD_NARROW, horizontal_pad};
         const NARROW_VIEWPORT: f32 = 600.0;
+        const DEFAULT_SIDE_PADDING: f32 = 30.0;
         const MAX_PADDING_RATIO: f32 = 0.12;
         let (padding_x, padding_y) = if let Some(px) = padding {
             let pad = f32::from(px).min((area.w * MAX_PADDING_RATIO).floor().max(0.0));
@@ -30,7 +31,7 @@ impl ReadingColumn {
             (pad_x, pad)
         } else {
             (
-                horizontal_pad(area.w),
+                horizontal_pad(area.w).min(DEFAULT_SIDE_PADDING),
                 if area.w >= NARROW_VIEWPORT {
                     PAD
                 } else {
@@ -53,14 +54,18 @@ impl ReadingColumn {
 fn reading_column_respects_breakpoints_and_caps_theme_padding() {
     let column = |w, pad| ReadingColumn::compute(Rect::new(50.0, 0.0, w, 800.0), 720.0, pad);
     for (width, x, y) in [
-        (539.0, 24.0, 20.0),
-        (540.0, 36.0, 20.0),
-        (600.0, 36.0, 32.0),
-        (720.0, 48.0, 32.0),
+        (539.0, 24.0, 40.0),
+        (540.0, 30.0, 40.0),
+        (600.0, 30.0, 50.0),
+        (720.0, 30.0, 50.0),
     ] {
         let c = column(width, None);
         assert_eq!((c.padding_x, c.padding_y), (x, y));
     }
+    let centered = ReadingColumn::compute(Rect::new(50.0, 0.0, 1000.0, 800.0), 800.0, None);
+    assert_eq!((centered.left, centered.width), (150.0, 800.0));
+    let themed = column(650.0, Some(48));
+    assert_eq!((themed.padding_x, themed.padding_y), (36.0, 48.0));
     let narrow = column(250.0, Some(96));
     assert_eq!(
         (narrow.left, narrow.width, narrow.padding_y),
