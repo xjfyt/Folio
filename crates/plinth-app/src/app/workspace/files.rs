@@ -305,41 +305,32 @@ impl App {
         let writing = self.writing_workspace();
         if writing {
             self.auto_save_active();
-            let canonical = plinth_editor::canonical_path(path);
-            let already_in_pane = self
-                .editor
-                .tabs()
-                .iter()
-                .any(|doc| doc.path.as_deref() == Some(canonical.as_path()));
-            let replaceable = (!force_new_tab)
+            // 外部打开、拖入和“新标签中打开”也应接管尚未输入的空白页。
+            let replaceable = (!force_new_tab || self.document_sidebar())
                 .then(|| self.replaceable_active_tab())
-                .flatten();
-            let placeholder_to_drop = (!force_new_tab && already_in_pane)
-                .then(|| {
-                    self.editor
-                        .active
-                        .filter(|&i| i < self.editor.tab_count())
-                        .and_then(|i| {
-                            let doc = &self.editor.documents[i];
-                            matches!(doc.reading, Some(plinth_editor::Reading::NewTab))
-                                .then_some(doc.id)
-                        })
-                })
                 .flatten();
             self.preview_tab = None;
             let count = self.editor.tab_count();
             let index = self.editor.open_tab(path);
-            let id = self.editor.documents[index].id;
-            if already_in_pane {
-                if let Some(drop_id) = placeholder_to_drop
-                    && drop_id != id
+            if let Some((old, id)) = replaceable {
+                if self.editor.tab_count() > count {
+                    self.replace_preview_tab(old, index);
+                } else if self.editor.documents[index].id != id
+                    && (self.document_sidebar()
+                        || self.editor.documents[old].reading
+                            == Some(plinth_editor::Reading::NewTab))
                 {
-                    self.discard_tab(drop_id);
+                    self.discard_tab(id);
                 }
-            } else if let Some((old_idx, _)) = replaceable
-                && self.editor.tab_count() > count
+            }
+            // A file opened from elsewhere should be reachable in the sidebar.
+            // Keep a folder listing only while navigating files it actually shows.
+            if let Some(folder) = &self.panels.sidebar.browser
+                && let Some(active) = self.editor.active().and_then(|doc| doc.path.as_deref())
+                && !folder.entries.iter().any(|entry| entry.path == active)
             {
-                self.replace_preview_tab(old_idx, index);
+                self.panels.sidebar.browser = None;
+                self.panels.tree.scroll = 0.0;
             }
             self.load_active_in_background();
             self.make_room_for_editor();
@@ -429,16 +420,40 @@ impl App {
         true
     }
 
-    /// 返回当前窗格中可在原地导航替换的活动标签（下标、文档编号）：开始页
-    /// 或无未保存修改的文档。
+    /// 仅未曾输入的空白文稿可复用。撤销到空白的文稿仍有可重做的内容。
+    fn pristine_note(&self, doc: &plinth_editor::Document) -> bool {
+        doc.path.is_none()
+            && doc.title.is_none()
+            && doc.reading.is_none()
+            && doc.preview_kind() == Some(plinth_editor::PreviewKind::Markdown)
+            && !doc.is_pinned()
+            && !doc.is_dirty()
+            && !doc.history.has_changes()
+            && !self.saving(doc.id)
+            && doc.text().end_pos() == 0
+    }
+
+    pub(super) fn pristine_document_tab(&self) -> bool {
+        self.document_sidebar()
+            && self
+                .editor
+                .active()
+                .is_some_and(|doc| self.pristine_note(doc))
+    }
+
+    /// 文稿窗口保留所有已打开的文件。目录工作区沿用原地导航规则。
     pub(in crate::app) fn replaceable_active_tab(&self) -> Option<(usize, DocumentId)> {
         let index = self
             .editor
             .active
             .filter(|&i| i < self.editor.tab_count())?;
         let doc = &self.editor.documents[index];
-        let replaceable = !doc.is_pinned()
-            && (matches!(doc.reading, Some(plinth_editor::Reading::NewTab)) || !doc.is_dirty());
+        let replaceable = if self.document_sidebar() {
+            self.pristine_document_tab()
+        } else {
+            !doc.is_pinned()
+                && (matches!(doc.reading, Some(plinth_editor::Reading::NewTab)) || !doc.is_dirty())
+        };
         replaceable.then_some((index, doc.id))
     }
 
@@ -841,13 +856,7 @@ impl App {
         let replaceable = replace_here
             .then(|| self.replaceable_active_tab())
             .flatten();
-        let count = self.editor.tab_count();
-        let index = self.editor.new_untitled_note();
-        if let Some((old_idx, _)) = replaceable
-            && self.editor.tab_count() > count
-        {
-            self.replace_preview_tab(old_idx, index);
-        }
+        self.prepare_untitled_note(replaceable);
         if self.config.markdown_new_doc_default_h1 == Some(true)
             && self.active_is_markdown()
             && self
@@ -866,6 +875,26 @@ impl App {
         self.request_redraw();
     }
 
+    /// 工具栏加号、快捷键及文本拖放共用当前窗格中的空白页。
+    fn prepare_untitled_note(&mut self, replaceable: Option<(usize, DocumentId)>) {
+        if self.document_sidebar()
+            && let Some(index) = self
+                .editor
+                .tabs()
+                .iter()
+                .position(|doc| self.pristine_note(doc))
+        {
+            if self.editor.active != Some(index) {
+                self.activate_tab(index);
+            }
+            return;
+        }
+        let index = self.editor.new_untitled_note();
+        if let Some((old_idx, _)) = replaceable {
+            self.replace_preview_tab(old_idx, index);
+        }
+    }
+
     /// 用选区或拖入的文本新建未命名笔记。
     pub(in crate::app) fn new_file_with_text(&mut self, content: &str) {
         self.auto_save_active();
@@ -873,13 +902,7 @@ impl App {
             .writing_workspace()
             .then(|| self.replaceable_active_tab())
             .flatten();
-        let count = self.editor.tab_count();
-        let index = self.editor.new_untitled_note();
-        if let Some((old_idx, _)) = replaceable
-            && self.editor.tab_count() > count
-        {
-            self.replace_preview_tab(old_idx, index);
-        }
+        self.prepare_untitled_note(replaceable);
         if !content.is_empty() {
             self.run_source_edit(plinth_editor::Command::Insert(content.to_owned()));
             if let Some(doc) = self.editor.active_mut() {
@@ -1046,16 +1069,11 @@ impl App {
 
     /// 新标签是可直接输入的 Markdown 文稿。旧目录会话仍保留其原有的快捷入口。
     pub(in crate::app) fn new_tab(&mut self) {
-        self.auto_save_active();
         if self.writing_workspace() && self.editor.root().is_none() {
-            self.editor.new_untitled_note();
-            self.focus = Focus::Editor;
-            self.relayout();
-            self.start_live_editing();
-            self.reset_blink();
-            self.request_redraw();
+            self.new_file();
             return;
         }
+        self.auto_save_active();
         self.editor.new_empty_tab(t!("workspace-new-tab"));
         self.focus = Focus::Editor;
         self.relayout();

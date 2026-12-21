@@ -382,8 +382,13 @@ impl App {
             // 对话框有自己的消息循环，在后台线程上等待关闭，事件循环正常运行。
             std::thread::spawn(move || {
                 let path = match &kind {
-                    Pick::Open
-                    | Pick::PluginPackage { folder: false, .. }
+                    Pick::Open => {
+                        for path in dialog.pick_files().unwrap_or_default() {
+                            let _ = proxy.send_event(UserEvent::Picked(Pick::Open, Some(path)));
+                        }
+                        return;
+                    }
+                    Pick::PluginPackage { folder: false, .. }
                     | Pick::InstallTheme
                     | Pick::ImportFonts
                     | Pick::InsertImage(_)

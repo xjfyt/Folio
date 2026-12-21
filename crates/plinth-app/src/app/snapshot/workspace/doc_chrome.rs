@@ -246,7 +246,7 @@ fn standalone_window_stays_minimal_until_reused() {
     assert!(app.run_action(Action::ShowFiles));
     paint(&mut app);
     assert!(app.sidebar_button_shown());
-    assert!(app.panels.sidebar.navigation.open_folder.h > 0.0);
+    assert!(app.panels.sidebar.navigation.open_file.h > 0.0);
 }
 
 #[test]

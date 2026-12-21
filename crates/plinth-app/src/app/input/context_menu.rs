@@ -1045,8 +1045,6 @@ pub enum MenuTarget {
     ReopenEncoding(DocumentId),
     /// 命令/文件菜单触发：按指定编码保存文档。
     SaveEncoding(DocumentId),
-    /// 无工作区侧栏「最近打开」的一行右键菜单。
-    RecentFolder(usize),
     /// 设置页「常用文件夹与同步」的一行右键菜单。
     #[cfg_attr(target_arch = "wasm32", allow(dead_code))]
     SyncFolder(usize),

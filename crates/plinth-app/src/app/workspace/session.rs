@@ -618,7 +618,7 @@ impl App {
     /// 跳转列表。没有状态文件（测试、测量）时不做任何事，其他平台没有对应的入口。
     pub(in crate::app) fn sync_system_recents(&self) {
         #[cfg(any(target_os = "macos", windows))]
-        let (folders, files) = (&self.state.recent, &self.state.recent_files);
+        let (folders, files) = (self.recent_folders(), &self.state.recent_files);
         #[cfg(target_os = "macos")]
         if self.store.state_path.is_some() {
             let exists = |path: &Path| plinth_backend::fs::exists(path);

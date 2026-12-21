@@ -42,7 +42,10 @@ fn document_sidebar_starts_open_remembers_collapse_and_accepts_an_empty_draft() 
     let (files, outline) = (tabs[0].0, tabs[1].0);
     assert!(files.right() <= outline.x);
     assert!(outline.y >= app.layout.menu_bar.bottom());
-    assert!(files.bottom() <= app.panels.sidebar.navigation.open_folder.y);
+    let nav = &app.panels.sidebar.navigation;
+    assert!(files.bottom() <= nav.open_tabs[0].0.y);
+    assert_eq!(nav.open_folder, Rect::default());
+    assert!(nav.open_file.h > 0.0);
 
     click(&mut app, (outline.x + 10.0, outline.y + 10.0));
     shoot(&mut app, "document-sidebar-outline");
@@ -583,4 +586,97 @@ fn crossing_the_rail_does_not_capture_a_checkbox_click() {
     click(&mut app, pos);
     assert_ne!(app.editor.active().unwrap().selection.head, head);
     let _ = std::fs::remove_dir_all(dir);
+}
+
+#[test]
+fn document_sidebar_lists_only_open_files_and_confirms_a_dirty_close() {
+    let root = plinth_config::files::canonicalize(sample_folder("open-documents")).unwrap();
+    let mut app = blank_app(false);
+    app.panels.sidebar.legacy_chrome = false;
+    app.window.app_menu = true;
+    app.window.controls = true;
+    app.config.auto_save = Some(plinth_config::AutoSave::Off);
+    app.state.recent = vec![root.clone()];
+    app.restore_panel_width();
+    app.restore_sidebar_for_window();
+    app.ensure_default_home_tab();
+    let content = r#"# 山间手记
+
+清晨推开窗，雾正沿着山脊慢慢散去。沿溪向北走一段，能听见水声，也能闻到雨后松针的气味。
+
+## 林间小路
+
+从木桥出发，到山顶的茶园大约需要 **四十分钟**。沿途有几个适合停下来的地方。
+
+- 石桥旁的浅滩，水清得能看见河床上的细沙
+- 松林尽头的长椅，正好能望见远处的村庄
+- 山顶的茶室，午后才有阳光落进来
+
+> 记得带上速写本。山里的光线变得很快。
+
+## 随身清单
+
+| 物品 | 数量 | 备注 |
+| --- | --- | --- |
+| 速写本 | 1 本 | 空白内页 |
+| 铅笔 | 2 支 | HB 和 2B |
+
+```python
+for place in ["石桥", "松林", "茶园"]:
+    print(place)
+```
+"#;
+    for name in ["出行计划.md", "读书笔记.md", "山间手记.md"] {
+        let file = root.join(name);
+        std::fs::write(&file, content).unwrap();
+        app.open_path(&file);
+    }
+    app.set_preview_mode(plinth_editor::PreviewMode::Preview);
+    settle(&mut app);
+    app.track_words();
+    app.poll_words();
+    shoot(&mut app, "document-files");
+    let nav = &app.panels.sidebar.navigation;
+    assert!(app.panels.sidebar.browser.is_none());
+    assert_eq!(nav.open_folder, Rect::default());
+    assert_eq!(nav.open_tabs.len(), 3);
+    assert!(nav.open_file.y >= nav.open_tabs[2].0.bottom());
+    let row = nav.open_tabs[0].0;
+    press(&mut app, row);
+    assert_eq!(app.editor.active().unwrap().name(), "出行计划.md");
+    app.run(Command::Insert("待保存".into()));
+    app.finish_live_edit();
+    let draft = app.editor.active().unwrap().id;
+    paint(&mut app);
+    let close = crate::app::workspace::notebook::Navigation::close_button(row);
+    press(&mut app, close);
+    assert_eq!(app.closing.prompt.as_ref().unwrap().dirty, [draft]);
+    app.answer_save_prompt(SaveChoice::Cancel);
+    assert!(app.editor.document(draft).unwrap().is_dirty());
+    assert_eq!(
+        std::fs::read(root.join("出行计划.md")).unwrap(),
+        content.as_bytes()
+    );
+}
+
+#[test]
+fn document_sidebar_scrolls_beyond_six_files_and_keeps_manual_scroll() {
+    let root = plinth_config::files::canonicalize(sample_folder("scroll-documents")).unwrap();
+    let mut app = blank_app(false);
+    app.panels.sidebar.legacy_chrome = false;
+    app.restore_sidebar_for_window();
+    for index in 0..10 {
+        let file = root.join(format!("file-{index}.md"));
+        std::fs::write(&file, "# Sample").unwrap();
+        app.open_path(&file);
+    }
+    paint(&mut app);
+    app.layout.sidebar.h = 220.0;
+    app.place_notebook_sidebar();
+    assert_eq!(app.panels.sidebar.navigation.open_tabs.last().unwrap().1, 9);
+    assert!(app.panels.tree.scroll > 0.0);
+    app.panels.tree.scroll = 0.0;
+    app.place_notebook_sidebar();
+    assert_eq!(app.panels.sidebar.navigation.open_tabs[0].1, 0);
+    assert_eq!(app.panels.tree.scroll, 0.0);
 }

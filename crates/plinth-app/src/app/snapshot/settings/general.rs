@@ -95,23 +95,23 @@ fn external_file_open_choice_and_plan_route_correctly() {
 
     assert_eq!(
         app.settings_popup_label(Setting::ExternalFileOpen),
-        t!("settings-external-file-open-new-window")
+        t!("settings-external-file-open-new-tab")
     );
     click_part(&mut app, SettingsPart::Action(Setting::ExternalFileOpen));
     assert_eq!(
         app.overlays.context_menu.as_ref().map(|m| &m.target),
         Some(&MenuTarget::ExternalFileOpen)
     );
-    assert!(app.menu_checked(MenuCommand::ExternalFileOpen(2)));
+    assert!(app.menu_checked(MenuCommand::ExternalFileOpen(1)));
 
-    app.run_menu_command(MenuCommand::ExternalFileOpen(1));
+    app.run_menu_command(MenuCommand::ExternalFileOpen(2));
     assert_eq!(
         app.config.external_file_open,
-        Some(ExternalFileOpen::NewTab)
+        Some(ExternalFileOpen::NewWindow)
     );
     assert_eq!(
         app.settings_popup_label(Setting::ExternalFileOpen),
-        t!("settings-external-file-open-new-tab")
+        t!("settings-external-file-open-new-window")
     );
 
     // 已经打开的文件重用原文稿，其他文件遵循默认打开方式。
@@ -128,14 +128,14 @@ fn external_file_open_choice_and_plan_route_correctly() {
     plinth.set_active(ws_key);
     plinth.settle_for_test();
 
-    // 默认使用带有常驻侧栏的普通窗口。
+    // 默认在普通窗口中继续打开文稿，同一文稿复用已有标签。
     assert_eq!(
         plinth.external_open_plan_for_test(&[target(&ws_canon.join("inside.md"))]),
         ExternalOpenPlan::ExistingWindow(ws_key)
     );
     assert_eq!(
         plinth.external_open_plan_for_test(&[target(&outside_canon)]),
-        ExternalOpenPlan::NewWindow
+        ExternalOpenPlan::ExistingWindow(ws_key)
     );
     plinth.app(ws_key).config.external_file_open = Some(ExternalFileOpen::Standalone);
     assert_eq!(

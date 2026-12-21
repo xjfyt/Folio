@@ -655,6 +655,11 @@ impl Hover {
                         | workspace::notebook::SidebarTarget::CollapseAll
                         | workspace::notebook::SidebarTarget::TreeMenu
                         | workspace::notebook::SidebarTarget::ViewModeToggle
+                        | workspace::notebook::SidebarTarget::OpenTab(_)
+                        | workspace::notebook::SidebarTarget::CloseTab(_)
+                        | workspace::notebook::SidebarTarget::OpenFile
+                        | workspace::notebook::SidebarTarget::FindFile
+                        | workspace::notebook::SidebarTarget::CloseFolder
                         | workspace::notebook::SidebarTarget::OpenFolder
                         | workspace::notebook::SidebarTarget::RefreshFolder
                         | workspace::notebook::SidebarTarget::ParentFolder

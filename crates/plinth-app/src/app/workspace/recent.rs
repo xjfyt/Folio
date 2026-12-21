@@ -84,8 +84,20 @@ impl App {
             .map(PathBuf::as_path)
     }
 
+    /// 旧版目录记录保留在磁盘上，普通文稿窗口的最近列表只展示文件。
+    pub(crate) fn recent_folders(&self) -> &[PathBuf] {
+        if self.writing_workspace() && self.editor.root().is_none() {
+            &[]
+        } else {
+            &self.state.recent
+        }
+    }
+
     /// 只查内存中的工作区和历史记录，避免绘制最近项目时逐行访问磁盘。
     pub(crate) fn workspace_path_label(&self, parent: &Path) -> String {
+        if self.writing_workspace() && self.editor.root().is_none() {
+            return parent.display().to_string();
+        }
         let registered = self.workspaces.workspaces.iter().map(|w| w.path.as_path());
         let root = self
             .editor
@@ -119,7 +131,7 @@ impl App {
 
     /// 面板中第 `index` 项（`Picker::hits` 的元素）：最近目录之后接着是最近文件。
     pub(crate) fn recent_entry(&self, index: usize) -> Option<Recent<&Path>> {
-        let folders = &self.state.recent;
+        let folders = self.recent_folders();
         match index.checked_sub(folders.len()) {
             None => folders.get(index).map(|f| Recent::Folder(f.as_path())),
             Some(i) => self
@@ -195,7 +207,11 @@ impl App {
     pub(in crate::app) fn folder_picker_refresh(&mut self) {
         let needle = needle(self.overlays.picker.input.text());
         let current = self.editor.root();
-        let count = self.state.recent.len() + self.state.recent_files.len();
+        let count = if self.config.remember_recent_files == Some(false) {
+            0
+        } else {
+            self.recent_folders().len() + self.state.recent_files.len()
+        };
         let mut ranked: Vec<(u8, usize)> = (0..count)
             .filter(
                 |&i| !matches!(self.recent_entry(i), Some(Recent::Folder(f)) if Some(f) == current),
@@ -296,6 +312,9 @@ impl App {
             return;
         };
         let selected = self.overlays.picker.selected;
+        if !entry.0 {
+            self.history.files.retain(|file| *file != entry.1);
+        }
         self.update_state(|state| match entry {
             (true, folder) => state.forget(&folder),
             (false, file) => state.forget_file(&file),

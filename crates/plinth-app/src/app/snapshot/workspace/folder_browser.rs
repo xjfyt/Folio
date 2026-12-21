@@ -54,6 +54,21 @@ fn opening_a_folder_browses_only_the_selected_level_without_mounting_it() {
         Some(root.join("sample.md"))
     );
     assert!(app.editor.workspace.is_none());
+    let close = app.panels.sidebar.navigation.close_folder;
+    press(&mut app, close);
+    assert!(app.panels.sidebar.browser.is_none());
+    assert_eq!(
+        app.editor.active().unwrap().path,
+        Some(root.join("sample.md"))
+    );
+    assert_eq!(app.panels.sidebar.navigation.open_tabs.len(), 1);
+    app.open_path(&root);
+    let other = base.join("other.md");
+    std::fs::write(&other, "# Other").unwrap();
+    app.open_path(&other);
+    paint(&mut app);
+    assert!(app.panels.sidebar.browser.is_none());
+    assert_eq!(app.panels.sidebar.navigation.open_tabs.len(), 2);
     assert!(app.workspaces.workspaces.is_empty());
 }
 

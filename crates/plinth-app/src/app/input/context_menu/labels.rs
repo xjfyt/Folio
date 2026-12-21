@@ -194,7 +194,7 @@ impl App {
             MenuCommand::OpenFiles
                 if matches!(
                     self.overlays.context_menu.as_ref().map(|m| &m.target),
-                    Some(MenuTarget::RecentFolder(_) | MenuTarget::SyncFolder(_))
+                    Some(MenuTarget::SyncFolder(_))
                 ) =>
             {
                 MenuLabel::plain(t!("cmd-open-selected"))
@@ -304,14 +304,6 @@ impl App {
                     },
                     None => MenuLabel::plain(""),
                 }
-            }
-            MenuCommand::OpenRecentInNewWindow(_)
-                if matches!(
-                    self.overlays.context_menu.as_ref().map(|m| &m.target),
-                    Some(MenuTarget::RecentFolder(_))
-                ) =>
-            {
-                MenuLabel::plain(t!("menu-open-in-new-window"))
             }
             MenuCommand::OpenRecentInNewWindow(i) => {
                 let label = self.recent_label(i);

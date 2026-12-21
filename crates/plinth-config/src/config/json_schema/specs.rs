@@ -170,7 +170,7 @@ pub(super) fn section_specs() -> Vec<(&'static str, &'static str, Vec<Spec>)> {
                 ),
                 e(
                     "externalFileOpen",
-                    Some(ExternalFileOpen::NewWindow.name()),
+                    Some(ExternalFileOpen::default().name()),
                     enum_names(&ExternalFileOpen::ALL, ExternalFileOpen::name),
                     "How external files open: standalone, new-tab, or new-window. 外部单文件打开方式。",
                 ),

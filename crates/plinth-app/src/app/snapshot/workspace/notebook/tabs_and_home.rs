@@ -147,7 +147,7 @@ fn start_page_without_workspace_opens_recent_folders_and_new_documents() {
     shoot(&mut app, "start-draft-sidebar");
     let blank = (
         app.layout.sidebar.x + 20.0,
-        app.layout.sidebar.bottom() - 12.0,
+        app.layout.sidebar.bottom() - 46.0,
     );
     click(&mut app, blank);
     assert!(!app.start_page_shown());
@@ -158,7 +158,7 @@ fn start_page_without_workspace_opens_recent_folders_and_new_documents() {
 }
 
 #[test]
-fn start_locations_and_single_file_sidebar_use_the_same_workspace_paths() {
+fn quick_open_in_document_windows_lists_files_without_legacy_workspace_aliases() {
     use crate::app::{Recent, StartAction};
     use crate::keymap::Action;
     let mut app = blank_app(false);
@@ -177,8 +177,11 @@ fn start_locations_and_single_file_sidebar_use_the_same_workspace_paths() {
     assert!(app.workspaces.rename_by_path(&root, "录音手记"));
     app.state.recent = vec![root.clone()];
     app.state.recent_files = vec![file.clone(), external.clone()];
-    assert_eq!(app.workspace_path_label(&root), "录音手记");
-    assert_eq!(app.workspace_path_label(&notes), "录音手记 › 研究");
+    assert_eq!(app.workspace_path_label(&root), root.display().to_string());
+    assert_eq!(
+        app.workspace_path_label(&notes),
+        notes.display().to_string()
+    );
     assert_eq!(app.workspace_path_label(&dir), dir.display().to_string());
     app.relayout();
     app.config.remember_recent_files = Some(false);
@@ -194,25 +197,21 @@ fn start_locations_and_single_file_sidebar_use_the_same_workspace_paths() {
     assert!(app.product_search_dialog());
     assert_eq!(
         app.overlays.picker.locations,
-        [
-            Recent::Folder(root.clone()),
-            Recent::File(file),
-            Recent::File(external.clone())
-        ]
+        [Recent::File(file), Recent::File(external.clone())]
     );
-    assert_eq!(app.overlays.picker.hits, [0, 1, 2]);
+    assert_eq!(app.overlays.picker.hits, [0, 1]);
     shoot(&mut app, "start-locations");
     app.overlays.picker.input.set_text("薄荷");
     app.picker_refresh();
     assert_eq!(
         app.quick_open_selection(),
-        Some(crate::app::workspace::picker::QuickHit::Location(1))
+        Some(crate::app::workspace::picker::QuickHit::Location(0))
     );
     app.overlays.picker.input.set_text("memo");
     app.picker_refresh();
     assert_eq!(
         app.quick_open_selection(),
-        Some(crate::app::workspace::picker::QuickHit::Location(2))
+        Some(crate::app::workspace::picker::QuickHit::Location(1))
     );
     paint(&mut app);
     let parts = crate::app::workspace::picker::picker_parts(&app, app.picker_rect());
@@ -225,7 +224,7 @@ fn start_locations_and_single_file_sidebar_use_the_same_workspace_paths() {
     shoot(&mut app, "start-file-sidebar");
     let blank = (
         app.layout.sidebar.x + 20.0,
-        app.layout.sidebar.bottom() - 12.0,
+        app.layout.sidebar.bottom() - 46.0,
     );
     click(&mut app, blank);
     paint(&mut app);
@@ -245,15 +244,11 @@ fn start_locations_and_single_file_sidebar_use_the_same_workspace_paths() {
     app.open_picker();
     app.overlays.picker.input.set_text("录音手记");
     app.picker_refresh();
-    assert_eq!(
-        app.quick_open_selection(),
-        Some(crate::app::workspace::picker::QuickHit::Location(0))
-    );
-    app.overlays.picker.input.set_text(&root.to_string_lossy());
-    app.picker_refresh();
-    app.picker_accept();
+    assert!(app.quick_open_selection().is_none());
+    app.close_picker();
     assert!(app.editor.root().is_none());
-    assert_eq!(app.panels.sidebar.browser.as_ref().unwrap().path, root);
+    assert!(app.panels.sidebar.browser.is_none());
+    assert_eq!(app.state.recent, [root]);
     assert_eq!(app.editor.active().unwrap().path.as_ref(), Some(&external));
     let _ = std::fs::remove_dir_all(dir);
 }

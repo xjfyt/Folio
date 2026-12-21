@@ -123,8 +123,7 @@ impl App {
             return Vec::new();
         }
         let mut seen = HashSet::new();
-        self.state
-            .recent
+        self.recent_folders()
             .iter()
             .filter(|p| self.editor.root() != Some(p.as_path()))
             .cloned()

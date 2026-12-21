@@ -6,7 +6,6 @@ use std::path::{Path, PathBuf};
 const ROW: f32 = 30.0;
 pub(crate) const FOOTER: f32 = 38.0;
 pub(crate) const EXPLORER_BAR_H: f32 = 26.0;
-const RECENT_LIMIT: usize = 6;
 /// 写作侧栏分组标题行的高度（逻辑像素）。
 pub(crate) const SECTION_H: f32 = 26.0;
 /// 写作侧栏置顶分组中每一行的高度（逻辑像素）。
@@ -49,7 +48,10 @@ pub(crate) enum SidebarTarget {
     BrowseEntry(usize),
     ParentFolder,
     RefreshFolder,
-    Recent(usize),
+    CloseTab(usize),
+    OpenFile,
+    FindFile,
+    CloseFolder,
     PinnedItem(usize),
     Section(SidebarSection),
 }
@@ -72,13 +74,22 @@ pub(crate) struct Navigation {
     pub(crate) parent_folder: Rect,
     pub(crate) refresh_folder: Rect,
     pub(crate) open_tabs: Vec<(Rect, usize)>,
-    pub(crate) recent: Vec<(Rect, usize)>,
+    pub(crate) open_file: Rect,
+    pub(crate) find_file: Rect,
+    pub(crate) close_folder: Rect,
+    pub(crate) document_count: usize,
+    revealed: Option<(plinth_editor::DocumentId, usize, f32)>,
     pub(crate) sections: Vec<(Rect, SidebarSection)>,
     /// 置顶条目区域：`(行矩形, 归一化路径, 是否为目录)`。
     pub(crate) pinned_items: Vec<(Rect, PathBuf, bool)>,
 }
 
 impl Navigation {
+    // Keep the close target clear of the scrollbar, including on narrow panels.
+    pub(crate) fn close_button(row: Rect) -> Rect {
+        Rect::new(row.right() - 33.0, row.y, 23.0, row.h).intersect(row)
+    }
+
     /// 搜索与新建始终靠右并排，工作区名称使用剩余宽度。
     fn place_header(&mut self, side: Rect, floating: bool) {
         const INSET: f32 = 10.0;
@@ -207,6 +218,7 @@ impl App {
             ws.set_supported_only(supported_only);
             ws.set_excludes(&excludes);
         }
+        let revealed = self.panels.sidebar.navigation.revealed;
         self.panels.sidebar.navigation = Navigation::default();
         if !self.writing_workspace() {
             return;
@@ -305,64 +317,66 @@ impl App {
                     self.layout.tree.h = 0.0;
                     return;
                 }
-                let x = side.x + 10.0;
-                let width = (side.w - 20.0).max(0.0);
-                let top = side.y + 10.0;
-                let browser = self.panels.sidebar.browser.as_ref();
-                let mut remaining = width;
-                if let Some(folder) = browser {
-                    let button = ROW.min(width * 0.25);
-                    remaining -= button;
-                    nav.refresh_folder = Rect::new(x + remaining, top, button, ROW).intersect(side);
+                let mut top = (side.y + 8.0).min(side.bottom());
+                let mut bottom = side.bottom();
+                if side.h >= ROW * 3.0 {
+                    bottom -= ROW;
+                    let button = ROW.min(side.w / 3.0);
+                    nav.footer = Rect::new(side.x, bottom, side.w, ROW);
+                    nav.new_note = Rect::new(side.x, bottom, button, ROW);
+                    nav.find_file = Rect::new(side.right() - button, bottom, button, ROW);
+                    nav.open_file = Rect::new(side.x + button, bottom, side.w - 2.0 * button, ROW);
+                }
+                if let Some(folder) = &self.panels.sidebar.browser {
+                    let button = ROW.min(side.w / 5.0);
+                    let mut right = side.right();
+                    let mut action = || {
+                        right -= button;
+                        Rect::new(right, top, button, ROW).intersect(side)
+                    };
+                    nav.close_folder = action();
+                    nav.refresh_folder = action();
                     if folder.path.parent().is_some() {
-                        remaining -= button;
-                        nav.parent_folder =
-                            Rect::new(x + remaining, top, button, ROW).intersect(side);
+                        nav.parent_folder = action();
                     }
-                }
-                nav.open_folder = Rect::new(x, top, remaining, ROW).intersect(side);
-                let mut y = top + ROW + 16.0 + SECTION_H;
-                let tabs = self.editor.tabs();
-                const FILE_ROW: f32 = 44.0;
-                let capacity = (((side.bottom() - y) / FILE_ROW).max(0.0) as usize).min(6);
-                let capacity = if browser.is_some() {
-                    (capacity / 2).min(3)
-                } else {
-                    capacity
-                };
-                // 空标签页不占文稿行。从活动标签往前找，最多需要六篇文稿。
-                let is_document =
-                    |&i: &usize| tabs[i].reading != Some(plinth_editor::Reading::NewTab);
-                let end = self.editor.active.map_or(0, |i| i + 1).min(tabs.len());
-                let first = (0..end)
-                    .rev()
-                    .filter(is_document)
-                    .nth(capacity.saturating_sub(1))
-                    .unwrap_or(0);
-                for index in (first..tabs.len()).filter(is_document).take(capacity) {
-                    let doc = &tabs[index];
-                    let h = if doc.path.is_some() { FILE_ROW } else { ROW };
-                    nav.open_tabs.push((Rect::new(x, y, width, h), index));
-                    y += h;
-                }
-                if !nav.open_tabs.is_empty() {
-                    y += 12.0 + SECTION_H;
-                }
-                if browser.is_some() {
-                    let top = (y - SECTION_H).min(side.bottom());
-                    self.layout.tree = Rect::new(side.x, top, side.w, side.bottom() - top);
+                    nav.open_folder = Rect::new(side.x, top, right - side.x, ROW).intersect(side);
+                    top = (top + ROW).min(bottom);
+                    self.layout.tree = Rect::new(side.x, top, side.w, bottom - top);
                     return;
                 }
-                if self.config.remember_recent_files != Some(false) {
-                    for index in 0..self.state.recent.len().min(RECENT_LIMIT) {
-                        if y + ROW > side.bottom() {
-                            break;
-                        }
-                        nav.recent.push((Rect::new(x, y, width, ROW), index));
-                        y += ROW;
+
+                self.layout.tree = Rect::new(side.x, top, side.w, bottom - top);
+                let tabs = self.editor.tabs();
+                let documents = (0..tabs.len())
+                    .filter(|&i| tabs[i].reading != Some(plinth_editor::Reading::NewTab));
+                nav.document_count = documents.clone().count();
+                // Reveal a changed selection once. Subsequent wheel events must be
+                // able to move the active document outside the visible rows.
+                if let Some(i) = self.editor.active
+                    && let Some(position) = documents.clone().position(|index| index == i)
+                {
+                    nav.revealed = Some((tabs[i].id, position, self.layout.tree.h));
+                    if nav.revealed != revealed {
+                        let h = self.tree_row_height();
+                        self.panels.tree.scroll = crate::layout::scroll_to_show(
+                            self.panels.tree.scroll,
+                            position as f32 * h,
+                            (position + 1) as f32 * h,
+                            self.layout.tree.h,
+                        )
+                        .max(0.0);
                     }
                 }
-                self.layout.tree.h = 0.0;
+                let rows = self.tree_rows();
+                let visible = rows.visible();
+                let nav = &mut self.panels.sidebar.navigation;
+                for (slot, index) in visible.clone().zip(documents.skip(visible.start)) {
+                    let (row, clip) = rows.row(slot);
+                    let row = row.intersect(clip).intersect(self.layout.tree);
+                    if row.h > 0.0 {
+                        nav.open_tabs.push((row, index));
+                    }
+                }
             }
             _ => {}
         }
@@ -548,6 +562,13 @@ impl App {
 
     pub(in crate::app) fn notebook_sidebar_at(&self, x: f32, y: f32) -> Option<SidebarTarget> {
         let nav = &self.panels.sidebar.navigation;
+        if !nav.open_tabs.is_empty()
+            && self.layout.tree.contains(x, y)
+            && x >= self.layout.tree.right() - crate::theme::SCROLLBAR_HIT
+            && self.tree_rows().view.metrics().can_scroll()
+        {
+            return None;
+        }
         if self.sidebar_footer_present() {
             if nav.settings.contains(x, y) {
                 return Some(SidebarTarget::Settings);
@@ -570,21 +591,20 @@ impl App {
             (nav.view_mode, SidebarTarget::ViewModeToggle),
             (nav.tree_menu, SidebarTarget::TreeMenu),
             (nav.collapse_all, SidebarTarget::CollapseAll),
+            (nav.open_file, SidebarTarget::OpenFile),
+            (nav.find_file, SidebarTarget::FindFile),
+            (nav.close_folder, SidebarTarget::CloseFolder),
             (nav.open_folder, SidebarTarget::OpenFolder),
             (nav.parent_folder, SidebarTarget::ParentFolder),
             (nav.refresh_folder, SidebarTarget::RefreshFolder),
         ]
         .into_iter()
-        .chain(
-            nav.open_tabs
-                .iter()
-                .map(|&(r, i)| (r, SidebarTarget::OpenTab(i))),
-        )
-        .chain(
-            nav.recent
-                .iter()
-                .map(|&(r, i)| (r, SidebarTarget::Recent(i))),
-        )
+        .chain(nav.open_tabs.iter().flat_map(|&(r, i)| {
+            [
+                (Navigation::close_button(r), SidebarTarget::CloseTab(i)),
+                (r, SidebarTarget::OpenTab(i)),
+            ]
+        }))
         .chain(
             nav.pinned_items
                 .iter()
@@ -728,12 +748,14 @@ impl App {
                     self.browse_folder(path);
                 }
             }
-            SidebarTarget::Recent(i) => {
-                if self.pointer.modifiers.alt_key() {
-                    self.open_recent_in_new_window(i);
-                } else {
-                    self.run_start_action(StartAction::Recent(i));
-                }
+            SidebarTarget::CloseTab(index) => self.close_tab(index),
+            SidebarTarget::OpenFile => self.pick(Pick::Open),
+            SidebarTarget::FindFile => self.open_picker(),
+            SidebarTarget::CloseFolder => {
+                self.panels.sidebar.browser = None;
+                self.panels.tree.scroll = 0.0;
+                self.focus = Focus::Editor;
+                self.relayout();
             }
             SidebarTarget::NewMenu => {
                 let button = self.panels.sidebar.navigation.new_menu;

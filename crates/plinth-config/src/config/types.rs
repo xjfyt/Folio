@@ -203,10 +203,10 @@ pub enum StartupBehavior {
 pub enum ExternalFileOpen {
     /// 在无侧栏、无标签栏、无状态栏的纯净独立窗口中打开。
     Standalone,
-    /// 在当前活动窗口的新标签页中打开。
-    NewTab,
-    /// 在新建的普通文稿窗口中打开（默认）。
+    /// 在当前活动窗口的新标签页中打开（默认）。
     #[default]
+    NewTab,
+    /// 在新建的普通文稿窗口中打开。
     NewWindow,
 }
 

@@ -308,6 +308,7 @@ impl App {
     pub(crate) fn sidebar_button_shown(&self) -> bool {
         !self.is_start_home()
             && !self.window.standalone_doc
+            && !self.document_title_bar()
             && !(self.writing_workspace()
                 && self.status_bar_mode() == plinth_config::StatusBarMode::Bar)
     }
@@ -508,7 +509,7 @@ impl App {
     /// 文稿侧栏中切换文件与大纲的标签行。平铺菜单另占一行，窄窗浮层也复用此布局。
     fn document_tab_bar(&self) -> Rect {
         let side = self.layout.sidebar;
-        Rect::new(side.x, side.y.max(TOP_BAR_END), side.w, 44.0).intersect(side)
+        Rect::new(side.x, side.y.max(self.caption_height()), side.w, 44.0).intersect(side)
     }
 
     /// 文稿侧栏的文件、搜索及标题列表共用标签下方的区域。
@@ -797,7 +798,9 @@ impl App {
                     .sidebar
                     .browser
                     .as_ref()
-                    .map_or(0, |folder| folder.entries.len())
+                    .map_or(self.panels.sidebar.navigation.document_count, |folder| {
+                        folder.entries.len()
+                    })
             },
             |w| w.rows().len(),
         );
@@ -1404,6 +1407,9 @@ impl App {
     }
 
     pub(crate) fn tree_content_height(&self, rows: usize) -> f32 {
+        if self.document_sidebar() {
+            return rows as f32 * self.tree_row_height();
+        }
         let base = (rows as f32 + 1.0) * self.tree_row_height();
         if self.notebook_sidebar() {
             base + super::notebook::FOOTER
@@ -1424,7 +1430,9 @@ impl App {
 
     pub(crate) fn tree_row_height(&self) -> f32 {
         let compact = self.config.ui_sidebar_density == Some(plinth_config::UiDensity::Compact);
-        if self.notebook_sidebar() {
+        if self.document_sidebar() {
+            if compact { 24.0 } else { 29.0 }
+        } else if self.notebook_sidebar() {
             if compact {
                 23.0
             } else {

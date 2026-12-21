@@ -302,11 +302,13 @@ workspace-picker-files = { $count ->
        *[other] { $count } files
     }
 workspace-picker-placeholder = Search files, folders, settings or commands…
+workspace-picker-no-recent-documents = No recently opened files
+workspace-picker-no-matching-documents = No matching files
 workspace-picker-unified-results = { $count ->
         [one] { $count } result
        *[other] { $count } results
     }
-workspace-search-dialog-placeholder-home = Search files, folders, settings or commands…
+workspace-search-dialog-placeholder-home = Search files, settings or commands…
 workspace-picker-no-results = No matching results
 workspace-search-command = Command
 workspace-search-run = Run
@@ -570,8 +572,8 @@ workspace-search-name-results =
         [one] { $files }{ $more } matching file
        *[other] { $files }{ $more } matching files
     }
-workspace-notebook-open-tabs = Open Documents
-workspace-notebook-recent-folders = Recent Folders
+document-open-file = Open File…
+document-close-file = Close Document
 workspace-notebook-open-folder = Open Folder…
 browser-up = Parent Folder
 browser-empty = No folders or Markdown documents to show

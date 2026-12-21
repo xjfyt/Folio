@@ -68,7 +68,7 @@
           "type": "string"
         },
         "externalFileOpen": {
-          "default": "new-window",
+          "default": "new-tab",
           "description": "How external files open: standalone, new-tab, or new-window. 外部单文件打开方式。",
           "enum": [
             "standalone",

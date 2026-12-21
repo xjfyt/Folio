@@ -211,12 +211,15 @@ impl App {
                 .panels
                 .sidebar
                 .navigation
-                .recent
+                .open_tabs
                 .iter()
                 .find(|(rect, _)| rect.contains(x, y))
                 .copied()
         {
-            MenuTarget::RecentFolder(index)
+            let Some(doc) = self.editor.tabs().get(index) else {
+                return;
+            };
+            MenuTarget::Tab(doc.id)
         } else if in_peek_sheet {
             return;
         } else if let Some(id) = self.terminal_tab_context_target(x, y) {
@@ -567,7 +570,9 @@ impl App {
                 let current = root.and_then(|r| self.state.recent.iter().position(|p| p == r));
                 let mut menu: Vec<MenuEntry> = Vec::new();
                 menu.extend(project_menu(
-                    self.state.recent.len().min(plinth_config::RECENT_IN_MENU),
+                    self.recent_folders()
+                        .len()
+                        .min(plinth_config::RECENT_IN_MENU),
                     current,
                     root.is_some(),
                 ));
@@ -890,10 +895,6 @@ impl App {
                     doc.encoding.writable() && doc.can_save_with(encoding)
                 })
             }
-            MenuTarget::RecentFolder(i) => vec![
-                MenuEntry::Item(MenuCommand::OpenRecent(*i), true),
-                MenuEntry::Item(MenuCommand::OpenRecentInNewWindow(*i), true),
-            ],
             MenuTarget::SyncFolder(_) => vec![
                 MenuEntry::Item(MenuCommand::OpenFiles, true),
                 MenuEntry::Item(MenuCommand::OpenInNewWindow, true),

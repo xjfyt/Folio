@@ -607,11 +607,6 @@ impl App {
             | MenuTarget::StatusTextDirection => {
                 let _ = self.run_status_popover_command(command);
             }
-            MenuTarget::RecentFolder(_) => match command {
-                MenuCommand::OpenRecent(i) => self.run_start_action(StartAction::Recent(i)),
-                MenuCommand::OpenRecentInNewWindow(i) => self.open_recent_in_new_window(i),
-                _ => {}
-            },
             MenuTarget::SyncFolder(index) => match command {
                 MenuCommand::OpenFiles => self.open_sync_folder(index),
                 MenuCommand::OpenInNewWindow => self.open_sync_folder_in_new_window(index),

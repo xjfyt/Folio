@@ -505,6 +505,9 @@ impl App {
 
     /// 当前是否已有可供拆分的标签页（已分屏，或存在非「新标签页」占位的标签）。
     pub(in crate::app) fn has_splittable_tab(&self) -> bool {
+        if self.editor.tab_count() == 1 && self.pristine_document_tab() {
+            return false;
+        }
         self.editor.panes.is_split()
             || self
                 .editor

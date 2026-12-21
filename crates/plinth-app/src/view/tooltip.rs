@@ -434,6 +434,9 @@ pub(in crate::view) fn panel_tooltip(app: &App) -> Option<(Rect, String)> {
                     }
                     Some((nav.search, tip))
                 }
+                NewNote if app.document_sidebar() => {
+                    Some((nav.new_note, t!("cmd-new-file").to_owned()))
+                }
                 NewNote => Some((nav.new_note, t!("workspace-tip-new-note").to_owned())),
                 NewFolder => Some((nav.new_folder, t!("workspace-tip-new-folder").to_owned())),
                 CollapseAll => Some((
@@ -462,6 +465,21 @@ pub(in crate::view) fn panel_tooltip(app: &App) -> Option<(Rect, String)> {
                         plinth_editor::display_name(root).into_owned(),
                     )
                 }),
+                OpenTab(i) => {
+                    let path = app.editor.tabs().get(i)?.path.as_ref()?;
+                    let row = nav.open_tabs.iter().find(|(_, index)| *index == i)?.0;
+                    Some((row, plinth_editor::display_path(path, None)))
+                }
+                CloseTab(i) => {
+                    let row = nav.open_tabs.iter().find(|(_, index)| *index == i)?.0;
+                    Some((
+                        crate::app::workspace::notebook::Navigation::close_button(row),
+                        t!("document-close-file").to_owned(),
+                    ))
+                }
+                CloseFolder => Some((nav.close_folder, t!("cmd-close-folder").to_owned())),
+                OpenFile => Some((nav.open_file, t!("document-open-file").to_owned())),
+                FindFile => Some((nav.find_file, t!("cmd-quick-open").to_owned())),
                 OpenFolder => Some((
                     nav.open_folder,
                     t!("workspace-notebook-open-folder").to_owned(),

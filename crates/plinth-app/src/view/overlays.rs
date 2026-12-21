@@ -833,8 +833,18 @@ fn draw_folder_rows(
     let list = parts.list;
     if app.overlays.picker.hits.is_empty() {
         let root = app.editor.root();
-        let other = app.state.recent.iter().any(|f| Some(f.as_path()) != root);
-        let message = if other || !app.state.recent_files.is_empty() {
+        let other = app
+            .recent_folders()
+            .iter()
+            .any(|f| Some(f.as_path()) != root);
+        let message = if app.document_sidebar() {
+            if app.state.recent_files.is_empty() || app.config.remember_recent_files == Some(false)
+            {
+                t!("workspace-picker-no-recent-documents")
+            } else {
+                t!("workspace-picker-no-matching-documents")
+            }
+        } else if other || !app.state.recent_files.is_empty() {
             t!("workspace-picker-no-matching-folders")
         } else {
             t!("workspace-picker-no-recent-folders")
@@ -847,14 +857,14 @@ fn draw_folder_rows(
 
     let mut hits = Vec::new();
     let scroll = drawn_scroll(app.overlays.picker.scroll);
-    let parents = app.recent_parents(&app.state.recent);
+    let parents = app.recent_parents(app.recent_folders());
     let file_parents = app.recent_parents(&app.state.recent_files);
     for i in parts.visible(scroll, app.overlays.picker.hits.len()) {
         let index = app.overlays.picker.hits[i];
         let entry = app.recent_entry(index);
         let parent = match entry {
             Some(Recent::Folder(_)) => parents.get(index),
-            _ => file_parents.get(index - app.state.recent.len()),
+            _ => file_parents.get(index - app.recent_folders().len()),
         };
         let (Some(entry), Some(parent)) = (entry, parent) else {
             continue;
