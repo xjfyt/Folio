@@ -91,7 +91,7 @@ fn recently_saved_draft_is_available_after_close_only_on_success() {
     assert!(app.state.recent_files.is_empty());
     assert!(app.save_document(draft, Some(dest.clone())));
     app.close_tab(0);
-    assert_eq!(app.state.recent_files, [dest.clone()]);
+    assert_eq!(app.state.recent_files, std::slice::from_ref(&dest));
     assert_eq!(app.recent_file_paths().next(), Some(dest.as_path()));
     assert!(std::fs::read_to_string(&dest).unwrap().starts_with("正文"));
     let _ = std::fs::remove_dir_all(root);

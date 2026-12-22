@@ -51,14 +51,14 @@ pub(crate) fn resize_cursor(direction: ResizeDirection) -> CursorIcon {
 }
 
 impl App {
-    /// 文件窗口用侧栏切换文稿。强制显示标签、分屏与文件夹仍使用工作区布局。
+    /// 普通文件窗口仅在没有标签栏时使用简洁标题，避免覆盖多文档的标签。
     pub(crate) fn document_title_bar(&self) -> bool {
         cfg!(windows)
             && self.window.controls
             && self.window.app_menu
             && self.document_sidebar()
             && !self.editor.panes.is_split()
-            && self.effective_tab_bar_mode() == plinth_config::TabBarMode::MultiOnly
+            && !self.tab_strip_shown()
     }
 
     pub(super) fn place_document_title(&mut self) {

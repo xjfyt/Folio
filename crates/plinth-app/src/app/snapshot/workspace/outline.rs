@@ -612,6 +612,18 @@ fn crossing_the_rail_does_not_capture_a_checkbox_click() {
 
 #[test]
 fn document_sidebar_lists_only_open_files_and_confirms_a_dirty_close() {
+    fn wait_for_count(app: &mut App) {
+        app.track_words();
+        for _ in 0..100 {
+            app.poll_words();
+            if app.word_count().is_some_and(|(words, _)| words > 0) {
+                return;
+            }
+            std::thread::sleep(std::time::Duration::from_millis(10));
+        }
+        panic!("document word count did not arrive");
+    }
+
     let root = plinth_config::files::canonicalize(sample_folder("open-documents")).unwrap();
     let mut app = blank_app(false);
     app.panels.sidebar.legacy_chrome = false;
@@ -650,15 +662,14 @@ for place in ["石桥", "松林", "茶园"]:
     print(place)
 ```
 "#;
-    for name in ["出行计划.md", "读书笔记.md", "山间手记.md"] {
+    for name in ["出行计划.md", "读书笔记.md", "旅行札记.md"] {
         let file = root.join(name);
         std::fs::write(&file, content).unwrap();
         app.open_path(&file);
     }
     app.set_preview_mode(plinth_editor::PreviewMode::Preview);
     settle(&mut app);
-    app.track_words();
-    app.poll_words();
+    wait_for_count(&mut app);
     shoot(&mut app, "document-files");
     let nav = &app.panels.sidebar.navigation;
     assert!(app.panels.sidebar.browser.is_none());
@@ -672,7 +683,7 @@ for place in ["石桥", "松林", "茶园"]:
     std::fs::create_dir_all(dir.join("读书")).unwrap();
     std::fs::write(nested.join("山间手记.md"), content).unwrap();
     std::fs::write(nested.join("湖畔散步.md"), "# 湖畔散步").unwrap();
-    std::fs::write(dir.join("旅行").join("出行计划.md"), "# 出行计划").unwrap();
+    std::fs::write(dir.join("旅行").join("春游路线.md"), "# 春游路线").unwrap();
     std::fs::write(dir.join("随笔.md"), "# 随笔").unwrap();
     app.open_path(&dir);
     for index in [0, 1, 2] {
@@ -686,6 +697,7 @@ for place in ["石桥", "松林", "茶园"]:
         Some(&nested.join("山间手记.md"))
     );
     app.on_mouse_move(app.layout.editor.x + 50.0, 350.0);
+    wait_for_count(&mut app);
     shoot(&mut app, "document-tree");
     let close_folder = app.panels.sidebar.navigation.close_folder;
     press(&mut app, close_folder);

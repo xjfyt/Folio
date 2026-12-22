@@ -79,6 +79,7 @@ fn vibrancy_card_replaces_previous_pixels_even_with_translucent_theme() {
 #[test]
 fn vibrancy_follows_exposed_frame_and_keeps_tab_tint_in_focus_mode() {
     let (mut app, root) = note_app("vibrancy-focus");
+    app.config.ui_tab_bar_mode = Some(plinth_config::TabBarMode::MultiOnly);
     app.open_path(&root.join("薄荷.md"));
     app.set_sidebar(false);
     app.panels.sidebar.motion = None;

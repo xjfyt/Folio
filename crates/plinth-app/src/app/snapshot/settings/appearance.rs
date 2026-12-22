@@ -27,6 +27,45 @@ fn interface_windows(name: &str) -> (Plinth, WindowKey, WindowKey, PathBuf) {
     (plinth, main, key, path)
 }
 
+#[test]
+fn interface_defaults_show_menu_tabs_and_all_motion_without_overriding_choices() {
+    use plinth_config::{Motion, TabBarMode};
+    let mut app = blank_app(false);
+    app.panels.sidebar.legacy_chrome = false;
+    app.window.app_menu = true;
+    app.window.controls = true;
+    app.editor.new_untitled_note();
+    paint(&mut app);
+
+    assert!(app.switch_on(Setting::AppMenuBar));
+    assert!(app.layout.menu_bar.h > 0.0);
+    assert_eq!(app.segmented_index(Setting::TabBarMode), 1);
+    assert_eq!(app.hits.tabs.len(), 1);
+    assert!(app.switch_on(Setting::UiAnimations));
+    for effect in Motion::ALL {
+        assert!(app.switch_on(Setting::Motion(effect)));
+        assert!(app.motion_on(effect));
+    }
+
+    app.config.ui_layout_preset = Some(plinth_config::LayoutPreset::Workbench);
+    assert!(app.tab_strip_shown());
+    app.config.ui_persistent_tabs = Some(false);
+    assert!(!app.tab_strip_shown());
+    app.config.ui_tab_bar_mode = Some(TabBarMode::Always);
+    app.set_sidebar(false);
+    assert!(app.tab_strip_shown());
+    app.config.ui_persistent_tabs = Some(true);
+    app.config.ui_tab_bar_mode = Some(TabBarMode::MultiOnly);
+    assert!(!app.tab_strip_shown());
+
+    app.config.ui_motion.set(Motion::CaretGlide, Some(false));
+    app.config.ui_animations = Some(false);
+    assert!(Motion::ALL.into_iter().all(|effect| !app.motion_on(effect)));
+    app.config.ui_animations = None;
+    assert!(!app.motion_on(Motion::CaretGlide));
+    assert!(app.motion_on(Motion::ScrollBounce));
+}
+
 #[cfg(target_os = "macos")]
 #[test]
 fn motion_preferences_survive_the_master_switch_and_sync_to_the_editor() {
@@ -39,8 +78,8 @@ fn motion_preferences_survive_the_master_switch_and_sync_to_the_editor() {
     paint_once(settings);
     let bounce = Setting::Motion(Motion::ScrollBounce);
     assert!(Setting::found("回弹", settings.settings_modules()).contains(&bounce));
-    assert!(!settings.switch_on(bounce));
-    assert!(!settings.switch_on(Setting::Motion(Motion::CaretGlide)));
+    assert!(settings.switch_on(bounce));
+    assert!(settings.switch_on(Setting::Motion(Motion::CaretGlide)));
     assert!(settings.switch_on(Setting::Motion(Motion::Reorder)));
     assert!(settings.switch_on(Setting::Motion(Motion::TableDrag)));
 
@@ -55,7 +94,6 @@ fn motion_preferences_survive_the_master_switch_and_sync_to_the_editor() {
     settings.close_writing_preview();
     assert!(settings.switch_on(table));
 
-    click_part(settings, SettingsPart::Switch(bounce));
     click_part(settings, SettingsPart::Switch(table));
     for enabled in [true, false, true] {
         if plinth.app(key).animations_on() != enabled {

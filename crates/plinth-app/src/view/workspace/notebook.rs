@@ -513,72 +513,67 @@ pub(super) fn draw_document_sidebar(app: &mut App, frame: &mut Frame<'_>) {
     let clip = app.layout.sidebar;
     let muted = p.text.alpha(0.72);
     let footer = nav.footer;
-    let reveal = app.document_footer_visible();
-    if reveal {
-        frame.rect_clipped(
-            Rect::new(footer.x, footer.y, footer.w, 1.0),
-            p.text.alpha(0.09),
-            0.0,
-            clip,
-        );
-        let button = nav.choose_folder;
-        let label = ellipsize(
-            frame,
-            t!("workspace-notebook-open-folder"),
-            app.fonts.ui_small,
-            button.w,
-        );
-        let x = center(button).0 - frame.measure(FontKind::Ui, app.fonts.ui_small, &label) * 0.5;
-        let ink = if app.shell_hovered(button, clip) {
-            p.text
-        } else {
-            muted
-        };
-        ui_text_small(frame, app, x, button, &label, ink, button);
-        if nav.document_count == 0 && app.panels.sidebar.browser.is_none() {
-            let body = app.layout.tree;
+    let opacity = app
+        .motion
+        .module_fx
+        .document_footer
+        .share(app.document_footer_visible());
+    if opacity > 0.0 {
+        frame.with_opacity(opacity, |frame| {
+            frame.rect_clipped(
+                Rect::new(footer.x, footer.y, footer.w, 1.0),
+                p.text.alpha(0.09),
+                0.0,
+                clip,
+            );
+            let button = nav.choose_folder;
             let label = ellipsize(
                 frame,
-                t!("document-no-folder"),
-                app.fonts.ui,
-                (body.w - 20.0).max(0.0),
+                t!("workspace-notebook-open-folder"),
+                app.fonts.ui_small,
+                button.w,
             );
-            let x = center(body).0 - frame.measure(FontKind::Ui, app.fonts.ui, &label) * 0.5;
-            ui_text(frame, app, x, body, &label, muted, body);
-        }
+            let x =
+                center(button).0 - frame.measure(FontKind::Ui, app.fonts.ui_small, &label) * 0.5;
+            let ink = if app.shell_hovered(button, clip) {
+                p.text
+            } else {
+                muted
+            };
+            ui_text_small(frame, app, x, button, &label, ink, button);
+            if nav.document_count == 0 && app.panels.sidebar.browser.is_none() {
+                let body = app.layout.tree;
+                let label = ellipsize(
+                    frame,
+                    t!("document-no-folder"),
+                    app.fonts.ui,
+                    (body.w - 20.0).max(0.0),
+                );
+                let x = center(body).0 - frame.measure(FontKind::Ui, app.fonts.ui, &label) * 0.5;
+                ui_text(frame, app, x, body, &label, muted, body);
+            }
+        });
     }
-    for (button, icon) in [
-        (
-            if reveal {
-                nav.new_note
-            } else {
-                Rect::default()
-            },
-            UiIcon::Plus,
-        ),
-        (
-            if reveal {
-                nav.find_file
-            } else {
-                Rect::default()
-            },
-            UiIcon::Search,
-        ),
-        (nav.parent_folder, UiIcon::ArrowUp),
-        (nav.refresh_folder, UiIcon::RefreshCw),
-        (nav.close_folder, UiIcon::X),
+    for (button, icon, opacity) in [
+        (nav.new_note, UiIcon::Plus, opacity),
+        (nav.find_file, UiIcon::Search, opacity),
+        (nav.parent_folder, UiIcon::ArrowUp, 1.0),
+        (nav.refresh_folder, UiIcon::RefreshCw, 1.0),
+        (nav.close_folder, UiIcon::X, 1.0),
     ] {
-        if button.w > 0.0 {
-            let hover = app.shell_hovered(button, clip);
-            draw_button(frame, p, button.inset(3.0, 3.0), clip, hover, false);
-            icons::ui(
-                frame,
-                icon,
-                center(button),
-                15.0,
-                if hover { p.text } else { muted },
-                button,
-            );
+        if button.w > 0.0 && opacity > 0.0 {
+            frame.with_opacity(opacity, |frame| {
+                let hover = app.shell_hovered(button, clip);
+                draw_button(frame, p, button.inset(3.0, 3.0), clip, hover, false);
+                icons::ui(
+                    frame,
+                    icon,
+                    center(button),
+                    15.0,
+                    if hover { p.text } else { muted },
+                    button,
+                );
+            });
         }
     }
 

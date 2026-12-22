@@ -94,7 +94,7 @@ pub enum Item {
     Code {
         /// Includes the footer so the selector remains visible when the body scrolls offscreen.
         rect: Rect,
-        /// Reserve the bottom CODE_FOOTER pixels for a language picker.
+        /// Reserve the bottom `CODE_FOOTER` pixels for a language picker.
         toolbar: bool,
         /// 代码或图的源码。
         text: Arc<str>,

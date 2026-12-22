@@ -144,7 +144,7 @@ impl Default for StatusState {
 }
 
 impl App {
-    pub(crate) fn document_status_visible(&self) -> bool {
+    pub(crate) fn document_spell_visible(&self) -> bool {
         let Some(area) = self.hits.status_reveal else {
             return false;
         };
@@ -153,16 +153,14 @@ impl App {
             || (self.cursor_inside() && area.contains(x, y))
             || matches!(
                 self.overlays.menu_button,
-                Some(MenuButton::Status(
-                    StatusItem::SpellCheck | StatusItem::Words
-                ))
+                Some(MenuButton::Status(StatusItem::SpellCheck))
             )
     }
 
     pub(in crate::app) fn document_bottom_visibility(&self) -> (bool, bool) {
         (
             self.document_footer_visible(),
-            self.document_status_visible(),
+            self.document_spell_visible(),
         )
     }
 

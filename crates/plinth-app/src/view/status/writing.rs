@@ -296,7 +296,7 @@ fn collect_writing_groups(
                     Some(StatusIcon::Spell),
                     String::new(),
                     Some(StatusItem::SpellCheck),
-                    99,
+                    98,
                     app.config.markdown_spell_check == Some(true),
                     spell_issues > 0,
                 );
@@ -402,6 +402,18 @@ fn collect_writing_groups(
                         false,
                     );
                 }
+            } else if app.status_bar_show_words() && doc.holds_file_text() && !doc.is_large() {
+                // 后台尚未数完时也保留统计入口，不显示其他文稿的旧数字。
+                push_item(
+                    &mut right,
+                    frame,
+                    Some(StatusIcon::WordSelector),
+                    "…".to_owned(),
+                    Some(StatusItem::Words),
+                    99,
+                    false,
+                    false,
+                );
             }
             if app.status_bar_show_focus() {
                 let active = app.config.markdown_focus_mode() != plinth_config::FocusMode::Off;
@@ -600,8 +612,17 @@ fn draw_writing_group(
     hits: &mut Vec<(Rect, StatusItem)>,
 ) -> f32 {
     let p = &app.palette;
-    let fade = |c: Color| c.alpha(c.a * alpha);
     for (idx, entry) in items.iter().enumerate() {
+        // 只淡入拼写按钮，字数及阅读时长始终按完整宽度靠右显示。
+        let spell =
+            !floating && entry.item == Some(StatusItem::SpellCheck) && app.document_sidebar();
+        let interactive = !spell || app.document_spell_visible();
+        let opacity = if spell {
+            app.motion.module_fx.document_spell.share(interactive)
+        } else {
+            alpha
+        };
+        let fade = |c: Color| c.alpha(c.a * opacity);
         let (pad_y, slot_r) = if floating {
             let slot_h = (container.h - 6.0).max(12.0);
             (3.0, slot_h / 2.0)
@@ -609,7 +630,8 @@ fn draw_writing_group(
             (4.0, RADIUS_ROW)
         };
         // 时长和字数共用一次命中与悬停反馈，窄窗仍可单独让出时长的位置。
-        if let Some(item) = entry.item
+        if interactive
+            && let Some(item) = entry.item
             && (idx == 0 || items[idx - 1].item != Some(item))
         {
             let mut width = entry.width;
@@ -780,10 +802,11 @@ pub(super) fn draw_writing_bar(app: &mut App, frame: &mut Frame<'_>, p: &Palette
         // draw_writing_group 在最后一项之后已包含一个间距。
         let right_start = (bar.right() - BAR_PAD_X - right_w).max(left_end);
         // 按完整布局预留右端空间，显隐时其余状态项和临时提示不移位。
-        let tools = right.partition_point(|entry| {
-            !matches!(entry.item, Some(StatusItem::SpellCheck | StatusItem::Words))
-        });
-        if app.document_sidebar() && tools < right.len() {
+        if app.document_sidebar()
+            && let Some(tools) = right
+                .iter()
+                .position(|entry| entry.item == Some(StatusItem::SpellCheck))
+        {
             let width = group_width(&right[tools..], WRITING_STATUS_GAP);
             let x = (bar.right() - BAR_PAD_X - width - STATUS_REACH).max(bar.x);
             let y = bar.y - STATUS_REACH;
@@ -793,9 +816,6 @@ pub(super) fn draw_writing_bar(app: &mut App, frame: &mut Frame<'_>, p: &Palette
                 app.layout.window.right() - x,
                 app.layout.window.bottom() - y,
             ));
-            if !app.document_status_visible() {
-                right.truncate(tools);
-            }
         }
         draw_writing_group(
             frame,

@@ -309,7 +309,19 @@ fn draw_level(
     let detail_col = detail_title_column(frame, &level.rows, size);
     let basis = ctx.basis;
     let hovered_row = level.hover.and_then(|i| level.row_rects.get(i).copied());
-    let draw_pill = topmost && hovered_row.is_some();
+    let highlight = hovered_row.filter(|_| topmost).map(|row| {
+        let target = row.inset(ROW_INSET, 1.0);
+        let key = u64::from(card.x.to_bits()) | (u64::from(card.y.to_bits()) << 32);
+        let mut pill = app.motion.popup_pill.get();
+        let rect = pill.step_row(
+            key,
+            target.y + drawn_scroll(level.scroll),
+            target,
+            app.motion_on(plinth_config::Motion::Highlight),
+        );
+        app.motion.popup_pill.set(pill);
+        rect
+    });
     if topmost && hovered_row.is_none() {
         let mut pill = app.motion.popup_pill.get();
         pill.reset();
@@ -472,9 +484,15 @@ fn draw_level(
             let add_folder_action = workspace
                 && !hovered
                 && icon == Some(MenuIcon::Anchor(crate::icons::UiIcon::FolderPlus));
-            let (ink, dim) = if hovered && !workspace {
+            // 反白文字跟随实际底色。高亮条尚未滑到时，目标行仍然清晰可读。
+            let highlighted = !workspace
+                && highlight.map_or(hovered, |band| {
+                    let (x, y) = center(level.row_rects[i]);
+                    band.contains(x, y)
+                });
+            let (ink, dim) = if highlighted {
                 band_ink(p)
-            } else if hovered && enabled {
+            } else if workspace && hovered && enabled {
                 let ink = p.popup_ui.controls.ghost.hover.foreground;
                 (ink, ink)
             } else if add_folder_action {
@@ -532,7 +550,7 @@ fn draw_level(
                         let at = (row_ref.x + x, cy - h / 2.0);
                         icons::with_emphasized(hovered || checked, || {
                             if let MenuIcon::Anchor(icon) = icon {
-                                let color = if hovered || (enabled && destructive) {
+                                let color = if highlighted || hovered || (enabled && destructive) {
                                     ink
                                 } else if enabled {
                                     muted_color
@@ -621,7 +639,7 @@ fn draw_level(
                 .rounded(RADIUS_ROW)
                 .child(lead_slot)
                 .child(text_col);
-            if hovered && !draw_pill {
+            if hovered && highlight.is_none() {
                 band = band.bg(if workspace {
                     p.popup_ui.controls.ghost.hover.background
                 } else {
@@ -736,28 +754,13 @@ fn draw_level(
 
     draw_card(frame, p, card, RADIUS_POPUP, p.popup_bg);
 
-    if let Some(target_row) = hovered_row.filter(|_| draw_pill) {
-        let target = target_row.inset(ROW_INSET, 1.0);
-        let key = (card.x.to_bits() as u64) ^ ((card.y.to_bits() as u64) << 20);
-        let mut pill = app.motion.popup_pill.get();
-        let (py, ph) = pill.step(
-            key,
-            target.y,
-            target.h,
-            app.motion_on(plinth_config::Motion::Highlight),
-        );
-        app.motion.popup_pill.set(pill);
+    if let Some(band) = highlight {
         let pill_bg = if workspace {
             p.popup_ui.controls.ghost.hover.background
         } else {
             p.popup_ui.controls.primary.normal.background
         };
-        frame.rect_clipped(
-            Rect::new(target.x, py, target.w, ph),
-            pill_bg,
-            RADIUS_ROW,
-            clip,
-        );
+        frame.rect_clipped(band, pill_bg, RADIUS_ROW, clip);
     }
 
     let tree: Node<'_, PopupHit> = ui::vstack()

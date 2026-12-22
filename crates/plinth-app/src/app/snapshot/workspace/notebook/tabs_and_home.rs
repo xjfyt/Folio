@@ -16,7 +16,8 @@ fn notebook_defaults_to_new_tab_and_restores_it_on_last_doc_close() {
     };
     assert!(app.new_tab_shown());
     assert_eq!(app.editor.documents.len(), 1);
-    assert!(app.hits.tabs.is_empty() && app.tabs.new_tab.w > 0.0);
+    assert_eq!(app.hits.tabs.len(), 1);
+    assert!(app.tabs.new_tab.w > 0.0);
     assert_eq!(
         app.hits
             .start
@@ -127,7 +128,7 @@ fn start_page_lists_only_recent_files_and_retains_a_new_draft() {
             .iter()
             .any(|(_, entry)| matches!(entry, Entry::Recent(_)))
     );
-    assert_eq!(app.state.recent, [dir.clone()]);
+    assert_eq!(app.state.recent, std::slice::from_ref(&dir));
     assert!(
         app.hits
             .start
@@ -531,6 +532,7 @@ fn sidebar_click_uses_event_position_even_when_cursor_has_left() {
 #[test]
 fn floating_editor_has_a_continuous_border_on_all_four_sides() {
     let (mut app, root) = note_app("writing-card-outline");
+    app.config.ui_tab_bar_mode = Some(plinth_config::TabBarMode::MultiOnly);
     app.config.ui_animations = Some(false);
     app.open_path(&root.join("薄荷.md"));
     app.set_sidebar(true);
@@ -574,6 +576,7 @@ fn floating_editor_has_a_continuous_border_on_all_four_sides() {
 #[test]
 fn collapsed_header_keeps_new_tab_still_on_hover() {
     let (mut app, root) = note_app("collapsed-header-new-tab");
+    app.config.ui_tab_bar_mode = Some(plinth_config::TabBarMode::MultiOnly);
     let note = root.join("i.md");
     std::fs::write(&note, "# i\n").unwrap();
     app.open_path(&note);
@@ -610,6 +613,7 @@ fn collapsed_header_keeps_new_tab_still_on_hover() {
 #[test]
 fn writing_workspace_card_tabs_and_header_behavior() {
     let (mut app, root) = note_app("writing-card-behavior");
+    app.config.ui_tab_bar_mode = Some(plinth_config::TabBarMode::MultiOnly);
     app.config.status_bar_mode = Some(plinth_config::StatusBarMode::Floating);
     let mint = root.join("薄荷.md");
     let tea = root.join("Recipes/茶.md");
@@ -776,7 +780,7 @@ fn writing_workspace_card_tabs_and_header_behavior() {
     paint(&mut app);
     assert_eq!(app.layout.terminal_button.w, crate::theme::BUTTON);
 
-    // Single-document mode (both MultiOnly and Always when sidebar is closed) uses the 1-row clean header
+    // Single-document mode uses the 1-row clean header
     // and hides the terminal button until hovering the top-right corner.
     app.terminal.open = false;
     app.config.ui_tab_bar_mode = Some(plinth_config::TabBarMode::MultiOnly);
@@ -798,7 +802,7 @@ fn writing_workspace_card_tabs_and_header_behavior() {
     paint(&mut app);
     assert_eq!(app.layout.terminal_button.w, crate::theme::BUTTON);
 
-    // TabBarMode::Always with 1 unpinned doc shows tabs when sidebar is open, and collapses to 1-row header when closed.
+    // Always keeps the tab strip visible even when the sidebar closes.
     app.config.ui_tab_bar_mode = Some(plinth_config::TabBarMode::Always);
     app.set_sidebar(true);
     app.panels.sidebar.motion = None;
@@ -811,6 +815,13 @@ fn writing_workspace_card_tabs_and_header_behavior() {
     app.set_sidebar(false);
     app.panels.sidebar.motion = None;
     app.on_mouse_move(420.0, 200.0);
+    app.track_modules();
+    app.relayout();
+    paint(&mut app);
+    assert!(app.tab_strip_shown());
+    assert_eq!(app.hits.tabs.len(), 1);
+
+    app.config.ui_tab_bar_mode = Some(plinth_config::TabBarMode::MultiOnly);
     app.track_modules();
     app.relayout();
     paint(&mut app);
@@ -998,6 +1009,7 @@ fn windows_custom_title_bar_aligns_controls_above_writing_card() {
     crate::layout::set_traffic_lights_end(0.0);
 
     let (mut app, root) = note_app("win-titlebar-align");
+    app.config.ui_tab_bar_mode = Some(plinth_config::TabBarMode::MultiOnly);
     let tea = root.join("Recipes/茶.md");
     let mint = root.join("薄荷.md");
     app.window.app_menu = true;

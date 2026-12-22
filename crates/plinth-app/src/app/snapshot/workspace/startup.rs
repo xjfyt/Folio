@@ -94,7 +94,7 @@ fn external_files_and_drops_fill_a_fresh_window_without_mounting_a_folder() {
         assert!(app.recent_entry(2).is_none());
         app.forget_picker_folder(0);
         assert_eq!(app.state.recent_files, [paths[0].clone()]);
-        assert_eq!(app.state.recent, [dir.clone()]);
+        assert_eq!(app.state.recent, std::slice::from_ref(&dir));
         app.close_picker();
         app.open_picker();
         assert_eq!(

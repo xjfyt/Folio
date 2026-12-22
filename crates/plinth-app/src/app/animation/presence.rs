@@ -59,6 +59,10 @@ impl Presence {
     ///
     /// `clock` 为 `None`（没有窗口、动态效果关闭、启动后第一帧）时直接到终态。
     pub(in crate::app) fn track(&mut self, present: bool, clock: Option<Clock>) {
+        self.transition(present, clock, true);
+    }
+
+    fn transition(&mut self, present: bool, clock: Option<Clock>, collapse: bool) {
         if self.motion.is_some_and(|(_, c)| c.done()) {
             self.motion = None;
             self.fade = None;
@@ -68,7 +72,9 @@ impl Presence {
         }
         let from = self.share(self.shown);
         self.shown = present;
-        self.fade = clock.filter(|_| !present).map(|c| c.lasting(EXIT_FADE));
+        self.fade = clock
+            .filter(|_| collapse && !present)
+            .map(|c| c.lasting(EXIT_FADE));
         self.motion = clock.map(|c| match self.fade {
             Some(fade) => (from, fade.then(c.duration())),
             None => (from, c),
@@ -96,6 +102,9 @@ pub struct ModuleFx {
     pub closed_header_tools: Presence,
     /// 写作工作区顶栏右端终端按钮的悬停显隐状态。
     pub terminal_hover: Presence,
+    /// 文稿底部保留固定位置，只过渡透明度，快速反向时从当前值继续。
+    pub document_footer: Presence,
+    pub document_spell: Presence,
 }
 
 impl ModuleFx {
@@ -106,6 +115,8 @@ impl ModuleFx {
             || self.browser.moving()
             || self.closed_header_tools.moving()
             || self.terminal_hover.moving()
+            || self.document_footer.moving()
+            || self.document_spell.moving()
     }
 }
 
@@ -270,12 +281,15 @@ impl App {
         let browser = self.browser_page().is_some();
         let header_tools = self.closed_header_tools_present();
         let terminal_hover = self.terminal_button_present();
+        let (footer, spell) = self.document_bottom_visibility();
         let fx = &self.motion.module_fx;
         let changed = fx.terminal.shown != terminal
             || fx.preview.shown != preview
             || fx.browser.shown != browser
             || fx.closed_header_tools.shown != header_tools
-            || fx.terminal_hover.shown != terminal_hover;
+            || fx.terminal_hover.shown != terminal_hover
+            || fx.document_footer.changed(footer)
+            || fx.document_spell.changed(spell);
         let primed = std::mem::replace(&mut self.motion.module_fx.primed, true);
         let clock = if primed && changed {
             self.clock(MODULE_FADE)
@@ -289,7 +303,10 @@ impl App {
                 .test_elapsed
                 .map(|at| Clock::stopped(MODULE_FADE, at))
         });
+        let bottom_clock = clock.map(|c| c.lasting(Duration::from_millis(130)));
         let fx = &mut self.motion.module_fx;
+        fx.document_footer.transition(footer, bottom_clock, false);
+        fx.document_spell.transition(spell, bottom_clock, false);
         fx.terminal.track(terminal, clock);
         fx.preview.track(preview, clock);
         fx.browser.track(browser, clock);

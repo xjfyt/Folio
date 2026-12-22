@@ -140,13 +140,13 @@ fn document_bar_keeps_source_and_sidebar_left_and_spelling_and_words_right() {
     paint(&mut app);
     assert_eq!(app.word_count(), Some((0, 0)));
     assert!(!app.sidebar_button_shown());
-    let tools_hidden = |app: &App| {
+    let spelling_hidden = |app: &App| {
         !app.hits
             .status
             .iter()
-            .any(|(_, item)| matches!(item, StatusItem::SpellCheck | StatusItem::Words))
+            .any(|(_, item)| *item == StatusItem::SpellCheck)
     };
-    assert!(tools_hidden(&app));
+    assert!(spelling_hidden(&app));
     let rect = |app: &App, item| {
         app.hits
             .status
@@ -163,11 +163,16 @@ fn document_bar_keeps_source_and_sidebar_left_and_spelling_and_words_right() {
     ];
     let sidebar = rect(&app, StatusItem::Sidebar);
     let source = rect(&app, StatusItem::SourceMode);
+    let words = rect(&app, StatusItem::Words);
+    assert_eq!(
+        app.hover_at(words.x + 3.0, words.y + 3.0),
+        Hover::Status(StatusItem::Words)
+    );
     approach_document_status(&mut app);
     assert_eq!(rect(&app, StatusItem::Sidebar), sidebar);
     assert_eq!(rect(&app, StatusItem::SourceMode), source);
     let spelling = rect(&app, StatusItem::SpellCheck);
-    let words = rect(&app, StatusItem::Words);
+    assert_eq!(rect(&app, StatusItem::Words), words);
     assert!(
         sidebar.right() < source.x && source.right() < spelling.x && spelling.right() < words.x
     );
@@ -186,7 +191,7 @@ fn document_bar_keeps_source_and_sidebar_left_and_spelling_and_words_right() {
     };
     press(&mut app, StatusItem::Sidebar);
     assert!(!app.sidebar_open());
-    assert!(tools_hidden(&app));
+    assert!(spelling_hidden(&app));
     press(&mut app, StatusItem::Sidebar);
     assert!(app.sidebar_open());
     press(&mut app, StatusItem::SourceMode);
@@ -212,7 +217,7 @@ fn document_bar_keeps_source_and_sidebar_left_and_spelling_and_words_right() {
     assert_eq!(app.config.markdown_spell_check, Some(true));
     app.dismiss_popup();
     paint(&mut app);
-    assert!(tools_hidden(&app));
+    assert!(spelling_hidden(&app));
     approach_document_status(&mut app);
     press(&mut app, StatusItem::Words);
     assert_eq!(
@@ -224,10 +229,12 @@ fn document_bar_keeps_source_and_sidebar_left_and_spelling_and_words_right() {
     assert_eq!(rect(&app, StatusItem::Words), words);
     app.dismiss_popup();
     paint(&mut app);
-    assert!(tools_hidden(&app));
+    assert!(spelling_hidden(&app));
 
+    assert_eq!(rect(&app, StatusItem::Words), words);
     app.config.status_bar_show_spell_check = Some(false);
     approach_document_status(&mut app);
+    assert!(app.hits.status_reveal.is_none());
     assert!(
         app.hits
             .status
@@ -240,17 +247,87 @@ fn document_bar_keeps_source_and_sidebar_left_and_spelling_and_words_right() {
             .iter()
             .any(|(_, item)| *item == StatusItem::SpellCheck)
     );
+    app.cursor_left();
+    paint(&mut app);
+    assert_eq!(rect(&app, StatusItem::Words), words);
+    app.config.status_bar_show_spell_check = Some(true);
+    approach_document_status(&mut app);
     app.frame.dirty = false;
     app.cursor_left();
     assert!(app.frame.dirty);
     paint(&mut app);
-    assert!(tools_hidden(&app));
+    assert!(spelling_hidden(&app));
     let (x, y) = app.mouse();
     app.frame.dirty = false;
     app.window_cursor_moved(x, y, true);
     assert!(app.frame.dirty);
     paint(&mut app);
-    assert!(!tools_hidden(&app));
+    assert!(!spelling_hidden(&app));
+    assert_eq!(rect(&app, StatusItem::Words), words);
+}
+
+#[test]
+fn word_count_stays_clickable_while_counting_and_respects_explicit_opt_out() {
+    let mut app = blank_app(false);
+    app.panels.sidebar.legacy_chrome = false;
+    app.new_file_with_text("Hello Folio");
+    app.status.words.done = None;
+    paint(&mut app);
+    let count_hits = |app: &App| {
+        app.hits
+            .status
+            .iter()
+            .filter(|(_, i)| *i == StatusItem::Words)
+            .count()
+    };
+    assert_eq!(count_hits(&app), 1);
+    app.config.status_bar_show_words = Some(false);
+    paint(&mut app);
+    assert_eq!(count_hits(&app), 0);
+}
+
+#[test]
+fn document_bottom_tools_fade_without_moving_or_hiding_word_count() {
+    let mut app = blank_app(false);
+    app.panels.sidebar.legacy_chrome = false;
+    app.config.ui_animations = Some(true);
+    app.new_file();
+    app.set_sidebar(true);
+    paint(&mut app);
+    app.track_modules();
+    let words = |app: &App| {
+        app.hits
+            .status
+            .iter()
+            .find(|(_, i)| *i == StatusItem::Words)
+            .unwrap()
+            .0
+    };
+    let original = words(&app);
+    let tree = app.layout.tree;
+    app.motion.module_fx.test_elapsed = Some(Duration::from_millis(39));
+    approach_document_status(&mut app);
+    app.track_modules();
+    paint(&mut app);
+    let alpha = app.motion.module_fx.document_spell.share(true);
+    assert!(alpha > 0.0 && alpha < 1.0);
+    assert_eq!(words(&app), original);
+    let footer = app.panels.sidebar.navigation.footer;
+    app.on_mouse_move(footer.x + 20.0, footer.y + 4.0);
+    app.track_modules();
+    paint(&mut app);
+    let after = app.motion.module_fx.document_spell.share(false);
+    assert!(after > 0.0 && after < alpha);
+    assert!(
+        !app.hits
+            .status
+            .iter()
+            .any(|(_, item)| *item == StatusItem::SpellCheck)
+    );
+    let footer_alpha = app.motion.module_fx.document_footer.share(true);
+    assert!(footer_alpha > 0.0 && footer_alpha < 1.0);
+    assert_eq!(words(&app), original);
+    assert_eq!(app.layout.tree, tree);
 }
 
 #[test]

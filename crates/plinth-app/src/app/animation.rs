@@ -68,7 +68,7 @@ pub(crate) const PDF_MOTION: Duration = TREE_ANIMATION;
 pub(super) const DIALOG_IN: Duration = Duration::from_millis(220);
 /// 设置浮层消失的时长（取自调参），短于 [`DIALOG_IN`]。
 pub(super) const DIALOG_OUT: Duration = Duration::from_millis(150);
-/// 菜单及快速打开面板高亮选中条滑动的过渡时长（附带首帧 25% 前导跃迁）。
+/// 菜单及快速打开面板高亮选中条滑动的过渡时长。
 pub(super) const MENU_PILL_GLIDE: Duration = Duration::from_millis(100);
 
 /// 返回浮层卡片（设置、`⌘P` 面板、输入条）出现、消失途中的（不透明度，缩放）。
@@ -433,6 +433,7 @@ impl App {
         }
         settle(&mut self.settings.switch_slide, |s| s.1);
         settle(&mut self.settings.key_slide, |s| s.1);
+        self.motion.sidebar_pill.get_mut().settle();
         {
             let mut pill = self.motion.picker_pill.get();
             pill.settle();
@@ -719,7 +720,7 @@ pub(crate) struct Motions {
     pub(crate) sidebar_pill: std::cell::Cell<MenuPillGlide>,
 }
 
-/// 菜单与快速打开列表选中高亮条的平滑纵向滑动状态（含首帧 25% 前导跃迁）。
+/// 菜单与快速打开列表选中高亮条的平滑纵向滑动状态。
 #[derive(Debug, Clone, Copy, Default)]
 pub(crate) struct MenuPillGlide {
     active: bool,
@@ -732,9 +733,9 @@ pub(crate) struct MenuPillGlide {
 }
 
 impl MenuPillGlide {
-    /// 选中高亮条是否仍在滑动。
+    /// 在绘制前统一清理时钟。即使当前帧绘制途中到期，也要再画一帧终点。
     pub(crate) fn animating(&self) -> bool {
-        self.clock.is_some_and(|c| !c.done())
+        self.clock.is_some()
     }
 
     /// 清除滑动状态，下次出现时直接对齐到首行目标。
@@ -765,7 +766,7 @@ impl MenuPillGlide {
         self.to_y = content_y;
     }
 
-    /// 返回当前帧高亮条的 `(y, h)`（带 25% 首帧前导系数），若尚未初始化或切菜单则直接吸附。
+    /// 返回当前帧高亮条的 `(y, h)`，若尚未初始化、切菜单或跨越很远则直接吸附。
     pub(crate) fn step(
         &mut self,
         key: u64,
@@ -773,7 +774,7 @@ impl MenuPillGlide {
         target_h: f32,
         animate: bool,
     ) -> (f32, f32) {
-        if !animate || !self.active || self.key != key {
+        if !animate || !self.active || self.key != key || (target_y - self.to_y).abs() > 400.0 {
             self.active = true;
             self.key = key;
             self.from_y = target_y;
@@ -786,27 +787,20 @@ impl MenuPillGlide {
 
         let (cur_y, cur_h) = self.current();
         if (target_y - self.to_y).abs() > 0.5 || (target_h - self.to_h).abs() > 0.5 {
-            if (target_y - self.to_y).abs() > 400.0 {
-                self.from_y = target_y;
-                self.to_y = target_y;
-                self.from_h = target_h;
-                self.to_h = target_h;
-                self.clock = None;
-                return (target_y, target_h);
-            }
             self.from_y = cur_y;
             self.from_h = cur_h;
             self.to_y = target_y;
             self.to_h = target_h;
             self.clock = Some(Clock::new(MENU_PILL_GLIDE));
         }
-        self.current()
+        // 首帧沿用刚采样的几何位置，连续掠过多行也不会每次都跳过一截。
+        (cur_y, cur_h)
     }
 
     fn current(&self) -> (f32, f32) {
         match self.clock {
             Some(clock) if !clock.done() => {
-                let t = 0.25 + 0.75 * clock.progress();
+                let t = clock.progress();
                 (
                     self.from_y + (self.to_y - self.from_y) * t,
                     self.from_h + (self.to_h - self.from_h) * t,

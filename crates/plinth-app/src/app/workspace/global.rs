@@ -548,13 +548,11 @@ impl App {
             return;
         }
 
-        let from = std::mem::replace(&mut self.panels.sidebar.view, view);
-        self.panels.sidebar.view_slide = self
-            .motion_clock(
-                plinth_config::Motion::Sidebar,
-                crate::app::animation::VIEW_SLIDE,
-            )
-            .map(|clock| (from, clock));
+        let clock = self.motion_clock(
+            plinth_config::Motion::Sidebar,
+            crate::app::animation::VIEW_SLIDE,
+        );
+        self.panels.sidebar.select_view(view, clock);
         self.finish_name_input();
         self.relayout();
 

@@ -51,7 +51,7 @@ impl Motion {
 
     /// 未单独配置时的偏好，仍受界面动效总开关控制。
     pub const fn default_enabled(self) -> bool {
-        !matches!(self, Self::ScrollBounce | Self::CaretGlide)
+        true
     }
 }
 
@@ -521,9 +521,9 @@ impl LayoutPreset {
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
 pub enum TabBarMode {
     /// 仅在打开多个标签或分栏时显示标签栏；单文件时展示简洁路径面包屑。
-    #[default]
     MultiOnly,
     /// 始终显示标签栏，并在点击侧栏文档时以新标签打开。
+    #[default]
     Always,
 }
 

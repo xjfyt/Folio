@@ -27,6 +27,7 @@ fn windows_document_title_leaves_the_menu_and_editor_clickable() {
     app.window.app_menu = true;
     app.window.controls = true;
     app.config.ui_layout_preset = Some(plinth_config::LayoutPreset::Workbench);
+    app.config.ui_tab_bar_mode = Some(plinth_config::TabBarMode::MultiOnly);
     app.editor.new_untitled_note();
     paint(&mut app);
     let bar = app.layout.top_bar;
@@ -46,10 +47,7 @@ fn windows_document_title_leaves_the_menu_and_editor_clickable() {
         assert!(!app.title_bar_double_click_zooms(x));
     }
 
-    app.editor.new_untitled_note();
-    paint(&mut app);
-    assert_eq!(app.editor.tab_count(), 2);
-    assert_eq!(app.layout.top_bar, bar);
+    assert!(!app.tab_strip_shown());
     assert_eq!(app.layout.view_header, Rect::default());
     assert_eq!(app.layout.doc_actions, Rect::default());
     assert_eq!(app.layout.card, Rect::default());
@@ -63,8 +61,9 @@ fn windows_document_title_leaves_the_menu_and_editor_clickable() {
     assert!(app.layout.app_menu_button.w > 0.0);
     assert!(!app.over_title_bar(100.0, bar.bottom() + 1.0));
 
-    app.config.ui_tab_bar_mode = Some(plinth_config::TabBarMode::Always);
+    app.editor.new_untitled_note();
     paint(&mut app);
+    assert_eq!(app.editor.tab_count(), 2);
     assert!(app.tab_strip_shown());
     assert_eq!(app.hits.tabs.len(), 2);
 }
@@ -130,6 +129,9 @@ fn hidden_menu_button_preference_remains_accessible_by_alt() {
     let mut app = blank_app(true);
     app.window.app_menu = true;
     app.config.ui_menu_button = Some(false);
+    paint(&mut app);
+    assert!(app.layout.menu_bar.h > 0.0);
+    app.config.ui_menu_bar = Some(false);
     paint(&mut app);
     assert_eq!(app.layout.menu_bar.h, 0.0);
     assert_eq!(app.layout.app_menu_button.w, 0.0);

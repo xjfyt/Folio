@@ -1134,7 +1134,7 @@
           "type": "boolean"
         },
         "caretGlide": {
-          "default": false,
+          "default": true,
           "description": "Glide to click. 点击时光标滑动。",
           "type": "boolean"
         },
@@ -1235,7 +1235,7 @@
           "type": "boolean"
         },
         "persistentTabs": {
-          "default": false,
+          "default": true,
           "description": "Always keep the tab bar visible even for a single open document. 始终显示标签栏。",
           "type": "boolean"
         },
@@ -1245,7 +1245,7 @@
           "type": "boolean"
         },
         "scrollBounce": {
-          "default": false,
+          "default": true,
           "description": "Scroll bounce. 滚动回弹。",
           "type": "boolean"
         },
@@ -1337,7 +1337,7 @@
           "type": "boolean"
         },
         "tabBarMode": {
-          "default": "multi-only",
+          "default": "always",
           "description": "Top bar tab visibility mode: multi-only (breadcrumb for single doc) or always. 顶栏标签页显示模式。",
           "enum": [
             "multi-only",

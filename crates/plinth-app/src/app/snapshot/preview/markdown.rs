@@ -542,11 +542,14 @@ fn edge_pull_never_changes_the_saved_reading_position() {
     app.pointer.mouse = (area.x + area.w * 0.5, area.y + area.h * 0.5);
     let pixel = |dy| MouseScrollDelta::PixelDelta(winit::dpi::PhysicalPosition::new(0.0, dy));
     app.config.ui_animations = Some(true);
+    app.config
+        .ui_motion
+        .set(plinth_config::Motion::ScrollBounce, Some(false));
     app.on_wheel_event(pixel(160.0), TouchPhase::Started);
     assert_eq!(app.edge_offset(ScrollTarget::Markdown), 0.0);
     app.config
         .ui_motion
-        .set(plinth_config::Motion::ScrollBounce, Some(true));
+        .set(plinth_config::Motion::ScrollBounce, None);
     app.on_wheel_event(pixel(160.0), TouchPhase::Started);
     assert!(app.edge_offset(ScrollTarget::Markdown) > 0.0);
     assert_eq!(app.edge_offset(ScrollTarget::Tree), 0.0);

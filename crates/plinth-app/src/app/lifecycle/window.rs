@@ -354,24 +354,15 @@ impl App {
         self.config.ui_layout_preset.unwrap_or_default()
     }
 
-    /// 顶栏标签页显示模式；传统测试模式恒为 `Always`，其余写作者模式默认只在多标签或分屏时展开标签栏。
+    /// 显式模式优先，兼容只保存 persistentTabs 的旧配置。
     pub(crate) fn effective_tab_bar_mode(&self) -> plinth_config::TabBarMode {
-        #[cfg(test)]
-        if self.panels.sidebar.legacy_chrome {
-            return plinth_config::TabBarMode::Always;
+        use plinth_config::TabBarMode;
+        match (self.config.ui_tab_bar_mode, self.config.ui_persistent_tabs) {
+            (Some(mode), _) => mode,
+            (None, Some(false)) => TabBarMode::MultiOnly,
+            (None, Some(true)) => TabBarMode::Always,
+            (None, None) => TabBarMode::default(),
         }
-        if let Some(mode) = self.config.ui_tab_bar_mode {
-            return mode;
-        }
-        // A previous workbench session must not silently restore both title bars
-        // for ordinary Windows documents. An explicit tab preference still wins.
-        if self.config.ui_persistent_tabs == Some(true)
-            || (self.effective_layout_preset() == plinth_config::LayoutPreset::Workbench
-                && !(cfg!(windows) && self.document_sidebar()))
-        {
-            return plinth_config::TabBarMode::Always;
-        }
-        plinth_config::TabBarMode::MultiOnly
     }
 
     /// 写作工作区多标签的绘制样式（连体 / 胶囊 / 卡片内），默认连体。
@@ -399,27 +390,14 @@ impl App {
         self.config.ui_icon_style.unwrap_or_default()
     }
 
-    /// 当前是否展示完整标签条（否则在单文档模式下展示路径面包屑）。
-    ///
-    /// 写作工作区收起侧栏且仅余单个未固定文档时，即使设为「始终显示」也收敛为单行极简顶栏。
+    /// 独立阅读窗口不显示标签。普通窗口收起侧栏也保留标签，避免切换时顶栏跳动。
     pub(crate) fn tab_strip_shown(&self) -> bool {
-        if self.window.standalone_doc || self.editor.tabs().is_empty() || self.document_title_bar()
-        {
-            return false;
-        }
-        let multi_needed = self.editor.tab_count() > 1
-            || self.editor.panes.is_split()
-            || self.editor.tabs().iter().any(|d| d.is_pinned());
-        match self.effective_tab_bar_mode() {
-            plinth_config::TabBarMode::Always => {
-                if self.writing_workspace() && !self.sidebar_open() {
-                    multi_needed
-                } else {
-                    true
-                }
-            }
-            plinth_config::TabBarMode::MultiOnly => multi_needed,
-        }
+        !self.window.standalone_doc
+            && !self.editor.tabs().is_empty()
+            && (self.effective_tab_bar_mode() == plinth_config::TabBarMode::Always
+                || self.editor.tab_count() > 1
+                || self.editor.panes.is_split()
+                || self.editor.tabs().iter().any(|d| d.is_pinned()))
     }
 
     /// 是否在写作工作区的侧栏、面包屑与标签中隐藏 `.md` / `.markdown` 扩展名。
@@ -487,11 +465,9 @@ impl App {
         self.status_bar_mode() != plinth_config::StatusBarMode::Hidden
     }
 
-    /// 已明确隐藏按钮的旧配置升级后仍只通过 Alt 呼出菜单。
+    /// 平铺菜单默认开启，收起后的按钮偏好不影响菜单栏本身。
     pub(crate) fn menu_bar_enabled(&self) -> bool {
-        self.config
-            .ui_menu_bar
-            .unwrap_or(self.config.ui_menu_button != Some(false))
+        self.config.ui_menu_bar != Some(false)
     }
 
     /// 平铺菜单栏收起后保留原来的按钮和 Alt 快捷键。

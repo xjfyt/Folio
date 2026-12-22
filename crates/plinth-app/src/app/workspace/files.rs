@@ -3,7 +3,7 @@
 //! 系统文件面板由 [`Pick`] 描述用途，[`App::pick`] 弹出，选择结果经事件循环回到
 //! [`App::on_picked`]。保存有界面线程与后台两条路径，后台保存见 `background_save.rs`。
 
-use std::collections::VecDeque;
+use std::collections::{HashSet, VecDeque};
 use std::io;
 
 use web_time::{Duration, Instant};
@@ -153,7 +153,7 @@ pub struct TabBar {
     /// 刚关掉、正在原地淡出的标签（右边的标签同时滑过来补上它的位置）。
     pub closing: Vec<TabGhost>,
     /// 上一帧有哪些标签（`None`：还没画过）：多出来的一个是刚打开的，从零宽过渡到原宽并淡入。
-    pub known: Option<Vec<DocumentId>>,
+    pub known: Option<HashSet<DocumentId>>,
     /// 刚打开、正在展开的标签。
     pub opening: Vec<(DocumentId, crate::app::animation::Clock)>,
     /// `⌘` 单击、`⇧` 单击选中的各个标签。
@@ -485,9 +485,9 @@ impl App {
         self.editor.move_document(new, old);
         // 标签栏将新标签视为原标签，不播放打开动画。
         if let Some(known) = &mut self.tabs.known
-            && let Some(slot) = known.iter_mut().find(|k| **k == replaced)
+            && known.remove(&replaced)
         {
-            *slot = id;
+            known.insert(id);
         }
         self.discard_tab(replaced);
     }

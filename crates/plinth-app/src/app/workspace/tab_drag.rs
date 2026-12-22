@@ -610,22 +610,26 @@ impl App {
     ///
     /// 一次多出多个标签（启动时恢复现场、切换目录）、第一次画、动态效果关闭时不做，直接到位。
     pub(crate) fn note_opened_tabs(&mut self) {
-        let ids: Vec<DocumentId> = self.editor.tabs().iter().map(|d| d.id).collect();
-        if let Some(known) = &self.tabs.known {
-            let new: Vec<DocumentId> = ids
-                .iter()
-                .filter(|id| !known.contains(id))
-                .copied()
-                .collect();
-            if let [id] = new[..]
-                && let Some(clock) = self.clock(TAB_SLIDE)
-            {
-                self.tabs.opening.retain(|(o, _)| *o != id);
-                self.tabs.opening.push((id, clock));
-            }
+        // 绘制每帧都会经过这里。只在成员变化时更新集合，拖动重排不分配临时列表。
+        let ids = self.editor.tabs().iter().map(|d| d.id);
+        let Some(known) = &mut self.tabs.known else {
+            self.tabs.known = Some(ids.collect());
+            return;
+        };
+        let mut added = ids.clone().filter(|id| !known.contains(id));
+        let first = added.next();
+        let only_one = first.filter(|_| added.next().is_none());
+        if first.is_some() || ids.len() != known.len() {
+            known.clear();
+            known.extend(ids);
         }
-        self.tabs.opening.retain(|(id, _)| ids.contains(id));
-        self.tabs.known = Some(ids);
+        self.tabs.opening.retain(|(id, _)| known.contains(id));
+        if let Some(id) = only_one
+            && let Some(clock) = self.clock(TAB_SLIDE)
+        {
+            self.tabs.opening.retain(|(o, _)| *o != id);
+            self.tabs.opening.push((id, clock));
+        }
     }
 
     /// 标签 `id` 展开的程度（0 到 1）：刚打开时从 0 过渡到 1，其余的标签一直是 1。

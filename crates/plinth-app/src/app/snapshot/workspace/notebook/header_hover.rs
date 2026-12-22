@@ -39,6 +39,7 @@ fn follow_and_click(app: &mut App, target: Hover, locate: impl Fn(&App) -> Rect)
 
 fn expanded_history() -> App {
     let (mut app, root) = note_app("header-hover-new-tab");
+    app.config.ui_tab_bar_mode = Some(plinth_config::TabBarMode::MultiOnly);
     app.open_path(&root.join("薄荷.md"));
     app.set_sidebar(false);
     hover(&mut app, 420.0, 200.0);
@@ -65,6 +66,7 @@ fn json_source() -> App {
 
 fn preview_source(name: &str) -> App {
     let (mut app, root) = note_app("header-hover-source");
+    app.config.ui_tab_bar_mode = Some(plinth_config::TabBarMode::MultiOnly);
     let path = root.join(name);
     std::fs::write(
         &path,
@@ -450,6 +452,7 @@ fn stationary_click_on_more_and_long_title_plus_during_terminal_reveal() {
     use crate::app::workspace::doc_chrome::DocActionButton;
     for plus in [false, true] {
         let (mut app, root) = note_app("header-long-title");
+        app.config.ui_tab_bar_mode = Some(plinth_config::TabBarMode::MultiOnly);
         let path = root.join(format!("{}.md", "W".repeat(155)));
         std::fs::write(&path, "# Test").unwrap();
         app.open_path(&path);

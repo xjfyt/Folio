@@ -941,7 +941,11 @@ fn draw_code_item(
         language
     };
     // Bound measurement of user-provided info strings even on a very long opening line.
-    let label = &label[..label.floor_char_boundary(96)];
+    let mut end = label.len().min(96);
+    while !label.is_char_boundary(end) {
+        end -= 1;
+    }
+    let label = &label[..end];
     let size = 12.0;
     let m = frame.metrics(FontKind::Mono, size);
     let w = frame.measure(FontKind::Mono, size, label);

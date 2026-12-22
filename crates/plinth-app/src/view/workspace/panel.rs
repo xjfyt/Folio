@@ -56,16 +56,16 @@ fn draw_document_tabs(app: &App, frame: &mut Frame<'_>, tabs: &[(Rect, SidebarVi
             color,
             rect,
         );
-        if active {
-            let w = (rect.w * 0.72).min(84.0).round();
-            let mark = Rect::new(
-                (center(rect).0 - w / 2.0).round(),
-                rect.bottom() - 4.0,
-                w,
-                4.0,
-            );
-            frame.rect_clipped(mark, p.text, 0.0, rect);
-        }
+    }
+    if let Some(slot) = app.panels.sidebar.selected_tab(tabs) {
+        let w = (slot.w * 0.72).min(84.0).round();
+        let mark = Rect::new(
+            (center(slot).0 - w / 2.0).round(),
+            slot.bottom() - 4.0,
+            w,
+            4.0,
+        );
+        frame.rect_clipped(mark, p.text, 0.0, app.layout.sidebar);
     }
 }
 
@@ -100,17 +100,7 @@ pub(super) fn draw_view_tabs(app: &App, frame: &mut Frame<'_>) {
     let (raised, edge) = segment_colors(p, track_bg);
 
     // 凸起的那一段：切换视图时从上一个视图的位置滑过来（`Sidebar::view_slide`），先绘制，图标压在上面。
-    let at = |view: SidebarView| tabs.iter().find(|t| t.1 == view).map(|t| t.0);
-    if let Some(to) = at(app.panels.sidebar.view) {
-        let slot = match app
-            .panels
-            .sidebar
-            .view_slide
-            .and_then(|(from, clock)| Some((at(from)?, clock)))
-        {
-            Some((from, clock)) => Rect::new(clock.between(from.x, to.x), to.y, to.w, to.h),
-            None => to,
-        };
+    if let Some(slot) = app.panels.sidebar.selected_tab(&tabs) {
         frame.rect_clipped(slot, edge, RADIUS_ROW, clip);
         frame.rect_clipped(slot.inset(0.5, 0.5), raised, RADIUS_ROW - 0.5, clip);
     }

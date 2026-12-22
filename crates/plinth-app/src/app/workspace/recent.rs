@@ -326,7 +326,7 @@ impl App {
         self.request_redraw();
     }
 
-    /// 冷启动不经过窗口的 open_files。按当前标签优先的顺序一次记下显式打开的文件，
+    /// 冷启动不经过窗口的 `open_files`。按当前标签优先的顺序一次记下显式打开的文件，
     /// 不能把恢复的其他草稿、目录或读取失败的占位标签一并写入系统最近列表。
     pub(crate) fn remember_launch_files(&mut self, targets: &[crate::cli::Target]) {
         if targets.is_empty()

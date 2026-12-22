@@ -13,19 +13,30 @@ impl Clock {
 }
 
 #[test]
-fn menu_pill_glide_applies_lead_in_and_snaps_on_context_change() {
+fn menu_pill_glide_retargets_continuously_and_snaps_on_context_change() {
     let mut pill = MenuPillGlide::default();
     assert_eq!(pill.step(1, 20.0, 24.0, true), (20.0, 24.0));
     assert!(!pill.animating());
 
     // Sample the start of the glide independently of the test thread's scheduling.
-    pill.step(1, 68.0, 24.0, true);
+    assert_eq!(pill.step(1, 68.0, 32.0, true), (20.0, 24.0));
     pill.clock.as_mut().expect("glide started").frozen = Some(Duration::ZERO);
     assert!(pill.animating());
-    assert_eq!(pill.step(1, 68.0, 24.0, true), (32.0, 24.0));
+    assert_eq!(pill.step(1, 68.0, 32.0, true), (20.0, 24.0));
+    pill.clock = Some(Clock::frozen(MENU_PILL_GLIDE / 2, MENU_PILL_GLIDE));
+    let halfway = pill.step(1, 68.0, 32.0, true);
+    assert_eq!(halfway, (62.0, 31.0));
+    assert_eq!(pill.step(1, 8.0, 20.0, true), halfway);
+    pill.clock = Some(Clock::frozen(MENU_PILL_GLIDE, MENU_PILL_GLIDE));
+    assert!(pill.animating(), "到期的时钟应唤醒最后一帧");
+    pill.settle();
+    assert_eq!(pill.step(1, 8.0, 20.0, true), (8.0, 20.0));
+    assert!(!pill.animating());
+    assert_eq!(pill.step(1, 600.0, 20.0, true), (600.0, 20.0));
+    assert!(!pill.animating());
 
     // Changing menu key snaps directly to the new target.
-    assert_eq!(pill.step(2, 120.0, 28.0, true), (120.0, 28.0));
+    assert_eq!(pill.step(2, 320.0, 28.0, true), (320.0, 28.0));
     assert!(!pill.animating());
 
     // Reduced motion snaps directly without animating.

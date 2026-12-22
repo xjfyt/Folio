@@ -289,7 +289,7 @@ pub(super) fn section_specs() -> Vec<(&'static str, &'static str, Vec<Spec>)> {
                 ),
                 b(
                     "persistentTabs",
-                    false,
+                    true,
                     "Always keep the tab bar visible even for a single open document. 始终显示标签栏。",
                 ),
                 e(
@@ -312,7 +312,7 @@ pub(super) fn section_specs() -> Vec<(&'static str, &'static str, Vec<Spec>)> {
                 ),
                 e(
                     "tabBarMode",
-                    Some(TabBarMode::MultiOnly.name()),
+                    Some(TabBarMode::default().name()),
                     enum_names(&TabBarMode::ALL, TabBarMode::name),
                     "Top bar tab visibility mode: multi-only (breadcrumb for single doc) or always. 顶栏标签页显示模式。",
                 ),

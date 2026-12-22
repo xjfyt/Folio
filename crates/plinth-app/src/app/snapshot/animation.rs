@@ -5,6 +5,72 @@ use std::time::Duration;
 use super::*;
 
 #[test]
+fn document_tab_indicator_slides_across_the_gap_and_reverses_in_place() {
+    use crate::app::animation::VIEW_SLIDE;
+
+    let mut app = blank_app(false);
+    app.panels.sidebar.legacy_chrome = false;
+    app.restore_panel_width();
+    app.restore_sidebar_for_window();
+    app.new_file();
+    paint(&mut app);
+    let tabs = app.sidebar_tabs();
+    let (files, outline) = (tabs[0].0, tabs[1].0);
+    let pixel_at_seam = |app: &App| {
+        let renderer = app.frame.renderer.as_ref().unwrap();
+        let image = renderer.image().unwrap();
+        let scale = renderer.scale_factor();
+        let x = (files.right() * scale) as usize;
+        let y = ((files.bottom() - 2.0) * scale) as usize;
+        image.pixels[y * image.width as usize + x]
+    };
+    let background = pixel_at_seam(&app);
+    // 缓出曲线在时间约 1/5 时经过中点，选中条跨过两个点击区域的交界。
+    let clock = Clock::frozen(VIEW_SLIDE / 5, VIEW_SLIDE);
+    app.panels
+        .sidebar
+        .select_view(SidebarView::Outline, Some(clock));
+    paint(&mut app);
+    let shown = app.panels.sidebar.selected_tab(&tabs).unwrap();
+    assert!(files.x < shown.x && shown.x < outline.x);
+    assert_ne!(pixel_at_seam(&app), background);
+
+    app.panels
+        .sidebar
+        .select_view(SidebarView::Files, Some(clock));
+    let back = app.panels.sidebar.selected_tab(&tabs).unwrap();
+    assert!((back.x - shown.x).abs() < 0.001);
+    app.panels.sidebar.select_view(SidebarView::Outline, None);
+    assert_eq!(app.panels.sidebar.selected_tab(&tabs), Some(outline));
+    paint(&mut app);
+    assert_eq!(pixel_at_seam(&app), background);
+}
+
+#[test]
+fn tab_motion_tracks_document_membership_across_reorder_and_replacement() {
+    let mut app = blank_app(false);
+    for _ in 0..3 {
+        app.editor.new_untitled();
+    }
+    app.note_opened_tabs();
+    let id = app.editor.documents[0].id;
+    app.tabs
+        .opening
+        .push((id, Clock::frozen(TAB_SLIDE / 2, TAB_SLIDE)));
+    app.editor.move_document(0, 2);
+    app.note_opened_tabs();
+    assert_eq!(app.tab_grow(id), 0.875);
+    assert_eq!(app.editor.close(2).unwrap().id, id);
+    app.editor.new_untitled();
+    app.note_opened_tabs();
+    assert!(app.tabs.opening.is_empty());
+    let known = app.tabs.known.as_ref().unwrap();
+    assert_eq!(known.len(), 3);
+    assert!(!known.contains(&id));
+    assert!(app.editor.tabs().iter().all(|doc| known.contains(&doc.id)));
+}
+
+#[test]
 fn idle_redraw_stops_when_a_cloud_transfer_loses_focus() {
     use crate::app::lifecycle::FrameDamage;
     use crate::app::workspace::cloud::CloudStatus;

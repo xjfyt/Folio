@@ -70,7 +70,7 @@ pub struct Sidebar {
     /// 写作侧栏文件区域当前显示文件树还是平铺笔记列表。
     pub(crate) file_mode: SidebarFileMode,
     /// 切换侧栏视图时，视图切换器中选中的一段从上一个视图滑入：记录上一个视图和动画时钟。
-    pub(crate) view_slide: Option<(SidebarView, crate::app::animation::Clock)>,
+    pub(in crate::app) view_slide: Option<(SidebarView, crate::app::animation::Clock)>,
     pub(crate) navigation: notebook::Navigation,
     pub(crate) browser: Option<folder_browser::Folder>,
     pub(crate) flat_notes: flat_list::FlatNotes,
@@ -84,6 +84,33 @@ pub struct Sidebar {
     /// Explicit compatibility mode for the original Plinth UI tests.
     #[cfg(test)]
     pub(in crate::app) legacy_chrome: bool,
+}
+
+impl Sidebar {
+    /// 快速来回切换时沿用当前选中条的位置，避免先跳到上一次的终点。
+    pub(in crate::app) fn select_view(&mut self, view: SidebarView, clock: Option<Clock>) {
+        let from = self.view;
+        self.view_slide = clock.map(|fresh| {
+            let clock = match self.view_slide {
+                Some((previous, running)) if previous == view => running.reversed(),
+                _ => fresh,
+            };
+            (from, clock)
+        });
+        self.view = view;
+    }
+
+    /// 按当前帧的布局插值，侧栏移动或改变宽度时仍与标签对齐。
+    pub(crate) fn selected_tab(&self, tabs: &[(Rect, SidebarView)]) -> Option<Rect> {
+        let at = |view| tabs.iter().find(|t| t.1 == view).map(|t| t.0);
+        let mut slot = at(self.view)?;
+        if let Some((from, clock)) = self.view_slide
+            && let Some(old) = at(from)
+        {
+            slot.x = clock.between(old.x, slot.x);
+        }
+        Some(slot)
+    }
 }
 
 impl Default for Sidebar {
