@@ -77,17 +77,17 @@ common-link-scheme-not-allowed = Only http, https, and mailto links are supporte
 
 ## Move to the Applications folder
 
-app-move-title = Move Plinth to the Applications folder?
-app-move-detail = Plinth is running directly from “{ $folder }” and can’t update itself. After it moves to the Applications folder, the original is moved to the Trash and only this copy of Plinth stays on your Mac.
-app-move-detail-image = Plinth is running from a disk image and can’t update itself. After it moves to the Applications folder, the disk image is ejected and only this copy of Plinth stays on your Mac.
+app-move-title = Move Folio to the Applications folder?
+app-move-detail = Folio is running from “{ $folder }”. After the move to Applications, the original copy goes to the Trash.
+app-move-detail-image = Folio is running from a disk image. After the move to Applications, macOS ejects the disk image.
 app-move-button = Move to Applications Folder
 app-move-stay = Don’t Move
 app-move-failed = Couldn’t move to the Applications folder: { $error }
-app-move-target-running = The copy of Plinth in the Applications folder is running. Quit it first
+app-move-target-running = The copy of Folio in the Applications folder is running. Quit it first
 app-move-trash-failed = Couldn’t move “{ $path }” to the Trash
 app-move-copy-failed = Copying failed ({ $status })
-app-move-relaunch-failed = Couldn’t relaunch Plinth: { $error }
-app-move-unknown-location = Couldn’t determine where Plinth is
+app-move-relaunch-failed = Couldn’t relaunch Folio: { $error }
+app-move-unknown-location = Couldn’t determine where Folio is
 close-confirm-quit = Quit?
 close-confirm-window = Close this window?
 net-proxy = Couldn’t connect to the proxy server

@@ -6,7 +6,7 @@ MimeType=inode/directory;
 Actions=openInPlinth;
 
 [Desktop Action openInPlinth]
-Name=Open in Plinth
-Name[zh_CN]=在 Plinth 中打开
+Name=Open in Folio
+Name[zh_CN]=在 Folio 中打开
 Icon=plinth
 Exec=plinth %F

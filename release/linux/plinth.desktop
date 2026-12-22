@@ -1,5 +1,5 @@
 [Desktop Entry]
-Name=Plinth
+Name=Folio
 Comment=A local-first Markdown writing app
 Exec=plinth %F
 Icon=plinth

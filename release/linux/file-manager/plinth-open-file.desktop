@@ -6,7 +6,7 @@ MimeType=text/plain;
 Actions=openWithPlinth;
 
 [Desktop Action openWithPlinth]
-Name=Open with Plinth
-Name[zh_CN]=通过 Plinth 打开
+Name=Open with Folio
+Name[zh_CN]=通过 Folio 打开
 Icon=plinth
 Exec=plinth %F

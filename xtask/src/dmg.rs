@@ -18,9 +18,8 @@ const BUNDLE_ID: &str = "io.github.loosand.plinth";
 
 /// 应用的显示名：菜单栏、访达、程序坞、「打开方式」和更新窗口里写的名字，也是 dmg 的卷名。
 ///
-/// 应用包（`plinth.app`）、可执行文件和命令行命令仍是小写的 `plinth`；访达按 `CFBundleDisplayName`
-/// 显示应用的名字，不显示包名。
-const APP_NAME: &str = "Plinth";
+/// 构建目录中的应用包仍为 `plinth.app`，发行脚本使用 `Folio.app`。可执行文件和命令行命令保留原名。
+const APP_NAME: &str = "Folio";
 
 /// 构建 release，组成临时签名（ad-hoc）的 `target/release/bundle/plinth.app`，返回应用的路径和
 /// 版本号。
@@ -299,10 +298,13 @@ fn fill_volume(volume: &Path, app: &Path, background: &Path, icon: &Path) -> Res
     use finder::{Plist, Record, Value};
 
     let io = |e: std::io::Error| e.to_string();
-    // `ditto` 原样保留签名和扩展属性。
-    run(Command::new("ditto")
-        .arg(app)
-        .arg(volume.join("plinth.app")))?;
+    // 保留签名包名，使 Finder 布局和拖入「应用程序」后的名称与 ZIP 一致。
+    let app_name = app
+        .file_name()
+        .and_then(|name| name.to_str())
+        .filter(|name| name.ends_with(".app"))
+        .ok_or_else(|| format!("应用包名无效：{}", app.display()))?;
+    run(Command::new("ditto").arg(app).arg(volume.join(app_name)))?;
     std::os::unix::fs::symlink("/Applications", volume.join("Applications")).map_err(io)?;
     let hidden = volume.join(".background");
     std::fs::create_dir(&hidden).map_err(io)?;
@@ -374,7 +376,7 @@ fn fill_volume(volume: &Path, app: &Path, background: &Path, icon: &Path) -> Res
         // 用图标视图打开。
         root(b"vstl", Value::Type(*b"icnv")),
         root(b"vSrn", Value::Long(1)),
-        Record::icon_at("plinth.app", APP_AT),
+        Record::icon_at(app_name, APP_AT),
         Record::icon_at("Applications", APPLICATIONS_AT),
     ])?;
     std::fs::write(volume.join(".DS_Store"), store).map_err(io)?;
@@ -610,11 +612,11 @@ fn write_png(path: &Path, pixels: &plinth_preview::image::Pixels) -> Result<(), 
 }
 
 /// 访达「服务」菜单中的服务名，也是 `ServicesMenu.strings` 中各语言译文的键。
-const SERVICE_TITLE: &str = "Open in Plinth";
+const SERVICE_TITLE: &str = "Open in Folio";
 
 /// 写入各语言的服务名（`<语言>.lproj/ServicesMenu.strings`），系统按用户的首选语言显示。
 fn write_services_menu(resources: &Path) -> Result<(), String> {
-    for (language, title) in [("en", SERVICE_TITLE), ("zh-Hans", "在 Plinth 中打开")] {
+    for (language, title) in [("en", SERVICE_TITLE), ("zh-Hans", "在 Folio 中打开")] {
         let dir = resources.join(format!("{language}.lproj"));
         std::fs::create_dir_all(&dir).map_err(|e| format!("{}：{e}", dir.display()))?;
         let file = dir.join("ServicesMenu.strings");
@@ -628,15 +630,15 @@ fn write_services_menu(resources: &Path) -> Result<(), String> {
 ///
 /// `CFBundleDocumentTypes` 声明能打开 Markdown 文档（`net.daringfireball.markdown`）、文本文件
 /// （`public.text`）和文件夹（`public.folder`）：有了这一项，文件和文件夹才能拖到程序坞的图标
-/// 上，「打开方式」里也才列出 Plinth。等级是 `Alternate`，不占用其他应用的默认打开方式。
+/// 上，「打开方式」里也才列出 Folio。等级是 `Alternate`，不占用其他应用的默认打开方式。
 ///
 /// `UTImportedTypeDeclarations` 显式导入 `net.daringfireball.markdown` 及常见 Markdown 扩展名，
 /// 确保系统即使未预先注册该 UTI 也能将 `.md` / `.markdown` 归类到同一类型。
 ///
 /// `CFBundleURLTypes` 声明 `plinth` 协议：打开 `plinth://file/<绝对路径>[:行[:列]]` 链接时系统交给
-/// Plinth（应用委托的 `application:openURLs:`）。
+/// Folio（应用委托的 `application:openURLs:`）。
 ///
-/// `NSServices` 声明一项服务「在 Plinth 中打开」（见 [`SERVICE_TITLE`]），出现在访达右键菜单的
+/// `NSServices` 声明一项服务「在 Folio 中打开」（见 [`SERVICE_TITLE`]），出现在访达右键菜单的
 /// 「服务」中，只针对文本文件（`public.text`）和文件夹。声明了 `NSRequiredContext`，安装后即
 /// 启用；用户可在「系统设置 → 键盘 → 键盘快捷键 → 服务」中关闭。服务由应用委托处理（消息名
 /// `openInPlinth`），不安装扩展，也不修改任何文件类型的默认打开方式。

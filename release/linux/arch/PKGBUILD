@@ -1,9 +1,9 @@
 pkgname=plinth
 pkgver=${PLINTH_ARCH_VERSION:?PLINTH_ARCH_VERSION is required}
 pkgrel=1
-pkgdesc='A local-first Markdown writing app'
+pkgdesc='Folio, a local-first Markdown editor'
 arch=('x86_64' 'aarch64')
-url='https://github.com/DEEIX-AI/plinth'
+url='https://github.com/xjfyt/Folio'
 license=('GPL-3.0-or-later')
 depends=('glibc>=2.28' 'libgcc' 'fontconfig' 'ttf-dejavu' 'libxkbcommon'
          'libxkbcommon-x11' 'libx11' 'libxcb' 'libxcursor' 'libxi' 'libxrandr' 'wayland')

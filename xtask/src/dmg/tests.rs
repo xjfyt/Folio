@@ -1,6 +1,22 @@
-//! `dmg` 的测试：`Info.plist` 中的「在 Plinth 中打开」服务和 `plinth` 协议的声明，以及各语言的服务名。
+//! `dmg` 的测试：`Info.plist` 中的「在 Folio 中打开」服务和 `plinth` 协议的声明，以及各语言的服务名。
 
 use super::*;
+
+#[test]
+fn folio_preserves_the_bundle_identity_and_disables_unconfigured_updates() {
+    for arch in ["arm64", "x86_64"] {
+        let plist = info_plist("1.2.3", &sparkle::UpdateConfig::default(), arch);
+        for (key, value) in [
+            ("CFBundleName", "Folio"),
+            ("CFBundleDisplayName", "Folio"),
+            ("CFBundleExecutable", "plinth"),
+            ("CFBundleIdentifier", "io.github.loosand.plinth"),
+        ] {
+            assert!(plist.contains(&format!("<key>{key}</key>\n\t<string>{value}</string>")));
+        }
+        assert!(!plist.contains("SUFeedURL"));
+    }
+}
 
 #[test]
 fn open_with_only_offers_markdown_text_and_folders_as_alternates() {
@@ -54,7 +70,7 @@ fn info_plist_declares_the_open_service_for_text_files_and_folders() {
     let service = &plist[start..];
     let service = &service[..service.find("</array>\n\t<key>").unwrap()];
     for want in [
-        "<string>Open in Plinth</string>",
+        "<string>Open in Folio</string>",
         "<key>NSMessage</key>\n\t\t\t<string>openInPlinth</string>",
         // 声明了 `NSRequiredContext` 的服务安装后即启用。
         "<key>NSRequiredContext</key>\n\t\t\t<dict/>",

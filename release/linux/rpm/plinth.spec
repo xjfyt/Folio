@@ -3,9 +3,9 @@
 Name:           plinth
 Version:        %{plinth_version}
 Release:        1
-Summary:        A local-first Markdown writing app
+Summary:        Folio, a local-first Markdown editor
 License:        GPL-3.0-or-later
-URL:            https://github.com/DEEIX-AI/plinth
+URL:            https://github.com/xjfyt/Folio
 ExclusiveArch:  x86_64 aarch64
 
 # Libraries linked at build time (glibc and its symbol versions, libgcc) are found by rpmbuild. The
@@ -25,7 +25,7 @@ Recommends:     (dejavu-sans-fonts or dejavu-fonts)
 
 # Ship the release binaries as built: no stripping and no debug package.
 %global debug_package %{nil}
-# There is no %changelog to take a build date from; the release notes live on github.com/DEEIX-AI/plinth.
+# There is no %changelog to take a build date from; the release notes live on github.com/xjfyt/Folio.
 %global source_date_epoch_from_changelog 0
 %global __os_install_post %{nil}
 %global _build_id_links none

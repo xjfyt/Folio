@@ -68,17 +68,17 @@ common-link-scheme-not-allowed = 仅支持 http、https 和 mailto 链接
 
 ## 移到「应用程序」文件夹
 
-app-move-title = 要将 Plinth 移到「应用程序」文件夹吗？
-app-move-detail = Plinth 当前在「{ $folder }」中直接运行，无法自动更新。移到「应用程序」文件夹后，原件将移到废纸篓，系统中只保留这一份 Plinth。
-app-move-detail-image = Plinth 当前从磁盘映像运行，无法自动更新。移到「应用程序」文件夹后，磁盘映像将被推出，系统中只保留这一份 Plinth。
+app-move-title = 要将 Folio 移到「应用程序」文件夹吗？
+app-move-detail = Folio 当前从「{ $folder }」运行。移到「应用程序」后，原件将移到废纸篓。
+app-move-detail-image = Folio 当前从磁盘映像运行。移到「应用程序」后，系统会推出磁盘映像。
 app-move-button = 移到「应用程序」文件夹
 app-move-stay = 不移动
 app-move-failed = 无法移到「应用程序」文件夹：{ $error }
-app-move-target-running = 「应用程序」文件夹中的 Plinth 正在运行，请先将其退出
+app-move-target-running = 「应用程序」文件夹中的 Folio 正在运行，请先将其退出
 app-move-trash-failed = 无法将「{ $path }」移到废纸篓
 app-move-copy-failed = 复制失败（{ $status }）
-app-move-relaunch-failed = 无法重新启动 Plinth：{ $error }
-app-move-unknown-location = 无法确定 Plinth 的位置
+app-move-relaunch-failed = 无法重新启动 Folio：{ $error }
+app-move-unknown-location = 无法确定 Folio 的位置
 close-confirm-quit = 要退出吗？
 close-confirm-window = 要关闭此窗口吗？
 net-proxy = 连不上代理服务器

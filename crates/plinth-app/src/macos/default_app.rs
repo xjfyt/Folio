@@ -14,12 +14,12 @@ const LS_ROLES_ALL: u32 = 0xFFFF_FFFF;
 /// macOS 默认 `.md` 打开方式的当前状态。
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
 pub enum DefaultMarkdownStatus {
-    /// Plinth 已是系统默认的 `.md` 打开方式。
+    /// Folio 已是系统默认的 `.md` 打开方式。
     Default,
-    /// 已找到 `.app` 包（当前包或已安装的 `Plinth.app`），可设为默认打开方式。
+    /// 已找到 `.app` 包（当前包或已安装的 `Folio.app`），可设为默认打开方式。
     #[default]
     Available,
-    /// 未检测到 `.app` 包（例如开发二进制运行且「应用程序」中未安装 `Plinth.app`）。
+    /// 未检测到 `.app` 包（例如开发二进制运行且「应用程序」中未安装 `Folio.app`）。
     Unavailable,
 }
 
@@ -95,7 +95,7 @@ fn default_role_handler(uti: &str, role: u32) -> Option<String> {
     }
 }
 
-/// 查询当前系统中 Plinth 作为默认 `.md` 文档打开方式的状态。
+/// 查询当前系统中 Folio 作为默认 `.md` 文档打开方式的状态。
 pub fn default_markdown_status() -> DefaultMarkdownStatus {
     let Some(bundle_id) = plinth_bundle_id() else {
         return DefaultMarkdownStatus::Unavailable;
@@ -110,14 +110,14 @@ pub fn default_markdown_status() -> DefaultMarkdownStatus {
     }
 }
 
-/// 将 Plinth 设为 `.md` 与 `.markdown` 文档的默认打开方式。
+/// 将 Folio 设为 `.md` 与 `.markdown` 文档的默认打开方式。
 ///
 /// # Errors
 ///
-/// 找不到已安装的 `Plinth.app`，或 `LaunchServices` 返回非零 `OSStatus` 时返回错误原因。
+/// 找不到已安装的 `Folio.app`，或 `LaunchServices` 返回非零 `OSStatus` 时返回错误原因。
 #[cfg_attr(test, allow(dead_code))]
 pub fn set_default_markdown_app() -> Result<(), String> {
-    let bundle_id = plinth_bundle_id().ok_or_else(|| "Plinth.app not found".to_owned())?;
+    let bundle_id = plinth_bundle_id().ok_or_else(|| "Folio.app not found".to_owned())?;
     let ns_bundle_id =
         ns_string(&bundle_id).ok_or_else(|| "invalid bundle identifier".to_owned())?;
 

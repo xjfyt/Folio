@@ -1,6 +1,6 @@
 [Desktop Entry]
-Name=Plinth
-Comment=Open plinth:// links in Plinth
+Name=Folio
+Comment=Open plinth:// links in Folio
 Exec=plinth %u
 Icon=plinth
 Type=Application

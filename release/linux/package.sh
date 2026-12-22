@@ -42,10 +42,10 @@ Version: $deb_version
 Section: editors
 Priority: optional
 Architecture: $deb_arch
-Maintainer: Plinth Contributors <https://github.com/DEEIX-AI/plinth>
-Homepage: https://github.com/DEEIX-AI/plinth
+Maintainer: Folio Contributors <https://github.com/xjfyt/Folio>
+Homepage: https://github.com/xjfyt/Folio
 Depends: libc6 (>= $GLIBC_FLOOR), libgcc-s1, fontconfig, fonts-dejavu-core, libxkbcommon0, libxkbcommon-x11-0, libx11-6, libx11-xcb1, libxcb1, libxcursor1, libxi6, libxrandr2, libwayland-client0
-Description: A local-first Markdown writing app
+Description: Folio, a local-first Markdown editor
  A native Rust workspace for writing, searching, and previewing local files.
 EOF
   dpkg-deb --root-owner-group --build "$deb" "$bundle/deb/$stem.deb"

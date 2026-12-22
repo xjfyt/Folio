@@ -1,10 +1,10 @@
 # Nemo action, enabled per user. Applies to the empty space of the folder being
 # viewed; %P is that folder.
 [Nemo Action]
-Name=Open in Plinth
-Name[zh_CN]=在 Plinth 中打开
-Comment=Open this folder in Plinth
-Comment[zh_CN]=在 Plinth 中打开当前文件夹
+Name=Open in Folio
+Name[zh_CN]=在 Folio 中打开
+Comment=Open this folder in Folio
+Comment[zh_CN]=在 Folio 中打开当前文件夹
 Exec=plinth %P
 Icon-Name=plinth
 Selection=none
