@@ -1,9 +1,11 @@
-//! 把 ICO 文件转换成 Windows 资源文件（`.res`）：链接器直接接受这种格式，不需要资源编译器。
+//! 生成 Windows 图标和版本资源（`.res`）：链接器直接接受这种格式，不需要资源编译器。
 
 /// 资源类型：单个图标。
 const RT_ICON: u16 = 3;
 /// 资源类型：图标组，列出同一个图标的各个尺寸。
 const RT_GROUP_ICON: u16 = 14;
+/// 版本信息，也是资源管理器、任务栏为可执行文件选择显示名称的依据。
+const RT_VERSION: u16 = 16;
 /// 资源的内存标志：可移动、用时才加载、可丢弃。
 const MEMORY_FLAGS: u16 = 0x1030;
 /// 资源的语言：与语言无关。
@@ -67,4 +69,87 @@ fn push_resource(res: &mut Vec<u8>, kind: u16, name: u16, flags: u16, language: 
     res.extend([0; 8]);
     res.extend(data);
     res.resize(res.len().next_multiple_of(4), 0);
+}
+
+/// 保留可执行文件名与安装标识，给 Windows Shell 提供独立的产品名称和文件说明。
+/// 数字版本与 `release/common/config.mjs` 中的 MSI 版本一致，文本保留完整版本号。
+pub fn append_version_info(res: &mut Vec<u8>, version: &str) -> Option<()> {
+    let full = version.split('+').next()?;
+    let (core, pre) = full.split_once('-').unwrap_or((full, ""));
+    let mut parts = core.split('.');
+    let mut component = || parts.next()?.parse::<u16>().ok().map(u32::from);
+    let ms = component()? << 16 | component()?;
+    let rev = pre
+        .rsplit('.')
+        .find_map(|s| s.parse::<u16>().ok())
+        .unwrap_or(0);
+    let ls = component()? << 16 | u32::from(rev);
+    // VS_FIXEDFILEINFO：签名、格式版本、文件和产品版本、标志、NT/Win32 应用程序、无日期。
+    let fixed = [
+        0xfeef04bd,
+        0x10000,
+        ms,
+        ls,
+        ms,
+        ls,
+        0x3f,
+        if pre.is_empty() { 0 } else { 2 },
+        0x40004,
+        1,
+        0,
+        0,
+        0,
+    ];
+    let mut info = Vec::new();
+    let root = start_block(&mut info, "VS_VERSION_INFO", 52, false);
+    info.extend(fixed.into_iter().flat_map(u32::to_le_bytes));
+    let strings = start_block(&mut info, "StringFileInfo", 0, true);
+    // 所有界面语言都使用同一英文名称，字符串表使用 en-US、Unicode。
+    let table = start_block(&mut info, "040904B0", 0, true);
+    for (key, value) in [
+        ("FileDescription", "Folio"),
+        ("ProductName", "Folio"),
+        ("OriginalFilename", "plinth.exe"),
+        ("InternalName", "plinth"),
+        ("FileVersion", version),
+        ("ProductVersion", version),
+    ] {
+        let len = u16::try_from(value.encode_utf16().count() + 1).ok()?;
+        let at = start_block(&mut info, key, len, true);
+        push_wide(&mut info, value);
+        finish_block(&mut info, at)?;
+    }
+    finish_block(&mut info, table)?;
+    finish_block(&mut info, strings)?;
+    let vars = start_block(&mut info, "VarFileInfo", 0, true);
+    let translation = start_block(&mut info, "Translation", 4, false);
+    info.extend(0x0409u16.to_le_bytes());
+    info.extend(1200u16.to_le_bytes());
+    finish_block(&mut info, translation)?;
+    finish_block(&mut info, vars)?;
+    finish_block(&mut info, root)?;
+    push_resource(res, RT_VERSION, 1, MEMORY_FLAGS, NEUTRAL_LANGUAGE, &info);
+    Some(())
+}
+
+fn push_wide(out: &mut Vec<u8>, text: &str) {
+    out.extend(text.encode_utf16().chain([0]).flat_map(u16::to_le_bytes));
+}
+
+// 版本块按 DWORD 对齐。值长度对文本按 UTF-16 字计，对二进制按字节计。
+fn start_block(out: &mut Vec<u8>, key: &str, len: u16, text: bool) -> usize {
+    out.resize(out.len().next_multiple_of(4), 0);
+    let at = out.len();
+    out.extend(0u16.to_le_bytes());
+    out.extend(len.to_le_bytes());
+    out.extend(u16::from(text).to_le_bytes());
+    push_wide(out, key);
+    out.resize(out.len().next_multiple_of(4), 0);
+    at
+}
+
+fn finish_block(out: &mut [u8], at: usize) -> Option<()> {
+    let size = u16::try_from(out.len() - at).ok()?;
+    out[at..at + 2].copy_from_slice(&size.to_le_bytes());
+    Some(())
 }

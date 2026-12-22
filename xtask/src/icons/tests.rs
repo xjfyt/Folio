@@ -90,6 +90,48 @@ fn the_icon_becomes_resources_the_linker_accepts() {
 }
 
 #[test]
+fn windows_shell_gets_folio_name_and_release_version_without_renaming_the_binary() {
+    let mut res = build_icon::icon_resources(&committed_ico(), 1).unwrap();
+    let at = res.len();
+    build_icon::append_version_info(&mut res, "2.3.45-beta.7").unwrap();
+    let record = &res[at..];
+    assert_eq!(record[10..12], 16u16.to_le_bytes()); // RT_VERSION
+    let size = u32::from_le_bytes(record[..4].try_into().unwrap()) as usize;
+    let info = &record[32..32 + size];
+    assert_eq!(
+        u16::from_le_bytes(info[..2].try_into().unwrap()) as usize,
+        size
+    );
+    // VS_FIXEDFILEINFO：文件版本的高、低两个 DWORD。
+    assert_eq!(info[48..56], [3, 0, 2, 0, 7, 0, 45, 0]);
+    let words: Vec<_> = info
+        .as_chunks::<2>()
+        .0
+        .iter()
+        .copied()
+        .map(u16::from_le_bytes)
+        .collect();
+    let fields: Vec<_> = String::from_utf16_lossy(&words)
+        .split('\0')
+        .filter(|s| !s.is_empty())
+        .map(str::to_owned)
+        .collect();
+    for (key, value) in [
+        ("FileDescription", "Folio"),
+        ("ProductName", "Folio"),
+        ("OriginalFilename", "plinth.exe"),
+        ("ProductVersion", "2.3.45-beta.7"),
+    ] {
+        assert!(
+            fields
+                .windows(2)
+                .any(|pair| pair[0].ends_with(key) && pair[1] == value),
+            "{key}"
+        );
+    }
+}
+
+#[test]
 fn a_file_that_is_not_an_icon_is_rejected() {
     assert_eq!(build_icon::icon_resources(b"not an icon", 1), None);
     // 目录项指向文件之外。

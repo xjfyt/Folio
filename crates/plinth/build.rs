@@ -1,4 +1,4 @@
-//! 构建脚本：把应用图标嵌入 Windows 的 `plinth.exe`，文件管理器、文件关联和任务栏都从这里取图标。
+//! 构建脚本：把应用图标和系统显示名称嵌入 Windows 的 `plinth.exe`。
 
 #[path = "build_icon.rs"]
 mod build_icon;
@@ -14,6 +14,7 @@ const ICO: &str = "../plinth-app/assets/plinth.ico";
 fn main() {
     println!("cargo:rerun-if-changed=build.rs");
     println!("cargo:rerun-if-changed=build_icon.rs");
+    println!("cargo:rerun-if-changed=../../VERSION");
     println!("cargo:rerun-if-changed={ICO}");
 
     let msvc = var("CARGO_CFG_TARGET_OS").is_ok_and(|os| os == "windows")
@@ -22,7 +23,9 @@ fn main() {
         return;
     }
     let ico = std::fs::read(ICO).expect("读取应用图标");
-    let res = build_icon::icon_resources(&ico, ICON_GROUP).expect("解析应用图标");
+    let mut res = build_icon::icon_resources(&ico, ICON_GROUP).expect("解析应用图标");
+    let version = include_str!("../../VERSION").trim();
+    build_icon::append_version_info(&mut res, version).expect("生成 Windows 版本资源");
     let out = Path::new(&var("OUT_DIR").expect("Cargo 总是设置 OUT_DIR")).join("plinth.res");
     std::fs::write(&out, res).expect("写入资源文件");
     println!("cargo:rustc-link-arg-bin=plinth={}", out.display());
