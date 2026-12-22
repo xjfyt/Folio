@@ -325,6 +325,8 @@ pub(super) const DEFAULT: &[PresetRow] = &[
 
 /// Linux 上与 Windows 不同的键。
 pub(super) const DEFAULT_LINUX: &[PresetRow] = &[
+    // Ctrl+Alt+T 在 GNOME 等桌面上会被系统拦截并启动终端。
+    row(MarkdownTable, Markdown, &[], &["ctrl+t"]),
     row(Quit, Global, &[], &["ctrl+q"]),
     // 单按 Ctrl 的 `ctrl+c`、`ctrl+v` 留给终端里的程序。
     row(

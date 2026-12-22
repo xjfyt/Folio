@@ -589,6 +589,17 @@ pub fn plan_inline_pair_rule(
     if caret_char < rope.len_chars() && rope.char(caret_char) == ch {
         return None;
     }
+    if ch == '`' {
+        // The opener may have arrived via paste, IME or Undo of an automatic closer.
+        // Inside a code span, type exactly one tick, including in multi-tick spans.
+        let start = rope.line_start(rope.line_of(caret_char));
+        let prefix = std::borrow::Cow::<str>::from(rope.slice(start..caret_char));
+        if crate::context::inline_context(&prefix, prefix.len())
+            == crate::context::CursorContext::InlineCode
+        {
+            return None;
+        }
+    }
     let mark = ch.to_string();
     let after_raw = caret_char + 1;
     let raw = Transaction::new(
@@ -753,6 +764,28 @@ mod tests {
         assert_eq!(inline_tab_target(&rope, 6, true), None);
         let link = Rope::from_str("[这里](笔记.md)");
         assert_eq!(inline_tab_target(&link, 3, false), Some(link.len_chars()));
+    }
+
+    #[test]
+    fn inline_pair_does_not_duplicate_manual_backtick_closers() {
+        for text in ["`code", "文中 `示例", "正文 ``a`b", "正文 ``a`b`"] {
+            let rope = Rope::from_str(text);
+            let caret = Selection::point(rope.len_chars());
+            assert!(
+                plan_inline_pair_rule(&rope, caret, None, '`', true).is_none(),
+                "closing or literal backtick unexpectedly paired in {text:?}"
+            );
+        }
+        for text in ["", "正文 `已配对` ", r"转义 \` ", "`上一行未配对\n新行 "] {
+            let rope = Rope::from_str(text);
+            let caret = Selection::point(rope.len_chars());
+            let rule = plan_inline_pair_rule(&rope, caret, None, '`', true)
+                .expect("a new inline code span should still pair");
+            let (buf, _, inside) = run_rule(text, rule);
+            assert_eq!(buf.to_string(), format!("{text}``"));
+            let after = plan_inline_pair_skip(&buf, inside, None, '`', true);
+            assert_eq!(after, Some(Selection::point(buf.len_chars())));
+        }
     }
 
     #[test]

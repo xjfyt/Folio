@@ -23,6 +23,38 @@ fn bindings(os: Os) -> Vec<Binding> {
 }
 
 #[test]
+fn linux_insert_table_avoids_the_desktop_terminal_shortcut() {
+    let action = Action::MarkdownTable;
+    for (os, expected) in [
+        (Os::Linux, "Ctrl+T"),
+        (Os::Windows, "Ctrl+Alt+T"),
+        (Os::Mac, "⌥⌘T"),
+    ] {
+        let keys: Vec<_> = bindings(os)
+            .iter()
+            .filter(|b| b.action == action)
+            .map(|b| b.label(os))
+            .collect();
+        assert_eq!(keys, [expected]);
+    }
+
+    let table = bindings(Os::Linux);
+    let key = parse_spec("ctrl+t").unwrap().0;
+    assert_eq!(
+        lookup(&table, key, None, Context::Markdown),
+        Lookup::Run(vec![action])
+    );
+    assert_eq!(lookup(&table, key, None, Context::Terminal), Lookup::None);
+
+    let mut custom = Custom::default();
+    custom.set(Action::NewFile, vec![(key, None)]);
+    assert_eq!(
+        lookup(&custom.apply(Os::Linux), key, None, Context::Markdown),
+        Lookup::Run(vec![Action::NewFile])
+    );
+}
+
+#[test]
 fn hidden_files_shortcut_uses_the_unshifted_period_in_the_editor_and_tree() {
     let action = Action::ToggleHiddenFiles;
     assert!(action.in_shortcuts_page());
