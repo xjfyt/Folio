@@ -326,6 +326,47 @@ impl App {
         self.request_redraw();
     }
 
+    /// 冷启动不经过窗口的 open_files。按当前标签优先的顺序一次记下显式打开的文件，
+    /// 不能把恢复的其他草稿、目录或读取失败的占位标签一并写入系统最近列表。
+    pub(crate) fn remember_launch_files(&mut self, targets: &[crate::cli::Target]) {
+        if targets.is_empty()
+            || self.frame.bench.silent()
+            || self.config.remember_recent_files == Some(false)
+        {
+            return;
+        }
+        let requested: std::collections::HashSet<_> = targets
+            .iter()
+            .filter(|target| !plinth_backend::is_remote(&target.path))
+            .filter_map(|target| plinth_config::files::canonicalize(&target.path).ok())
+            .collect();
+        let active = self.editor.active().map(|doc| doc.id);
+        let others = self
+            .editor
+            .documents
+            .iter()
+            .rev()
+            .filter(|doc| Some(doc.id) != active);
+        let files: Vec<_> = self
+            .editor
+            .active()
+            .into_iter()
+            .chain(others)
+            .filter(|doc| doc.unsupported.is_none())
+            .filter_map(|doc| doc.path.as_ref())
+            .filter(|path| requested.contains(*path))
+            .take(plinth_config::MAX_RECENT_FILES)
+            .cloned()
+            .collect();
+        if !files.is_empty() {
+            self.update_state(|state| {
+                for path in files.iter().rev() {
+                    state.remember_file(path);
+                }
+            });
+        }
+    }
+
     /// 按配置决定是否把外部打开的文件记入最近列表。
     pub(in crate::app) fn remember_recent_file(&mut self, path: &Path) {
         if self.config.remember_recent_files == Some(false) {

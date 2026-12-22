@@ -148,6 +148,7 @@ impl Plinth {
         self.active = Some(key);
         let app = self.by_key(key)?;
         app.open_path(&path);
+        app.note_opened_file(&path);
         app.resumed(event_loop);
         let created = app.window_id().is_some();
         if created {

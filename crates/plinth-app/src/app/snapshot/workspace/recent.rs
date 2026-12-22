@@ -10,6 +10,94 @@ fn canonical(path: &Path) -> PathBuf {
 }
 
 #[test]
+fn cold_launch_files_survive_restart_and_respect_history_preferences() {
+    use crate::app::Recent;
+    use crate::plinth::{Plinth, Template};
+    use plinth_config::State;
+
+    let root = canonical(&sample_folder("recent-cold-launch"));
+    let state_file = root.join("state.json");
+    let first = root.join("第一篇.md");
+    let second = root.join("第二篇.md");
+    let old = root.join("旧文件.md");
+    for path in [&first, &second, &old] {
+        std::fs::write(path, "# File").unwrap();
+    }
+    let mut initial = State::default();
+    initial.recent_files = vec![old.clone(), second.clone()];
+    for (wait, remember) in [(true, true), (false, false), (false, true)] {
+        let mut args =
+            crate::cli::parse([&root, &first, &second, &first].map(|p| p.as_os_str().to_owned()))
+                .unwrap();
+        args.wait = wait;
+        let mut process = Plinth::new(None, None);
+        // 不连系统最近列表。用临时状态文件模拟退出后重新加载。
+        crate::open_initial_window(
+            &mut process,
+            args,
+            Config {
+                remember_recent_files: Some(remember),
+                ..Config::default()
+            },
+            initial.clone(),
+            crate::bench::Bench::off(),
+            Template {
+                config_path: None,
+                state_path: None,
+                backup_root: None,
+            },
+        );
+        let key = process.keys()[0];
+        let app = process.app(key);
+        assert!(app.editor.root().is_none());
+        assert_eq!(app.editor.active().unwrap().path.as_ref(), Some(&first));
+        if wait || !remember {
+            assert_eq!(app.state.recent_files, initial.recent_files);
+            continue;
+        }
+        app.state.save_to(&state_file).unwrap();
+    }
+    let mut restarted = blank_app(false);
+    restarted.panels.sidebar.legacy_chrome = false;
+    restarted.state = State::load_from(&state_file);
+    let expected = [first, second, old];
+    assert_eq!(restarted.state.recent_files, expected);
+    assert_eq!(
+        restarted.recent_file_paths().collect::<Vec<_>>(),
+        expected.each_ref().map(PathBuf::as_path)
+    );
+    restarted.open_recent_files();
+    assert_eq!(restarted.overlays.picker.hits, [0, 1, 2]);
+    restarted.close_picker();
+    restarted.open_picker();
+    assert_eq!(
+        restarted.overlays.picker.locations,
+        expected.map(Recent::File)
+    );
+    let _ = std::fs::remove_dir_all(root);
+}
+
+#[test]
+fn recently_saved_draft_is_available_after_close_only_on_success() {
+    let root = canonical(&sample_folder("recent-save-draft"));
+    let mut app = blank_app(false);
+    app.panels.sidebar.legacy_chrome = false;
+    app.ensure_default_home_tab();
+    app.run(Command::Insert("正文".into()));
+    app.finish_live_edit();
+    let draft = app.editor.active().unwrap().id;
+    let dest = root.join("新文稿.md");
+    assert!(!app.save_document(draft, Some(root.clone())));
+    assert!(app.state.recent_files.is_empty());
+    assert!(app.save_document(draft, Some(dest.clone())));
+    app.close_tab(0);
+    assert_eq!(app.state.recent_files, [dest.clone()]);
+    assert_eq!(app.recent_file_paths().next(), Some(dest.as_path()));
+    assert!(std::fs::read_to_string(&dest).unwrap().starts_with("正文"));
+    let _ = std::fs::remove_dir_all(root);
+}
+
+#[test]
 fn recent_file_path_line_opens_the_same_entry_as_its_title() {
     use crate::app::workspace::picker::picker_parts;
     let (mut app, root) = note_app("recent-file-rows");

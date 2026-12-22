@@ -752,12 +752,15 @@ impl App {
 
     /// 把当前文件记入最近打开列表，供 `⌘P` 面板的「最近打开」使用。
     pub(super) fn note_recent_file(&mut self) {
+        if let Some(path) = self.editor.active().and_then(|d| d.path.clone()) {
+            self.note_recent_path(path);
+        }
+    }
+
+    pub(super) fn note_recent_path(&mut self, path: PathBuf) {
         // 最多记录的文件数（个）：取一屏行数 `PICKER_MAX_ROWS` 的 3 倍。
         const MAX_RECENT_FILES: usize = 30;
 
-        let Some(path) = self.editor.active().and_then(|d| d.path.clone()) else {
-            return;
-        };
         self.history.files.retain(|p| *p != path);
         self.history.files.insert(0, path);
         self.history.files.truncate(MAX_RECENT_FILES);

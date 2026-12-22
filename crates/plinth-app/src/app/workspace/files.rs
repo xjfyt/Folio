@@ -218,7 +218,7 @@ impl App {
 
     /// 从窗口外打开了文件 `path`（命令行、文件管理器、程序坞、拖入、「打开」面板）：记入最近
     /// 打开的文件；目录不记。
-    pub(in crate::app) fn note_opened_file(&mut self, path: &Path) {
+    pub(crate) fn note_opened_file(&mut self, path: &Path) {
         let path = plinth_config::files::canonicalize(path).unwrap_or_else(|_| path.to_path_buf());
         if self.is_folder(&path) || !self.may_be_file(&path) {
             return;
@@ -1472,6 +1472,13 @@ impl App {
                     let path = self.editor.document(id).and_then(|d| d.path.clone());
                     if let (Some(ws), Some(path)) = (&mut self.editor.workspace, &path) {
                         ws.refresh_paths(std::slice::from_ref(path));
+                    }
+                    if let Some(path) = &path
+                        && self.config.remember_recent_files != Some(false)
+                        && !plinth_backend::is_remote(path)
+                    {
+                        self.note_recent_path(path.clone());
+                        self.remember_recent_file(path);
                     }
                     self.picker_touched(path.into_iter().collect());
                 }

@@ -257,6 +257,7 @@ fn open_initial_window(
         app.store.state_path = state_path;
         app.backup.root = backup_root;
         app.adopt_restored(restored);
+        app.remember_launch_files(&args.targets);
         // 测量时没有状态文件，不记录版本。
         if app.store.state_path.is_some() {
             app.note_version();
