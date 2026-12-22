@@ -1,6 +1,11 @@
 name: Windows packages
 
 on:
+  workflow_call:
+    inputs:
+      arch:
+        type: string
+        default: x64
   workflow_dispatch:
   push:
     branches: [feat/document-editor]
@@ -14,15 +19,16 @@ permissions:
   contents: read
 
 concurrency:
-  group: windows-packages-${{ github.ref }}
+  group: windows-packages-${{ github.ref }}-${{ inputs.arch || 'x64' }}
   cancel-in-progress: true
 
 jobs:
   windows:
-    runs-on: windows-2022
-    timeout-minutes: 60
+    if: github.event_name != 'push' || !contains(github.event.head_commit.message, '[folio-release]')
+    runs-on: ${{ inputs.arch == 'arm64' && 'windows-11-arm' || 'windows-2022' }}
+    timeout-minutes: 100
     env:
-      TARGET: x86_64-pc-windows-msvc
+      TARGET: ${{ inputs.arch == 'arm64' && 'aarch64-pc-windows-msvc' || 'x86_64-pc-windows-msvc' }}
       CARGO_INCREMENTAL: 0
       CARGO_PROFILE_RELEASE_LTO: thin
       CARGO_PROFILE_RELEASE_CODEGEN_UNITS: 8
@@ -35,7 +41,7 @@ jobs:
         run: rustup show active-toolchain
       - uses: Swatinem/rust-cache@v2
         with:
-          key: windows-packages
+          key: windows-packages-${{ inputs.arch || 'x64' }}
       - name: Build editor and terminal helper
         shell: bash
         run: |
@@ -75,7 +81,7 @@ jobs:
           } | Set-Content dist/SHA256SUMS.txt -Encoding ascii
       - uses: actions/upload-artifact@v7
         with:
-          name: Folio-windows-x64
+          name: Folio-windows-${{ inputs.arch || 'x64' }}
           path: dist/
           compression-level: 0
           if-no-files-found: error

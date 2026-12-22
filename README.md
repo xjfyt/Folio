@@ -9,7 +9,7 @@
   English · <a href="./docs/zh-CN/README.md">简体中文</a>
 </p>
 
-**Folio** is xjfyt’s fork of [DEEIX-AI/plinth](https://github.com/DEEIX-AI/plinth). Download this fork’s Windows x64 builds from [Windows packages](https://github.com/xjfyt/Folio/actions/workflows/windows-packages.yml). The upstream website and release page distribute the original edition only. The document list and folder tree screenshots show Folio. Other examples show the upstream project.
+**Folio** is xjfyt’s fork of [DEEIX-AI/plinth](https://github.com/DEEIX-AI/plinth). Download this fork’s builds from [Folio releases](https://github.com/xjfyt/Folio/releases/latest). The upstream website and release page distribute the original edition only. The document list and folder tree screenshots show Folio. Other examples show the upstream project.
 
 <p align="center">
   <a href="https://plinthwrite.com">Upstream website</a> ·
@@ -20,7 +20,7 @@
 </p>
 
 <p align="center">
-  <a href="https://github.com/xjfyt/Folio/actions/workflows/windows-packages.yml"><img src="./.github/assets/download-en.svg" alt="Download the Windows personal edition" width="208" /></a>
+  <a href="https://github.com/xjfyt/Folio/releases/latest"><img src="./.github/assets/download-en.svg" alt="Download Folio" width="208" /></a>
 </p>
 
 <p align="center">
@@ -45,7 +45,7 @@
 
 Launch Folio to start a blank document. If you left unsaved drafts, Folio recovers them first. Double-click a Markdown file to open it directly. Folio parses Markdown, lays out text and draws the page locally without a WebView. The live editor, source view and split preview share one document and undo history.
 
-The menu bar is visible by default and can be collapsed. Use the controls at the bottom left to toggle the sidebar and source view. Move the pointer near the bottom right to reveal spell check and word count.
+The menu bar, tabs and motion effects are on by default. Use the controls at the bottom left to toggle the sidebar and source view. The word count stays visible at the bottom right. Move the pointer there to reveal spell check.
 
 ## Features
 
@@ -79,7 +79,7 @@ Run `cargo xtask bench 20 --record target/reference.jsonl` to measure startup, f
 
 ## Get Started
 
-Sign in to GitHub, open a successful run under [Windows packages](https://github.com/xjfyt/Folio/actions/workflows/windows-packages.yml), and download `Folio-windows-x64` under **Artifacts**. Extract the archive and choose the EXE installer, MSI or portable ZIP. These personal builds are unsigned. The archive includes `SHA256SUMS.txt` for integrity checks.
+Sign in to GitHub and choose your system and architecture on the [Folio release page](https://github.com/xjfyt/Folio/releases/latest). Windows offers EXE, MSI and portable ZIP packages. macOS offers DMG and ZIP files. Linux offers AppImage, DEB, RPM and tar.gz files. The web ZIP contains a WebAssembly library. Windows installers are unsigned and the macOS app is ad hoc signed without notarization. Use SHA256SUMS.txt to check the downloads.
 
 ### Build from source
 

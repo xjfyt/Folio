@@ -9,7 +9,7 @@
   <a href="../../README.md">English</a> · 简体中文
 </p>
 
-**Folio** 由 xjfyt 基于 [DEEIX-AI/plinth](https://github.com/DEEIX-AI/plinth) 开发。请从 [Windows packages](https://github.com/xjfyt/Folio/actions/workflows/windows-packages.yml) 下载本仓库的 Windows x64 构建。上游官网和发行页仅提供原版。文稿列表和目录树截图来自 Folio，其余示例沿用上游截图。
+**Folio** 由 xjfyt 基于 [DEEIX-AI/plinth](https://github.com/DEEIX-AI/plinth) 开发。请从 [Folio 发布页](https://github.com/xjfyt/Folio/releases/latest) 下载各平台版本。上游官网和发行页仅提供原版。文稿列表和目录树截图来自 Folio，其余示例沿用上游截图。
 
 <p align="center">
   <a href="https://plinthwrite.com/zh">上游官网</a> ·
@@ -20,7 +20,7 @@
 </p>
 
 <p align="center">
-  <a href="https://github.com/xjfyt/Folio/actions/workflows/windows-packages.yml"><img src="../../.github/assets/download-zh.svg" alt="下载 Folio Windows 版" width="208" /></a>
+  <a href="https://github.com/xjfyt/Folio/releases/latest"><img src="../../.github/assets/download-zh.svg" alt="下载 Folio" width="208" /></a>
 </p>
 
 <p align="center">
@@ -45,7 +45,7 @@
 
 启动后可直接在空白文稿里写作。上次若有未保存的草稿，Folio 会优先恢复。双击 Markdown 文件可直接打开文稿。Folio 在本地解析 Markdown、排版并绘制文字，桌面编辑器无需 WebView。实时排版、源码和分屏预览使用同一份文档。切换视图后，仍可以撤销刚才的编辑。
 
-菜单栏默认平铺，也可以收起。编辑区底部左侧可折叠侧栏、切换源码，鼠标靠近右下角时显示拼写检查和字数统计。
+默认显示平铺菜单和多标签栏，动效默认开启。编辑区底部左侧可折叠侧栏、切换源码，右下角常驻字数统计，鼠标靠近时显示拼写检查。
 
 ## 核心功能
 
@@ -79,7 +79,7 @@
 
 ## 快速开始
 
-在 [Windows packages](https://github.com/xjfyt/Folio/actions/workflows/windows-packages.yml) 选择一次构建成功的运行记录，登录 GitHub 后从 **Artifacts** 下载 `Folio-windows-x64`。解压后可选用 EXE 安装程序、MSI 或便携 ZIP。个人版未进行代码签名，包内的 `SHA256SUMS.txt` 可用于核对文件完整性。
+登录 GitHub，从 [Folio 发布页](https://github.com/xjfyt/Folio/releases/latest) 选择系统和架构对应的包。Windows 提供中文 EXE、MSI 和便携 ZIP，macOS 提供 DMG 和 ZIP，Linux 提供 AppImage、DEB、RPM 和 tar.gz。Web ZIP 为开发者提供 WebAssembly 库。Windows 包未签名，macOS 采用临时签名且未经公证。可用 SHA256SUMS.txt 核对文件。
 
 ### 从源码运行
 

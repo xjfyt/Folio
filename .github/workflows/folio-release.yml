@@ -1,0 +1,148 @@
+name: Folio release
+
+on:
+  workflow_dispatch:
+    inputs:
+      publish:
+        description: Publish a new manual-download release after package verification
+        type: boolean
+        default: false
+      expected_sha:
+        description: Full commit to publish (required for publication)
+        type: string
+        required: false
+
+permissions:
+  contents: read
+
+concurrency:
+  group: folio-release
+  cancel-in-progress: false
+
+env:
+  CARGO_INCREMENTAL: 0
+  CARGO_PROFILE_RELEASE_LTO: thin
+  CARGO_PROFILE_RELEASE_CODEGEN_UNITS: 8
+
+jobs:
+  plan:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+      - name: Validate release inputs
+        env:
+          PUBLISH: ${{ inputs.publish }}
+          EXPECTED: ${{ inputs.expected_sha }}
+        run: |
+          node release/common/check-release.mjs
+          node --test release/tests/folio.test.mjs
+          if [[ "$PUBLISH" == true ]]; then
+            [[ "$GITHUB_REPOSITORY" == xjfyt/Folio && "$EXPECTED" == "$GITHUB_SHA" ]]
+            [[ "$GITHUB_REF" == refs/heads/feat/document-editor ]]
+          fi
+
+  windows:
+    needs: plan
+    strategy:
+      fail-fast: false
+      matrix:
+        arch: [x64, arm64]
+    uses: ./.github/workflows/windows-packages.yml
+    with:
+      arch: ${{ matrix.arch }}
+
+  desktop:
+    needs: plan
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { runner: macos-15, target: aarch64-apple-darwin, os: macos, arch: arm64 }
+          - { runner: macos-15, target: x86_64-apple-darwin, os: macos, arch: x64 }
+          - { runner: ubuntu-24.04, target: x86_64-unknown-linux-gnu, os: linux, arch: x64 }
+          - { runner: ubuntu-24.04-arm, target: aarch64-unknown-linux-gnu, os: linux, arch: arm64 }
+    runs-on: ${{ matrix.runner }}
+    timeout-minutes: 110
+    env:
+      TARGET: ${{ matrix.target }}
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+      - run: rustup target add "$TARGET"
+      - uses: Swatinem/rust-cache@v2
+        with:
+          key: folio-${{ matrix.target }}
+      - name: Fetch pinned Linux tools
+        if: matrix.os == 'linux'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: node release/linux/download-tools.mjs || (sleep 5 && node release/linux/download-tools.mjs)
+      - name: Build and verify packages
+        run: bash release/folio/${{ matrix.os }}.sh "$TARGET"
+      - uses: actions/upload-artifact@v7
+        with:
+          name: Folio-${{ matrix.os }}-${{ matrix.arch }}
+          path: dist/
+          if-no-files-found: error
+          compression-level: 0
+
+  browser:
+    needs: plan
+    runs-on: ubuntu-24.04
+    timeout-minutes: 90
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+      - run: rustup target add wasm32-unknown-unknown
+      - uses: Swatinem/rust-cache@v2
+        with:
+          key: folio-web
+      - name: Build and verify browser library
+        run: |
+          version=$(node release/web/sync.mjs --wasm-bindgen-version --lockfile Cargo.lock)
+          cargo install --locked wasm-bindgen-cli --version "=$version" --root "$RUNNER_TEMP/wasm-tools"
+          export PATH="$RUNNER_TEMP/wasm-tools/bin:$PATH"
+          bash release/web/build.sh
+          cp LICENSE NOTICE target/wasm-dist/
+          mkdir dist
+          archive="$PWD/dist/Folio-$(node release/common/version.mjs)-web-wasm.zip"
+          cd target/wasm-dist
+          node -e 'new WebAssembly.Module(require("node:fs").readFileSync("plinth_web_bg.wasm"))'
+          zip -qr "$archive" .
+          unzip -t "$archive"
+      - uses: actions/upload-artifact@v7
+        with:
+          name: Folio-web-wasm
+          path: dist/
+          if-no-files-found: error
+          compression-level: 0
+
+  publish:
+    needs: [windows, desktop, browser]
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+      - uses: actions/download-artifact@v6
+        with:
+          pattern: Folio-*
+          path: packages
+      - name: Check all packages and write checksums
+        run: node release/folio/publish.mjs
+      - uses: actions/upload-artifact@v7
+        with:
+          name: Checksums
+          path: dist/SHA256SUMS.txt
+          if-no-files-found: error
+      - name: Publish the verified draft
+        if: inputs.publish && inputs.expected_sha == github.sha && github.repository == 'xjfyt/Folio'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: node release/folio/publish.mjs --publish

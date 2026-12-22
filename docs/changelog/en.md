@@ -1,3 +1,22 @@
+## 0.1.1 · 2026-12-22
+
+Choose x64 or ARM64 for Windows and Linux, or Intel or Apple silicon for macOS. The web ZIP contains a WebAssembly library and JavaScript bindings. Save, quit and install the same package type and architecture to upgrade manually. The Windows installers are unsigned. The macOS app is ad hoc signed and has no Apple notarization. This build does not use upstream automatic updates.
+
+### ✨ Feature
+
+- The menu bar, tabs and all motion effects are on by default. Existing preferences are preserved. The word count stays visible at the bottom right. Click it to see details.
+
+### ⚡ Optimization
+
+- The Files and Outline indicator can reverse mid-transition. Menu highlights follow scrolling. Spell check and sidebar controls fade in and out.
+- Tab animations avoid repeated scans of the entire tab list each frame.
+
+### 🐛 Fixed
+
+- Files opened on launch and newly saved drafts now appear in recent documents after restart.
+- Closing inline code manually no longer inserts an extra backtick. Insert Table uses Ctrl+T on Linux to avoid the GNOME terminal shortcut.
+- Windows file properties show Folio. If you pinned Plinth previously, pin Folio again from Start.
+
 ## 0.1.0 · 2026-12-20
 
 If you're upgrading from an earlier version, save your work, quit Plinth and install the matching package once. Keep your workspaces and settings. Plinth 0.1.0 uses a new update signing key. The macOS builds use ad hoc signing without Apple notarization. The Windows installers do not include a publisher certificate.
