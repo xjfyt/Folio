@@ -100,7 +100,7 @@ impl Client {
 
 #[cfg(not(target_arch = "wasm32"))]
 impl Client {
-    /// 启动 `program`（辅助进程 `plinth-pty`），收到消息时在读线程里调用 `wake`。
+    /// 启动 `program`（辅助进程 `Folio-pty`），收到消息时在读线程里调用 `wake`。
     ///
     /// # Errors
     ///
@@ -126,14 +126,14 @@ impl Client {
         let outbox = Arc::new((Mutex::new(Outbox::default()), Condvar::new()));
         let pending = Arc::clone(&outbox);
         thread::Builder::new()
-            .name("plinth-pty 写".into())
+            .name("Folio-pty 写".into())
             .spawn(move || write_messages(stdin, &pending))?;
 
         let inbox = Arc::new(Mutex::new(Inbox::default()));
         let woken = Arc::new(AtomicBool::new(false));
         let (received, flag) = (Arc::clone(&inbox), Arc::clone(&woken));
         thread::Builder::new()
-            .name("plinth-pty 读".into())
+            .name("Folio-pty 读".into())
             .spawn(move || {
                 read_messages(stdout, &received, &flag, &wake);
                 // 辅助进程退出了（或者数据不对）：再唤醒一次，让主程序发现并回收辅助进程。
@@ -251,7 +251,7 @@ fn read_messages(mut stdout: impl Read, inbox: &Mutex<Inbox>, woken: &AtomicBool
         };
         lock(inbox).messages.extend(batch);
         if let Err(error) = result {
-            eprintln!("plinth: {error}");
+            eprintln!("Folio: {error}");
             return;
         }
         if !woken.swap(true, Ordering::AcqRel) {

@@ -90,7 +90,7 @@ fn the_icon_becomes_resources_the_linker_accepts() {
 }
 
 #[test]
-fn windows_shell_gets_folio_name_and_release_version_without_renaming_the_binary() {
+fn windows_shell_gets_folio_product_executable_and_release_version() {
     let mut res = build_icon::icon_resources(&committed_ico(), 1).unwrap();
     let at = res.len();
     build_icon::append_version_info(&mut res, "2.3.45-beta.7").unwrap();
@@ -119,7 +119,8 @@ fn windows_shell_gets_folio_name_and_release_version_without_renaming_the_binary
     for (key, value) in [
         ("FileDescription", "Folio"),
         ("ProductName", "Folio"),
-        ("OriginalFilename", "plinth.exe"),
+        ("OriginalFilename", "Folio.exe"),
+        ("InternalName", "Folio"),
         ("ProductVersion", "2.3.45-beta.7"),
     ] {
         assert!(

@@ -11,7 +11,7 @@ fn main() -> std::process::ExitCode {
     match helper::run() {
         Ok(()) => std::process::ExitCode::SUCCESS,
         Err(error) => {
-            eprintln!("plinth-pty: {error}");
+            eprintln!("Folio-pty: {error}");
             std::process::ExitCode::FAILURE
         }
     }
@@ -19,6 +19,6 @@ fn main() -> std::process::ExitCode {
 
 #[cfg(not(any(unix, windows)))]
 fn main() -> std::process::ExitCode {
-    eprintln!("plinth-pty: 此平台尚不支持内置终端");
+    eprintln!("Folio-pty: 此平台尚不支持内置终端");
     std::process::ExitCode::FAILURE
 }

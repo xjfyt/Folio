@@ -1,6 +1,7 @@
 param(
     [Parameter(Mandatory)][string]$PreviousSource,
-    [Parameter(Mandatory)][string]$NestedSource
+    [Parameter(Mandatory)][string]$NestedSource,
+    [Parameter(Mandatory)][string]$DirectSource
 )
 $ErrorActionPreference = 'Stop'
 # These tests exercise real machine and user installations. Never run on a developer PC.
@@ -66,7 +67,7 @@ function Assert-MarkdownFixture([string]$Case, [bool]$Installed) {
                 throw "$kind did not retire the 0.1.2 nested template"
             }
             # ASSOCSTR_EXECUTABLE = 2 and ASSOCSTR_FRIENDLYDOCNAME = 3.
-            if ($default -ne 'plinth.MD' -or $assoc::Query('.md', 2, 'open') -ne "$dir\plinth.exe" -or
+            if ($default -ne 'plinth.MD' -or $assoc::Query('.md', 2, 'open') -ne "$dir\Folio.exe" -or
                 $assoc::Query('.md', 3, $null) -cne 'Markdown 文档') {
                 throw "$kind did not provide a resolvable Markdown document type"
             }
@@ -89,10 +90,20 @@ function Assert-MarkdownFixture([string]$Case, [bool]$Installed) {
 # Rebuild the historical installers. 0.1.0 and 0.1.1 used identical sources. Keep the released
 # ProductCodes and replace only large payloads with small stand-ins that are never run.
 New-Item -ItemType Directory -Path $stage -Force | Out-Null
-foreach ($file in 'icons', 'bin', 'msi', 'nsis', 'license.rtf', 'LICENSE', 'NOTICE', 'plinth.ico') {
+foreach ($file in 'icons', 'license.rtf', 'LICENSE', 'NOTICE') {
     Copy-Item -LiteralPath "$bundle/stage/$file" -Destination $stage -Recurse
 }
+Copy-Item -LiteralPath "$bundle/stage/Folio.ico" -Destination "$stage/plinth.ico"
 Copy-Item -LiteralPath "$PreviousSource/path.ps1" -Destination $stage
+New-Item -ItemType Directory -Path "$stage/bin" | Out-Null
+Copy-Item -LiteralPath "$DirectSource/plinth", "$DirectSource/plinth.cmd" -Destination "$stage/bin"
+foreach ($package in 'msi', 'nsis') {
+    New-Item -ItemType Directory -Path "$stage/$package" | Out-Null
+    [IO.File]::WriteAllText("$stage/$package/plinth-installation", $package + [char]10)
+}
+# 0.1.3 uses its own helper and markdown-new.nsh for both installation and removal.
+& $nsis /V2 /INPUTCHARSET UTF8 "/DOUT_FILE=$stage/markdown-msi.exe" "$DirectSource/markdown-msi.nsi"
+if ($LASTEXITCODE) { throw 'makensis failed for 0.1.3 Markdown MSI helper' }
 foreach ($file in 'plinth.exe', 'plinth-pty.exe', 'OpenConsole.exe', 'conpty.dll') {
     [IO.File]::WriteAllText("$stage\$file", "old payload for $file")
 }
@@ -100,9 +111,14 @@ $codes = [ordered]@{
     '0.1.0' = 'D1A01336-29AD-46A8-9568-F7C9323B96E7'
     '0.1.1' = '56FD26ED-E948-4CBC-945A-1634F23AAB83'
     '0.1.2' = '5FB53FBE-0D6C-4088-B8AD-903820EA6A07'
+    '0.1.3' = 'BFBFBCA1-1CF7-4529-8436-20F1EB9AC0B6'
 }
 function New-PreviousInstallers([string]$Old) {
-    $folder = if ($Old -eq '0.1.2') { $NestedSource } else { $PreviousSource }
+    $folder = switch ($Old) {
+        '0.1.3' { $DirectSource }
+        '0.1.2' { $NestedSource }
+        default { $PreviousSource }
+    }
     $source = Get-Content -LiteralPath "$folder/installer.wxs" -Raw
     $source.Replace('<Product Id="*"', ('<Product Id="' + $codes[$Old] + '"')) |
         Set-Content "$work/$Old.wxs" -Encoding utf8
@@ -123,13 +139,13 @@ function Invoke-Package([string]$File, [string]$Options = '', [switch]$Remove, [
     }
     $process = Start-Process $file -ArgumentList $options.Trim() -Wait -PassThru
     if ($Conflict) {
-        if ($process.ExitCode -notin @(1603, 1638)) { throw "Expected cross-installer rejection, got $($process.ExitCode)" }
+        if ($process.ExitCode -notin @(1603, 1638)) { throw "Expected installer conflict, got $($process.ExitCode)" }
     } elseif ($process.ExitCode -notin @(0, 3010)) {
         throw "$file $options failed: $($process.ExitCode)"
     }
 }
 
-$hash = (Get-FileHash "$bundle/stage/plinth.exe").Hash
+$hash = (Get-FileHash "$bundle/stage/Folio.exe").Hash
 foreach ($old in $codes.Keys) { New-PreviousInstallers $old }
 Reset-MarkdownFixture ([Microsoft.Win32.Registry]::CurrentUser)
 Reset-MarkdownFixture ([Microsoft.Win32.Registry]::LocalMachine)
@@ -139,28 +155,43 @@ foreach ($kind in 'msi', 'nsis') {
     $setup = if ($perUser) { $exe } else { $msi }
     $base = if ($perUser) { "$env:LOCALAPPDATA\Programs" } else { $env:ProgramFiles }
     $shortcut = if ($perUser) { [Environment]::GetFolderPath('Programs') } else { Join-Path ([Environment]::GetFolderPath('CommonPrograms')) 'Folio' }
-    foreach ($old in 'fresh', '0.1.0', '0.1.1', '0.1.2') {
+    $scope = if ($perUser) { 'HKCU:' } else { 'HKLM:' }
+    $pathScope = if ($perUser) { 'User' } else { 'Machine' }
+    foreach ($old in @('fresh') + $codes.Keys) {
         Write-Host "Testing $kind $old -> $version"
-        $dir = switch ($old) {
-            'fresh' { "$base\Folio" }
+        $originalDir = switch ($old) {
             '0.1.0' { "$base\plinth" }
             '0.1.1' { "$work\Custom Folio $kind" }
             '0.1.2' { "$work\Folio 0.1.2 $kind" }
+            default { "$base\Folio" }
         }
-        if (Test-Path $dir) { throw "Unexpected prior installation at $dir" }
+        $dir = if ($old -eq '0.1.0') { "$base\Folio" } else { $originalDir }
+        if ((Test-Path $originalDir) -or (Test-Path $dir)) { throw "Unexpected prior installation for $kind $old" }
         if ($old -ne 'fresh') {
             $oldKey = if ($perUser) { $user } else { "HKLM:\$uninstall\{$($codes[$old])}" }
+            $custom = $old -in '0.1.1', '0.1.2'
             if ($perUser) {
-                $options = if ($old -ne '0.1.0') { "/D=$dir" } else { '' }
+                $options = if ($custom) { "/D=$originalDir" } else { '' }
                 Invoke-Package "$work\$old.exe" "/FILEMENU=1 $options"
             } else {
-                $options = if ($old -ne '0.1.0') { "INSTALLFOLDER=`"$dir`"" } else { '' }
+                $options = if ($custom) { "INSTALLFOLDER=`"$originalDir`"" } else { '' }
                 Invoke-Package "$work\$old.msi" "ADDLOCAL=Main,FileMenu $options"
             }
             if ((Get-ItemProperty $oldKey).DisplayVersion -ne $old) { throw "Wrong $kind fixture: $old" }
-            [IO.File]::WriteAllText("$dir\keep.md", '文稿')
+            if (!(Test-Path "$originalDir\plinth.exe")) { throw "$kind $old fixture in wrong directory" }
+            [IO.File]::WriteAllText("$originalDir\keep.md", '文稿')
             if ($old -eq '0.1.0') {
                 if ($perUser) { Invoke-Package $msi -Conflict } else { Invoke-Package $exe -Conflict }
+                # The new default destination may already contain somebody else's data.
+                New-Item -ItemType Directory -Path $dir | Out-Null
+                [IO.File]::WriteAllText("$dir\occupied.md", 'unchanged')
+                Invoke-Package $setup -Conflict
+                if ([IO.File]::ReadAllText("$dir\occupied.md") -cne 'unchanged' -or
+                    !(Test-Path "$originalDir\plinth.exe") -or (Get-ItemProperty $oldKey).DisplayVersion -ne $old) {
+                    throw "$kind modified an occupied destination or removed the original installation"
+                }
+                Remove-Item -LiteralPath "$dir\occupied.md"
+                [IO.Directory]::Delete($dir, $false)
             }
         }
         # Cover the shared Data template and the reported empty NullFile without
@@ -168,6 +199,13 @@ foreach ($kind in 'msi', 'nsis') {
         if ($old -eq '0.1.2') {
             if (!(Test-Path -LiteralPath 'Registry::HKEY_CLASSES_ROOT\.md\plinth.MD\ShellNew')) {
                 throw "$kind 0.1.2 fixture missing nested template"
+            }
+        } elseif ($old -eq '0.1.3') {
+            $classes = "$scope\Software\Classes"
+            if ((Get-Item "$classes\.md").GetValue('') -ne 'plinth.MD' -or
+                (Get-Item "$classes\.md\ShellNew").GetValue('NullFile') -cne '' -or
+                (Get-Item "$classes\plinth.MD\shell\open\command").GetValue('') -ne ('"' + $originalDir + '\plinth.exe" "%1"')) {
+                throw "$kind 0.1.3 fixture missing Markdown association or template"
             }
         } elseif ($old -ne 'fresh') {
             $md = $hive.CreateSubKey('Software\Classes\.md')
@@ -185,9 +223,9 @@ foreach ($kind in 'msi', 'nsis') {
         Invoke-Package $setup
         try {
             Assert-MarkdownFixture $old $true
-            if ((Get-FileHash "$dir\plinth.exe").Hash -ne $hash) { throw "$kind installed the wrong executable" }
+            if ((Get-FileHash "$dir\Folio.exe").Hash -ne $hash) { throw "$kind installed the wrong executable" }
             $link = (New-Object -ComObject WScript.Shell).CreateShortcut("$shortcut\Folio.lnk")
-            if ($link.TargetPath -ne "$dir\plinth.exe") { throw "$kind changed the shortcut target" }
+            if ($link.TargetPath -ne "$dir\Folio.exe") { throw "$kind changed the shortcut target" }
             if ($perUser) {
                 $entry = Get-ItemProperty $user
             } else {
@@ -195,12 +233,37 @@ foreach ($kind in 'msi', 'nsis') {
                 if ($entry.Count -ne 1 -or (Test-Path $user)) { throw 'Duplicate Folio installations' }
                 $entry = $entry[0]
             }
+            if ($entry.Publisher -cne 'Folio' -or $entry.URLInfoAbout -cne 'https://github.com/xjfyt/Folio') {
+                throw "Wrong $kind publisher or homepage"
+            }
             if ($entry.InstallLocation.TrimEnd('\') -ne $dir -or $entry.DisplayVersion -ne $version) {
                 throw "Wrong $kind installation path or version"
             }
             if ($old -ne 'fresh') {
-                if ([IO.File]::ReadAllText("$dir\keep.md") -cne '文稿') { throw 'User file changed' }
-                $scope = if ($perUser) { 'HKCU:' } else { 'HKLM:' }
+                if ([IO.File]::ReadAllText("$originalDir\keep.md") -cne '文稿') { throw 'User file changed' }
+                foreach ($file in 'plinth.exe', 'plinth-pty.exe', 'plinth.ico', 'plinth-installation', 'bin/plinth', 'bin/plinth.cmd') {
+                    if ((Test-Path "$originalDir/$file") -or (Test-Path "$dir/$file")) {
+                        throw "$kind $old left $file behind"
+                    }
+                }
+                $pathEntries = [Environment]::GetEnvironmentVariable('Path', $pathScope) -split ';' | ForEach-Object { $_.TrimEnd('\') }
+                if ($pathEntries -notcontains "$dir\bin" -or ($dir -ne $originalDir -and $pathEntries -contains "$originalDir\bin")) {
+                    throw "$kind $old did not migrate the launcher PATH entry"
+                }
+                $appPaths = "$scope\Software\Microsoft\Windows\CurrentVersion\App Paths"
+                if ((Test-Path "$appPaths\plinth.exe") -or (Get-Item "$appPaths\Folio.exe").GetValue('') -ne "$dir\Folio.exe") {
+                    throw "$kind $old did not migrate App Paths"
+                }
+                $registered = Get-ItemProperty "$scope\Software\RegisteredApplications"
+                if ($registered.Plinth -or $registered.Folio -ne 'Software\Plinth\plinth\Capabilities') {
+                    throw "$kind $old left a duplicate or missing Default Apps entry"
+                }
+                # UserChoice may refer to Applications\plinth.exe instead of plinth.MD.
+                $legacy = "$scope\Software\Classes\Applications\plinth.exe"
+                if ((Get-Item $legacy).GetValueNames() -notcontains 'NoOpenWith' -or
+                    (Get-Item "$legacy\shell\open\command").GetValue('') -ne ('"' + $dir + '\Folio.exe" "%1"')) {
+                    throw "$kind $old did not preserve the legacy file handler as a hidden alias"
+                }
                 if (-not (Test-Path "$scope\Software\Classes\SystemFileAssociations\.md\shell\plinth")) {
                     throw "$kind lost the file menu opt-in"
                 }
@@ -209,9 +272,13 @@ foreach ($kind in 'msi', 'nsis') {
         } finally {
             if ($perUser) { Invoke-Package "$dir\uninstall.exe" } else { Invoke-Package $msi -Remove }
         }
+        if ($old -ne 'fresh' -and [IO.File]::ReadAllText("$originalDir\keep.md") -cne '文稿') {
+            throw "$kind uninstall changed a user file"
+        }
         Assert-MarkdownFixture $old $false
         Reset-MarkdownFixture $hive
-        if ((Test-Path "$dir\plinth.exe") -or (Test-Path $user) -or (Test-Path $machine)) {
+        if ((Test-Path "$dir\Folio.exe") -or (Test-Path $user) -or (Test-Path $machine) -or
+            (Test-Path "$scope\Software\Classes\Applications\plinth.exe\shell\open\command")) {
             throw "Incomplete $kind uninstall"
         }
     }
@@ -226,11 +293,11 @@ Invoke-Package "$work\0.1.0.exe" "/D=$userDir"
 Invoke-Package "$work\0.1.1.msi" "INSTALLFOLDER=`"$machineDir`""
 try {
     Invoke-Package $msi
-    if ((Get-FileHash "$machineDir\plinth.exe").Hash -ne $hash -or (Get-ItemProperty $user).DisplayVersion -ne '0.1.0') {
+    if ((Get-FileHash "$machineDir\Folio.exe").Hash -ne $hash -or (Get-ItemProperty $user).DisplayVersion -ne '0.1.0') {
         throw 'Mixed installation: machine upgrade failed or changed the per-user installation'
     }
     Invoke-Package $exe
-    if ((Get-FileHash "$userDir\plinth.exe").Hash -ne $hash -or (Get-FileHash "$machineDir\plinth.exe").Hash -ne $hash) {
+    if ((Get-FileHash "$userDir\Folio.exe").Hash -ne $hash -or (Get-FileHash "$machineDir\Folio.exe").Hash -ne $hash) {
         throw 'Mixed installation: per-user upgrade failed or changed the machine installation'
     }
 } finally {

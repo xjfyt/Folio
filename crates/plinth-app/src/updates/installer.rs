@@ -55,7 +55,20 @@ impl Kind {
 
 /// 读取主程序旁的标记；没有标记或类型不认识时视为便携版。
 fn kind_at(exe: &Path) -> Option<Kind> {
-    let marker = std::fs::read_to_string(exe.parent()?.join("plinth-installation")).ok()?;
+    let dir = exe.parent()?;
+    let marker = match std::fs::read_to_string(dir.join("Folio-installation")) {
+        Ok(value) => value,
+        // 只有旧程序才使用旧标记。新标记损坏时不回退，以免对便携版执行静默安装。
+        Err(error)
+            if error.kind() == std::io::ErrorKind::NotFound
+                && exe
+                    .file_name()?
+                    .eq_ignore_ascii_case(std::ffi::OsStr::new("plinth.exe")) =>
+        {
+            std::fs::read_to_string(dir.join("plinth-installation")).ok()?
+        }
+        Err(_) => return None,
+    };
     match marker.trim() {
         "nsis" => Some(Kind::Nsis),
         "msi" => Some(Kind::Msi),
@@ -122,7 +135,7 @@ fn prepare_in(
 ) -> Result<Prepared, PackageError> {
     let _ = std::fs::remove_dir_all(dir);
     plinth_config::files::ensure_private_dir(dir).map_err(|_| PackageError::Storage)?;
-    let setup = dir.join(format!("plinth-setup.{}", kind.extension()));
+    let setup = dir.join(format!("Folio-setup.{}", kind.extension()));
     let result = download_verified(item, &setup, key, progress, should_commit);
     match result {
         Ok(sha256) => Ok(Prepared {
@@ -152,7 +165,8 @@ pub fn after_exit(prepared: &Prepared, relaunch: bool) {
             .env("PLINTH_UPDATE_PARENT", std::process::id().to_string())
             .env("PLINTH_UPDATE_SETUP", &prepared.path)
             .env("PLINTH_UPDATE_SHA256", &prepared.sha256)
-            .env("PLINTH_UPDATE_EXE", exe)
+            // 升级后只重启新程序，不启动同目录遗留的旧版。
+            .env("PLINTH_UPDATE_EXE", exe.with_file_name("Folio.exe"))
             .env("PLINTH_UPDATE_KIND", kind.name())
             .env("PLINTH_UPDATE_RELAUNCH", if relaunch { "1" } else { "0" })
             .creation_flags(0x0800_0000)
@@ -164,7 +178,7 @@ pub fn after_exit(prepared: &Prepared, relaunch: bool) {
         Ok(())
     })();
     if let Err(e) = result {
-        eprintln!("plinth: 无法运行安装包：{e}");
+        eprintln!("Folio: 无法运行安装包：{e}");
     }
 }
 

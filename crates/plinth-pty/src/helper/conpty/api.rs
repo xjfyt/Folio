@@ -108,7 +108,7 @@ impl Api {
     }
 }
 
-/// 加载 `plinth-pty` 旁边的 `conpty.dll`；未发布、被环境变量禁用或无法加载时返回 `None`。
+/// 加载 `Folio-pty` 旁边的 `conpty.dll`；未发布、被环境变量禁用或无法加载时返回 `None`。
 fn load() -> Option<Api> {
     if std::env::var_os("PLINTH_SYSTEM_CONPTY").is_some_and(|value| value == "1") {
         return None;

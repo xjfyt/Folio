@@ -43,7 +43,7 @@ try {
     if ($process.ExitCode -notin @(0, 1641, 3010)) { throw "msi migration failed: $($process.ExitCode)" }
     try {
         Assert-LegacyProducts $true
-        if (-not (Test-Path "$Directory/plinth.exe")) { throw 'msi migration lost plinth.exe' }
+        if (-not (Test-Path "$Directory/Folio.exe")) { throw 'msi migration lost Folio.exe' }
         foreach ($path in @('Directory', 'Directory\Background', 'SystemFileAssociations\.md')) {
             if (Test-Path -LiteralPath "HKLM:\Software\Classes\$path\shell\plinth") {
                 throw "msi: legacy menu survived migration under $path"

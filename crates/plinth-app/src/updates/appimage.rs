@@ -98,7 +98,7 @@ pub(super) fn commit(prepared: &Prepared) -> Result<(), String> {
 /// 等到本进程结束再启动，新版本才不会把自己交给仍在运行的旧进程（单实例，见 `instance`）。
 pub fn after_exit(prepared: &Prepared, relaunch: bool) {
     if let Err(e) = commit(prepared) {
-        eprintln!("plinth: 无法替换 AppImage：{e}");
+        eprintln!("Folio: 无法替换 AppImage：{e}");
         return;
     }
     if !relaunch {
@@ -115,6 +115,6 @@ pub fn after_exit(prepared: &Prepared, relaunch: bool) {
         .process_group(0)
         .spawn();
     if let Err(e) = spawned {
-        eprintln!("plinth: 无法重新启动：{e}");
+        eprintln!("Folio: 无法重新启动：{e}");
     }
 }

@@ -1,4 +1,4 @@
-//! 辅助进程 `plinth-pty`：启动、重启和停止，同步面板尺寸和配色，收它发来的帧和回滚缓冲。
+//! 辅助进程 `Folio-pty`：启动、重启和停止，同步面板尺寸和配色，收它发来的帧和回滚缓冲。
 
 use super::*;
 use crate::app::NoticeKind;
@@ -643,8 +643,6 @@ impl App {
     }
 }
 
-/// 辅助进程的路径：环境变量 `PLINTH_PTY` 指定的，否则是和主程序放在一起的 `plinth-pty`（Windows 上
-/// 是 `plinth-pty.exe`；安装包中是 `Contents/MacOS/plinth-pty`，开发时是 `target/debug/plinth-pty`）。
 // 测试用 sh 脚本冒充辅助进程。
 #[cfg(all(test, unix))]
 mod tests;

@@ -86,7 +86,8 @@ fn move_refuses_overwrites_metadata_and_escapes() {
         "../escape.md",
         ".git/config",
     ] {
-        run(root, &["mv", "note.md", dst], false);
+        let result = run(root, &["mv", "note.md", dst], false);
+        assert!(result.stderr.starts_with(b"Folio mv: "));
     }
     #[cfg(unix)]
     {
@@ -115,14 +116,14 @@ fn diagnostics_and_registry_do_not_create_state() {
     );
     let version = run(root, &["version"], true);
     assert_eq!(version.stdout, run(root, &["--version"], true).stdout);
-    assert!(
-        String::from_utf8(version.stdout)
-            .unwrap()
-            .starts_with("plinth ")
+    assert_eq!(
+        String::from_utf8(version.stdout).unwrap().trim_end(),
+        format!("Folio {}", include_str!("../../../VERSION").trim())
     );
     let help = String::from_utf8(run(root, &["help"], true).stdout).unwrap();
-    assert!(help.contains("plinth mv") && !help.contains("hook"));
-    assert!(!help.contains("plinth workspaces"));
+    assert!(help.contains("Folio mv") && !help.contains("hook"));
+    assert!(!help.contains("Folio workspaces"));
+    assert!(!help.contains("plinth "));
     run(root, &["workspaces"], false);
     run(root, &["workspaces", "unknown"], false);
     run(root, &["open", "missing.md"], false);

@@ -1,6 +1,5 @@
-plinth keeps its settings, recently opened folders and backups of unsaved changes in this
-folder instead of your user profile. Delete this folder to keep them in the user profile
-(%APPDATA%\plinth and %LOCALAPPDATA%\plinth).
+Folio keeps settings, recent files and unsaved drafts in this folder.
+Back it up before replacing the portable copy. Keep it beside Folio.exe.
 
-plinth 将设置、最近打开的目录和未保存内容的备份保存在此目录中，而不是用户目录中。删除此目录后，
-这些内容保存在用户目录中（%APPDATA%\plinth 和 %LOCALAPPDATA%\plinth）。
+Folio 会在此目录保存设置、最近打开的文件和未保存的草稿。
+替换便携版前请备份此目录，并将它与 Folio.exe 放在一起。

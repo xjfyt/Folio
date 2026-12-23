@@ -306,7 +306,7 @@ pub(crate) fn shell_quote(path: &std::path::Path) -> String {
     out
 }
 
-/// 辅助进程 `plinth-pty` 的路径：优先用环境变量 `PLINTH_PTY`，否则在主程序同目录查找。
+/// 优先使用环境变量 `FOLIO_PTY`（兼容 `PLINTH_PTY`），否则在主程序同目录查找。
 #[allow(
     clippy::disallowed_methods,
     reason = "只访问本机：辅助进程与主程序在同一目录"
@@ -318,15 +318,30 @@ pub(super) fn helper_path() -> Option<PathBuf> {
     }
     #[cfg(not(target_arch = "wasm32"))]
     {
-        if let Some(path) = std::env::var_os("PLINTH_PTY") {
+        if let Some(path) = std::env::var_os("FOLIO_PTY").or_else(|| std::env::var_os("PLINTH_PTY"))
+        {
             return Some(path.into());
         }
-        let exe = std::env::current_exe().ok()?;
-        let path = exe
-            .parent()?
-            .join(format!("plinth-pty{}", std::env::consts::EXE_SUFFIX));
-        path.exists().then_some(path)
+        helper_beside(&std::env::current_exe().ok()?)
     }
+}
+
+#[cfg(not(target_arch = "wasm32"))]
+fn helper_beside(exe: &std::path::Path) -> Option<PathBuf> {
+    let suffix = std::env::consts::EXE_SUFFIX;
+    let helper = exe.with_file_name(format!("Folio-pty{suffix}"));
+    if helper.is_file() {
+        return Some(helper);
+    }
+    // 只有 Cargo 直接构建的程序或旧版可用旧名，避免新版误启动上一次安装遗留的辅助进程。
+    if exe
+        .file_stem()?
+        .eq_ignore_ascii_case(std::ffi::OsStr::new("plinth"))
+    {
+        let legacy = exe.with_file_name(format!("plinth-pty{suffix}"));
+        return legacy.is_file().then_some(legacy);
+    }
+    None
 }
 
 /// shell 集成脚本放在哪里（配置目录下的 `shell`）；`terminal.shellIntegration` 关了时不注入。

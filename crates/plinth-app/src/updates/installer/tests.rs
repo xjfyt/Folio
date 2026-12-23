@@ -5,6 +5,23 @@ use ed25519_dalek::{Signer, SigningKey};
 use super::super::tests::file_url;
 use super::*;
 
+#[test]
+fn folio_installation_marker_takes_precedence_over_legacy_marker() {
+    let dir = tempfile::tempdir().unwrap();
+    let exe = dir.path().join("Folio.exe");
+    let legacy = dir.path().join("plinth.exe");
+    let marker = dir.path().join("Folio-installation");
+    std::fs::write(dir.path().join("plinth-installation"), "nsis").unwrap();
+    assert_eq!(kind_at(&legacy), Some(Kind::Nsis));
+    assert_eq!(kind_at(&exe), None);
+    std::fs::write(&marker, "msi\r\n").unwrap();
+    assert_eq!(kind_at(&exe), Some(Kind::Msi));
+    assert_eq!(kind_at(&legacy), Some(Kind::Msi));
+    std::fs::write(&marker, "unknown").unwrap();
+    assert_eq!(kind_at(&legacy), None);
+    assert_eq!(kind_at(&exe), None);
+}
+
 /// 验证通过后安装包留在目录中，签名不对时删除整个目录。
 #[test]
 fn a_verified_installer_is_kept_for_exit() {
@@ -53,7 +70,7 @@ fn a_verified_installer_is_kept_for_exit() {
             states.into_inner().last(),
             Some(&UpdateState::Verifying(item.version.clone()))
         );
-        assert_eq!(setup.path.extension().unwrap(), extension);
+        assert_eq!(setup.path, dir.join(format!("Folio-setup.{extension}")));
         assert_eq!(std::fs::read(&setup.path).unwrap(), bytes);
         assert_eq!(setup.sha256, plinth_config::sha256_hex(&bytes));
     }
@@ -62,7 +79,7 @@ fn a_verified_installer_is_kept_for_exit() {
 #[test]
 fn missing_installation_marker_is_not_a_download_error() {
     let root = tempfile::tempdir().unwrap();
-    let exe = root.path().join("plinth.exe");
+    let exe = root.path().join("Folio.exe");
     let item = Item {
         version: "0.1.0".into(),
         url: String::new(),

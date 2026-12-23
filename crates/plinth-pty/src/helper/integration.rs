@@ -50,7 +50,7 @@ pub fn inject(
     };
     if let Err(error) = write_scripts(dir, scripts).and_then(|()| write_scripts(dir, PYTHON)) {
         eprintln!(
-            "plinth-pty: 无法写入 shell 集成脚本（{}）：{error}",
+            "Folio-pty: 无法写入 shell 集成脚本（{}）：{error}",
             dir.display()
         );
         return None;
@@ -58,7 +58,7 @@ pub fn inject(
     let nonce = match nonce() {
         Ok(nonce) => nonce,
         Err(error) => {
-            eprintln!("plinth-pty: 无法生成 shell 集成的随机数：{error}");
+            eprintln!("Folio-pty: 无法生成 shell 集成的随机数：{error}");
             return None;
         }
     };

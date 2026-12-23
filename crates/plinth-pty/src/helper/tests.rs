@@ -128,6 +128,7 @@ fn the_shell_environment_drops_the_outer_session_and_declares_utf8() {
         pair("KITTY_WINDOW_ID", "3"),
         pair("TERM", "screen"),
         pair("PLINTH_NONCE", "x"),
+        pair("FOLIO_PTY", "/tmp/helper"),
         pair("PLINTH_PROMPT", "0"),
         pair("SSH_AUTH_SOCK", "/tmp/agent"),
     ]);
@@ -139,6 +140,7 @@ fn the_shell_environment_drops_the_outer_session_and_declares_utf8() {
         "VSCODE_INJECTION",
         "KITTY_WINDOW_ID",
         "PLINTH_NONCE",
+        "FOLIO_PTY",
     ] {
         assert_eq!(get(gone), None, "{gone}");
     }
@@ -146,6 +148,7 @@ fn the_shell_environment_drops_the_outer_session_and_declares_utf8() {
     assert_eq!(get("SSH_AUTH_SOCK"), Some(&b"/tmp/agent"[..]));
     assert_eq!(get("PLINTH_PROMPT"), Some(&b"0"[..]));
     assert_eq!(get("TERM"), Some(&b"xterm-256color"[..]));
+    assert_eq!(get("TERM_PROGRAM"), Some(&b"Folio"[..]));
     let utf8: Option<&[u8]> = if cfg!(target_os = "macos") {
         Some(b"UTF-8")
     } else if cfg!(unix) {

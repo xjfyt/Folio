@@ -17,6 +17,6 @@ $signtool = foreach ($arch in $arches) {
 $signtool = $signtool | Select-Object -First 1
 if (-not $signtool) { throw 'signtool.exe not found' }
 foreach ($file in $FilePath) {
-    & $signtool.FullName sign /fd sha256 /sha1 $env:WINDOWS_CERTIFICATE_THUMBPRINT /t http://timestamp.digicert.com /d plinth $file
+    & $signtool.FullName sign /fd sha256 /sha1 $env:WINDOWS_CERTIFICATE_THUMBPRINT /t http://timestamp.digicert.com /d Folio $file
     if ($LASTEXITCODE -ne 0) { throw "signtool failed with $LASTEXITCODE" }
 }

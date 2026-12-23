@@ -1,4 +1,4 @@
-//! 构建脚本：把应用图标和系统显示名称嵌入 Windows 的 `plinth.exe`。
+//! 构建脚本：把应用图标和系统显示名称嵌入 Windows 的 `Folio.exe`。
 
 #[path = "build_icon.rs"]
 mod build_icon;

@@ -71,7 +71,7 @@ fn push_resource(res: &mut Vec<u8>, kind: u16, name: u16, flags: u16, language: 
     res.resize(res.len().next_multiple_of(4), 0);
 }
 
-/// 保留可执行文件名与安装标识，给 Windows Shell 提供独立的产品名称和文件说明。
+/// Windows Shell 读取的产品名、文件说明与安装包中的文件名保持一致。
 /// 数字版本与 `release/common/config.mjs` 中的 MSI 版本一致，文本保留完整版本号。
 pub fn append_version_info(res: &mut Vec<u8>, version: &str) -> Option<()> {
     let full = version.split('+').next()?;
@@ -109,8 +109,8 @@ pub fn append_version_info(res: &mut Vec<u8>, version: &str) -> Option<()> {
     for (key, value) in [
         ("FileDescription", "Folio"),
         ("ProductName", "Folio"),
-        ("OriginalFilename", "plinth.exe"),
-        ("InternalName", "plinth"),
+        ("OriginalFilename", "Folio.exe"),
+        ("InternalName", "Folio"),
         ("FileVersion", version),
         ("ProductVersion", version),
     ] {

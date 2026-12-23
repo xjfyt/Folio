@@ -21,14 +21,16 @@ $stem = "Plinth-$version-$($targetInfo.Platform)"
 New-Item -ItemType Directory -Force $stage | Out-Null
 foreach ($name in @('plinth.exe', 'plinth-pty.exe', 'conpty.dll', 'OpenConsole.exe')) {
     if (-not (Test-Path "$release/$name")) { throw "missing $name" }
-    Copy-Item "$release/$name" "$stage/$name" -Force
+    $installedName = $name -creplace '^plinth', 'Folio'
+    Copy-Item "$release/$name" "$stage/$installedName" -Force
 }
-Copy-Item "$root/LICENSE", "$root/NOTICE", "$bundle/icons/plinth.ico" $stage -Force
-# WSL runs bin/plinth with sh, which rejects CRLF line endings however the source was checked out.
+Copy-Item "$root/LICENSE", "$root/NOTICE" $stage -Force
+Copy-Item "$bundle/icons/plinth.ico" "$stage/Folio.ico" -Force
+# WSL runs bin/Folio with sh, which rejects CRLF line endings however the source was checked out.
 New-Item -ItemType Directory -Force "$stage/bin" | Out-Null
 $launcher = [IO.File]::ReadAllText("$PSScriptRoot/plinth").Replace("`r`n", "`n")
-[IO.File]::WriteAllText("$stage/bin/plinth", $launcher, (New-Object Text.UTF8Encoding $false))
-Copy-Item "$PSScriptRoot/plinth.cmd" "$stage/bin/plinth.cmd" -Force
+[IO.File]::WriteAllText("$stage/bin/Folio", $launcher, (New-Object Text.UTF8Encoding $false))
+Copy-Item "$PSScriptRoot/plinth.cmd" "$stage/bin/Folio.cmd" -Force
 Copy-Item "$PSScriptRoot/path.ps1" $stage -Force
 # Document icons for the file types, one per group of types (see installer.nsi).
 New-Item -ItemType Directory -Force "$stage/icons" | Out-Null
@@ -36,18 +38,27 @@ Copy-Item "$PSScriptRoot/icons/*.ico" "$stage/icons" -Force
 if ($Phase -eq 'portable') {
     $portable = "$bundle/portable"
     New-Item -ItemType Directory -Force $portable | Out-Null
-    # A data folder beside plinth.exe keeps settings and state out of the user profile; the readme
+    # A data folder beside Folio.exe keeps settings and state out of the user profile; the readme
     # inside also keeps Compress-Archive from dropping the folder as empty.
     New-Item -ItemType Directory -Force "$stage/data" | Out-Null
     Copy-Item "$PSScriptRoot/portable-data-readme.txt" "$stage/data/README.txt" -Force
+    # Never ship stale launchers or personal data from a previously used stage.
+    foreach ($dir in 'bin', 'data') {
+        $expected = if ($dir -eq 'bin') { @('Folio', 'Folio.cmd') } else { @('README.txt') }
+        foreach ($item in Get-ChildItem -LiteralPath "$stage/$dir" -Force) {
+            if ($item.PSIsContainer -or $item.Name -cnotin $expected) {
+                throw "unexpected portable file: $($item.FullName)"
+            }
+        }
+    }
     # Enumerate the files: installer markers never enter a portable archive.
-    Compress-Archive -Path "$stage/plinth.exe", "$stage/plinth-pty.exe", "$stage/conpty.dll", "$stage/OpenConsole.exe", "$stage/bin", "$stage/data", "$stage/LICENSE", "$stage/NOTICE", "$stage/plinth.ico" -DestinationPath "$portable/$stem-portable.zip" -Force
+    Compress-Archive -Path "$stage/Folio.exe", "$stage/Folio-pty.exe", "$stage/conpty.dll", "$stage/OpenConsole.exe", "$stage/bin", "$stage/data", "$stage/LICENSE", "$stage/NOTICE", "$stage/Folio.ico" -DestinationPath "$portable/$stem-portable.zip" -Force
     return
 }
 
 New-Item -ItemType Directory -Force "$stage/nsis", "$stage/msi", "$bundle/nsis", "$bundle/msi" | Out-Null
-[IO.File]::WriteAllText("$stage/nsis/plinth-installation", "nsis`n")
-[IO.File]::WriteAllText("$stage/msi/plinth-installation", "msi`n")
+[IO.File]::WriteAllText("$stage/nsis/Folio-installation", "nsis`n")
+[IO.File]::WriteAllText("$stage/msi/Folio-installation", "msi`n")
 $makensis = "${env:ProgramFiles(x86)}\NSIS\makensis.exe"
 $wix = "${env:ProgramFiles(x86)}\WiX Toolset v3.14\bin"
 if (-not (Test-Path $makensis) -or -not (Test-Path "$wix/candle.exe")) { throw 'NSIS 3.11 and WiX 3.14.1 are required' }

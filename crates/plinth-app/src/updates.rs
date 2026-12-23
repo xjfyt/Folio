@@ -97,7 +97,7 @@ struct Updater {
     feeds: ChannelFeeds,
     /// 核对签名用的公钥。
     key: VerifyingKey,
-    /// 由应用自己更新的安装路径：AppImage 文件，或安装包安装的 `plinth.exe`；其他安装方式为
+    /// 由应用自己更新的安装路径：AppImage 文件，或安装包安装的 `Folio.exe`；其他安装方式为
     /// `None`，只提醒。
     target: Option<PathBuf>,
     /// 找到新版本以后怎样取得它。
@@ -304,14 +304,16 @@ fn effective_delivery(base: Delivery, item: Option<&Item>) -> Delivery {
     base
 }
 
-/// 是否由 Arch 的 pacman 安装：程序是 `/usr/bin/plinth`，pacman 的本地数据库里有 plinth 包。
+/// Arch 保留原来的软件包标识，同时识别新旧可执行文件名。
 #[allow(
     clippy::disallowed_methods,
     reason = "只访问本机：程序自身和 pacman 的数据库在本机"
 )]
 fn from_pacman() -> bool {
     cfg!(unix)
-        && std::env::current_exe().is_ok_and(|exe| exe == Path::new("/usr/bin/plinth"))
+        && std::env::current_exe().is_ok_and(|exe| {
+            exe == Path::new("/usr/bin/Folio") || exe == Path::new("/usr/bin/plinth")
+        })
         && std::fs::read_dir("/var/lib/pacman/local").is_ok_and(|entries| {
             entries
                 .flatten()

@@ -1,5 +1,5 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- Types plinth can open, listed under Applications\plinth.exe\SupportedTypes: plinth appears in
+<!-- Types Folio can open, listed under Applications\Folio.exe\SupportedTypes: Folio appears in
      "Open with" > "Choose another app" for them. Only Markdown types get OpenWithProgids unless
      the optional FileTypes feature is installed. Keep this list the same as ForEachFileType
      in installer.nsi. The types are grouped by the document
@@ -25,7 +25,7 @@
 <?define FileTypes = $(var.MarkdownTypes);$(var.JsonTypes);$(var.ConfigTypes);$(var.MarkupTypes);$(var.StyleTypes);$(var.ScriptTypes);$(var.TableTypes);$(var.TextTypes);$(var.JavascriptTypes);$(var.TypescriptTypes);$(var.PythonTypes);$(var.RustTypes);$(var.GoTypes);$(var.CTypes);$(var.CodeTypes)?>
 <Wix xmlns="http://schemas.microsoft.com/wix/2006/wi">
   <!-- UUIDv5(DNS, io.github.loosand.plinth); keep this product family stable across releases. -->
-  <Product Id="*" Name="Folio" Language="2052" Codepage="936" Version="$(var.Version)" Manufacturer="Plinth"
+  <Product Id="*" Name="Folio" Language="2052" Codepage="936" Version="$(var.Version)" Manufacturer="Folio"
            UpgradeCode="613AD7CC-CBDD-5750-8C4F-4BEA3E98D506">
     <Package InstallerVersion="500" SummaryCodepage="936" Compressed="yes" InstallScope="perMachine"/>
     <!-- WiX 3 leaves the Upgrade table's Language blank, matching earlier English packages too. -->
@@ -39,13 +39,42 @@
     <Condition Message="已安装当前用户版 Folio。请使用同版本的 -setup.exe 安装包直接升级，避免同时安装两个版本。">
       Installed OR WIX_UPGRADE_DETECTED OR NOT USER_SETUP
     </Condition>
-    <!-- 0.1.0 and 0.1.1 already recorded the actual machine directory here.
-         Resolve it before costing so the UI and silent upgrades agree. -->
-    <Property Id="PREVIOUS_INSTALL_DIR" Secure="yes">
-      <RegistrySearch Id="PreviousInstallDir" Root="HKLM" Key="Software\Microsoft\Windows\CurrentVersion\App Paths\plinth.exe"
+    <Property Id="ARPURLINFOABOUT" Value="https://github.com/xjfyt/Folio"/>
+    <Property Id="ARPURLUPDATEINFO" Value="https://github.com/xjfyt/Folio/releases/latest"/>
+    <Property Id="ARPHELPLINK" Value="https://github.com/xjfyt/Folio/issues"/>
+    <!-- Preserve custom paths from either generation. Only the old default
+         moves to Program Files\Folio. MSI removes just the old components. -->
+    <Property Id="LEGACY_INSTALL_DIR" Secure="yes">
+      <RegistrySearch Id="LegacyInstallDir" Root="HKLM" Key="Software\Microsoft\Windows\CurrentVersion\App Paths\plinth.exe"
                       Name="Path" Type="directory" Win64="yes"/>
     </Property>
-    <SetProperty Id="INSTALLFOLDER" Action="RestoreInstallDirectory" Sequence="first"
+    <Property Id="LEGACY_EXE" Secure="yes">
+      <RegistrySearch Id="LegacyExe" Root="HKLM" Key="Software\Microsoft\Windows\CurrentVersion\App Paths\plinth.exe"
+                      Type="raw" Win64="yes"/>
+    </Property>
+    <Property Id="LEGACY_APP_COMMAND" Secure="yes">
+      <RegistrySearch Id="LegacyAppCommand" Root="HKLM" Key="Software\Classes\Applications\plinth.exe\shell\open\command"
+                      Type="raw" Win64="yes"/>
+    </Property>
+    <Property Id="EXISTING_FOLIO_DIR" Secure="yes">
+      <DirectorySearch Id="ExistingFolioDir" Path="[ProgramFiles64Folder]Folio" Depth="0"/>
+    </Property>
+    <Property Id="PREVIOUS_INSTALL_DIR" Secure="yes">
+      <RegistrySearch Id="PreviousInstallDir" Root="HKLM" Key="Software\Microsoft\Windows\CurrentVersion\App Paths\Folio.exe"
+                      Name="Path" Type="directory" Win64="yes"/>
+    </Property>
+    <!-- Compare executable paths to avoid differences in RegLocator's
+         normalization of directories and their trailing separators. -->
+    <SetProperty Id="LegacyDefault" Action="SetLegacyDefault" Sequence="both"
+                 Before="RestoreLegacyDirectory" Value="[ProgramFiles64Folder]plinth\plinth.exe"/>
+    <SetProperty Id="FolioDefault" Action="SetFolioDefault" Sequence="execute"
+                 Before="SetLegacyDefault" Value="[ProgramFiles64Folder]Folio\"/>
+    <SetProperty Id="INSTALLFOLDER" Action="RestoreLegacyDirectory" Sequence="both"
+                 Before="RestoreInstallDirectory" Value="[LEGACY_INSTALL_DIR]">
+      WIX_UPGRADE_DETECTED AND LEGACY_INSTALL_DIR AND NOT PREVIOUS_INSTALL_DIR AND NOT INSTALLFOLDER
+      AND NOT (LEGACY_EXE ~= LegacyDefault)
+    </SetProperty>
+    <SetProperty Id="INSTALLFOLDER" Action="RestoreInstallDirectory" Sequence="both"
                  Before="CostFinalize" Value="[PREVIOUS_INSTALL_DIR]">
       WIX_UPGRADE_DETECTED AND PREVIOUS_INSTALL_DIR AND NOT INSTALLFOLDER
     </SetProperty>
@@ -92,7 +121,12 @@
                   Execute="commit" Impersonate="no" Return="check"/>
     <CustomAction Id="UnregisterMarkdownNew" BinaryKey="MarkdownNew" ExeCommand="/unregister"
                   Execute="commit" Impersonate="no" Return="check"/>
+    <CustomAction Id="RejectOccupiedDirectory" Error="目标目录已存在。请指定空目录或先备份并移走已有文件。"/>
     <InstallExecuteSequence>
+      <Custom Action="RejectOccupiedDirectory" After="CostFinalize">
+        WIX_UPGRADE_DETECTED AND LEGACY_EXE ~= LegacyDefault AND NOT PREVIOUS_INSTALL_DIR
+        AND EXISTING_FOLIO_DIR AND INSTALLFOLDER ~= FolioDefault
+      </Custom>
       <Custom Action="RegisterMarkdownNew" Before="InstallFinalize">$MarkdownCandidates = 3</Custom>
       <Custom Action="UnregisterMarkdownNew" Before="RegisterMarkdownNew">
         $MarkdownCandidates = 2 AND NOT UPGRADINGPRODUCTCODE
@@ -113,18 +147,21 @@
       NOT TYPORA_ICON_FOUND
     </SetProperty>
     <MediaTemplate EmbedCab="yes"/>
-    <Icon Id="PlinthIcon" SourceFile="$(var.Source)\plinth.ico"/>
-    <Property Id="ARPPRODUCTICON" Value="PlinthIcon"/>
+    <Icon Id="FolioIcon" SourceFile="$(var.Source)\Folio.ico"/>
+    <Property Id="ARPPRODUCTICON" Value="FolioIcon"/>
     <WixVariable Id="WixUILicenseRtf" Value="$(var.Source)\license.rtf"/>
     <UIRef Id="WixUI_FeatureTree"/>
     <Directory Id="TARGETDIR" Name="SourceDir">
       <Directory Id="ProgramFiles64Folder">
         <Directory Id="INSTALLFOLDER" Name="Folio">
           <Component Id="Application" Guid="*" Win64="yes">
-            <File Id="PlinthExe" Source="$(var.Source)\plinth.exe" KeyPath="yes"/>
+            <File Id="FolioExe" Source="$(var.Source)\Folio.exe" KeyPath="yes"/>
+          </Component>
+          <Component Id="ApplicationIcon" Guid="*" Win64="yes">
+            <File Source="$(var.Source)\Folio.ico" KeyPath="yes"/>
           </Component>
           <Component Id="TerminalHelper" Guid="*" Win64="yes">
-            <File Source="$(var.Source)\plinth-pty.exe" KeyPath="yes"/>
+            <File Source="$(var.Source)\Folio-pty.exe" KeyPath="yes"/>
           </Component>
           <Component Id="ConptyLibrary" Guid="*" Win64="yes">
             <File Source="$(var.Source)\conpty.dll" KeyPath="yes"/>
@@ -133,113 +170,122 @@
             <File Source="$(var.Source)\OpenConsole.exe" KeyPath="yes"/>
           </Component>
           <Component Id="InstallationKind" Guid="*" Win64="yes">
-            <File Source="$(var.Source)\msi\plinth-installation" KeyPath="yes"/>
+            <File Source="$(var.Source)\msi\Folio-installation" KeyPath="yes"/>
+          </Component>
+          <!-- The protected UserChoice of existing users can name the old
+               executable directly. Keep that mapping hidden from Open With. -->
+          <Component Id="LegacyApplicationChoice" Guid="*" Win64="yes">
+            <Condition>WIX_UPGRADE_DETECTED AND LEGACY_APP_COMMAND</Condition>
+            <RegistryValue Root="HKLM" Key="Software\Classes\Applications\plinth.exe" Name="NoOpenWith" Value="" Type="string" KeyPath="yes"/>
+            <RegistryValue Root="HKLM" Key="Software\Classes\Applications\plinth.exe" Name="FriendlyAppName" Value="Folio" Type="string"/>
+            <RegistryValue Root="HKLM" Key="Software\Classes\Applications\plinth.exe\DefaultIcon" Value="[INSTALLFOLDER]Folio.exe,0" Type="string"/>
+            <RegistryValue Root="HKLM" Key="Software\Classes\Applications\plinth.exe\shell\open\command" Value="&quot;[INSTALLFOLDER]Folio.exe&quot; &quot;%1&quot;" Type="string"/>
           </Component>
           <Component Id="FileAssociations" Guid="*" Win64="yes">
-            <RegistryValue Root="HKLM" Key="Software\Classes\Applications\plinth.exe" Name="FriendlyAppName" Value="Folio" Type="string" KeyPath="yes"/>
-            <RegistryValue Root="HKLM" Key="Software\Classes\Applications\plinth.exe\DefaultIcon" Value="[#PlinthExe],0" Type="string"/>
-            <RegistryValue Root="HKLM" Key="Software\Classes\Applications\plinth.exe\shell\open\command" Value="&quot;[#PlinthExe]&quot; &quot;%1&quot;" Type="string"/>
+            <RegistryValue Root="HKLM" Key="Software\Classes\Applications\Folio.exe" Name="FriendlyAppName" Value="Folio" Type="string" KeyPath="yes"/>
+            <RegistryValue Root="HKLM" Key="Software\Classes\Applications\Folio.exe\DefaultIcon" Value="[INSTALLFOLDER]Folio.exe,0" Type="string"/>
+            <RegistryValue Root="HKLM" Key="Software\Classes\Applications\Folio.exe\shell\open\command" Value="&quot;[INSTALLFOLDER]Folio.exe&quot; &quot;%1&quot;" Type="string"/>
             <!-- SupportedTypes advertises capabilities without setting defaults. -->
             <?foreach Type in $(var.FileTypes)?>
-            <RegistryValue Root="HKLM" Key="Software\Classes\Applications\plinth.exe\SupportedTypes" Name=".$(var.Type)" Value="plinth" Type="string"/>
+            <RegistryValue Root="HKLM" Key="Software\Classes\Applications\Folio.exe\SupportedTypes" Name=".$(var.Type)" Value="Folio" Type="string"/>
             <?endforeach?>
             <!-- Make the Markdown ProgIDs selectable in Windows Default Apps. -->
-            <RegistryValue Root="HKLM" Key="Software\RegisteredApplications" Name="Plinth" Value="Software\Plinth\plinth\Capabilities" Type="string"/>
+            <RegistryValue Root="HKLM" Key="Software\RegisteredApplications" Name="Folio" Value="Software\Plinth\plinth\Capabilities" Type="string"/>
             <RegistryValue Root="HKLM" Key="Software\Plinth\plinth\Capabilities" Name="ApplicationName" Value="Folio" Type="string"/>
             <RegistryValue Root="HKLM" Key="Software\Plinth\plinth\Capabilities" Name="ApplicationDescription" Value="Folio Markdown 编辑器" Type="string"/>
-            <RegistryValue Root="HKLM" Key="Software\Plinth\plinth\Capabilities" Name="ApplicationIcon" Value="[INSTALLFOLDER]plinth.exe,0" Type="string"/>
+            <RegistryValue Root="HKLM" Key="Software\Plinth\plinth\Capabilities" Name="ApplicationIcon" Value="[INSTALLFOLDER]Folio.exe,0" Type="string"/>
             <?foreach Type in $(var.MarkdownTypes)?>
             <RegistryValue Root="HKLM" Key="Software\Plinth\plinth\Capabilities\FileAssociations" Name=".$(var.Type)" Value="plinth.$(var.Type)" Type="string"/>
             <RegistryValue Root="HKLM" Key="Software\Classes\plinth.$(var.Type)" Value="Markdown 文档" Type="string"/>
             <RegistryValue Root="HKLM" Key="Software\Classes\plinth.$(var.Type)\DefaultIcon" Value="[MarkdownIcon],0" Type="string"/>
-            <RegistryValue Root="HKLM" Key="Software\Classes\plinth.$(var.Type)\shell\open\command" Value="&quot;[#PlinthExe]&quot; &quot;%1&quot;" Type="string"/>
+            <RegistryValue Root="HKLM" Key="Software\Classes\plinth.$(var.Type)\shell\open\command" Value="&quot;[INSTALLFOLDER]Folio.exe&quot; &quot;%1&quot;" Type="string"/>
             <?endforeach?>
             <?foreach Type in $(var.JsonTypes)?>
             <RegistryValue Root="HKLM" Key="Software\Classes\plinth.$(var.Type)" Value="$(var.Type) File" Type="string"/>
             <RegistryValue Root="HKLM" Key="Software\Classes\plinth.$(var.Type)\DefaultIcon" Value="[#Icon_json],0" Type="string"/>
-            <RegistryValue Root="HKLM" Key="Software\Classes\plinth.$(var.Type)\shell\open\command" Value="&quot;[#PlinthExe]&quot; &quot;%1&quot;" Type="string"/>
+            <RegistryValue Root="HKLM" Key="Software\Classes\plinth.$(var.Type)\shell\open\command" Value="&quot;[INSTALLFOLDER]Folio.exe&quot; &quot;%1&quot;" Type="string"/>
             <?endforeach?>
             <?foreach Type in $(var.ConfigTypes)?>
             <RegistryValue Root="HKLM" Key="Software\Classes\plinth.$(var.Type)" Value="$(var.Type) File" Type="string"/>
             <RegistryValue Root="HKLM" Key="Software\Classes\plinth.$(var.Type)\DefaultIcon" Value="[#Icon_config],0" Type="string"/>
-            <RegistryValue Root="HKLM" Key="Software\Classes\plinth.$(var.Type)\shell\open\command" Value="&quot;[#PlinthExe]&quot; &quot;%1&quot;" Type="string"/>
+            <RegistryValue Root="HKLM" Key="Software\Classes\plinth.$(var.Type)\shell\open\command" Value="&quot;[INSTALLFOLDER]Folio.exe&quot; &quot;%1&quot;" Type="string"/>
             <?endforeach?>
             <?foreach Type in $(var.MarkupTypes)?>
             <RegistryValue Root="HKLM" Key="Software\Classes\plinth.$(var.Type)" Value="$(var.Type) File" Type="string"/>
             <RegistryValue Root="HKLM" Key="Software\Classes\plinth.$(var.Type)\DefaultIcon" Value="[#Icon_markup],0" Type="string"/>
-            <RegistryValue Root="HKLM" Key="Software\Classes\plinth.$(var.Type)\shell\open\command" Value="&quot;[#PlinthExe]&quot; &quot;%1&quot;" Type="string"/>
+            <RegistryValue Root="HKLM" Key="Software\Classes\plinth.$(var.Type)\shell\open\command" Value="&quot;[INSTALLFOLDER]Folio.exe&quot; &quot;%1&quot;" Type="string"/>
             <?endforeach?>
             <?foreach Type in $(var.StyleTypes)?>
             <RegistryValue Root="HKLM" Key="Software\Classes\plinth.$(var.Type)" Value="$(var.Type) File" Type="string"/>
             <RegistryValue Root="HKLM" Key="Software\Classes\plinth.$(var.Type)\DefaultIcon" Value="[#Icon_style],0" Type="string"/>
-            <RegistryValue Root="HKLM" Key="Software\Classes\plinth.$(var.Type)\shell\open\command" Value="&quot;[#PlinthExe]&quot; &quot;%1&quot;" Type="string"/>
+            <RegistryValue Root="HKLM" Key="Software\Classes\plinth.$(var.Type)\shell\open\command" Value="&quot;[INSTALLFOLDER]Folio.exe&quot; &quot;%1&quot;" Type="string"/>
             <?endforeach?>
             <?foreach Type in $(var.ScriptTypes)?>
             <RegistryValue Root="HKLM" Key="Software\Classes\plinth.$(var.Type)" Value="$(var.Type) File" Type="string"/>
             <RegistryValue Root="HKLM" Key="Software\Classes\plinth.$(var.Type)\DefaultIcon" Value="[#Icon_script],0" Type="string"/>
-            <RegistryValue Root="HKLM" Key="Software\Classes\plinth.$(var.Type)\shell\open\command" Value="&quot;[#PlinthExe]&quot; &quot;%1&quot;" Type="string"/>
+            <RegistryValue Root="HKLM" Key="Software\Classes\plinth.$(var.Type)\shell\open\command" Value="&quot;[INSTALLFOLDER]Folio.exe&quot; &quot;%1&quot;" Type="string"/>
             <?endforeach?>
             <?foreach Type in $(var.TableTypes)?>
             <RegistryValue Root="HKLM" Key="Software\Classes\plinth.$(var.Type)" Value="$(var.Type) File" Type="string"/>
             <RegistryValue Root="HKLM" Key="Software\Classes\plinth.$(var.Type)\DefaultIcon" Value="[#Icon_table],0" Type="string"/>
-            <RegistryValue Root="HKLM" Key="Software\Classes\plinth.$(var.Type)\shell\open\command" Value="&quot;[#PlinthExe]&quot; &quot;%1&quot;" Type="string"/>
+            <RegistryValue Root="HKLM" Key="Software\Classes\plinth.$(var.Type)\shell\open\command" Value="&quot;[INSTALLFOLDER]Folio.exe&quot; &quot;%1&quot;" Type="string"/>
             <?endforeach?>
             <?foreach Type in $(var.TextTypes)?>
             <RegistryValue Root="HKLM" Key="Software\Classes\plinth.$(var.Type)" Value="$(var.Type) File" Type="string"/>
             <RegistryValue Root="HKLM" Key="Software\Classes\plinth.$(var.Type)\DefaultIcon" Value="[#Icon_text],0" Type="string"/>
-            <RegistryValue Root="HKLM" Key="Software\Classes\plinth.$(var.Type)\shell\open\command" Value="&quot;[#PlinthExe]&quot; &quot;%1&quot;" Type="string"/>
+            <RegistryValue Root="HKLM" Key="Software\Classes\plinth.$(var.Type)\shell\open\command" Value="&quot;[INSTALLFOLDER]Folio.exe&quot; &quot;%1&quot;" Type="string"/>
             <?endforeach?>
             <?foreach Type in $(var.JavascriptTypes)?>
             <RegistryValue Root="HKLM" Key="Software\Classes\plinth.$(var.Type)" Value="$(var.Type) File" Type="string"/>
             <RegistryValue Root="HKLM" Key="Software\Classes\plinth.$(var.Type)\DefaultIcon" Value="[#Icon_javascript],0" Type="string"/>
-            <RegistryValue Root="HKLM" Key="Software\Classes\plinth.$(var.Type)\shell\open\command" Value="&quot;[#PlinthExe]&quot; &quot;%1&quot;" Type="string"/>
+            <RegistryValue Root="HKLM" Key="Software\Classes\plinth.$(var.Type)\shell\open\command" Value="&quot;[INSTALLFOLDER]Folio.exe&quot; &quot;%1&quot;" Type="string"/>
             <?endforeach?>
             <?foreach Type in $(var.TypescriptTypes)?>
             <RegistryValue Root="HKLM" Key="Software\Classes\plinth.$(var.Type)" Value="$(var.Type) File" Type="string"/>
             <RegistryValue Root="HKLM" Key="Software\Classes\plinth.$(var.Type)\DefaultIcon" Value="[#Icon_typescript],0" Type="string"/>
-            <RegistryValue Root="HKLM" Key="Software\Classes\plinth.$(var.Type)\shell\open\command" Value="&quot;[#PlinthExe]&quot; &quot;%1&quot;" Type="string"/>
+            <RegistryValue Root="HKLM" Key="Software\Classes\plinth.$(var.Type)\shell\open\command" Value="&quot;[INSTALLFOLDER]Folio.exe&quot; &quot;%1&quot;" Type="string"/>
             <?endforeach?>
             <?foreach Type in $(var.PythonTypes)?>
             <RegistryValue Root="HKLM" Key="Software\Classes\plinth.$(var.Type)" Value="$(var.Type) File" Type="string"/>
             <RegistryValue Root="HKLM" Key="Software\Classes\plinth.$(var.Type)\DefaultIcon" Value="[#Icon_python],0" Type="string"/>
-            <RegistryValue Root="HKLM" Key="Software\Classes\plinth.$(var.Type)\shell\open\command" Value="&quot;[#PlinthExe]&quot; &quot;%1&quot;" Type="string"/>
+            <RegistryValue Root="HKLM" Key="Software\Classes\plinth.$(var.Type)\shell\open\command" Value="&quot;[INSTALLFOLDER]Folio.exe&quot; &quot;%1&quot;" Type="string"/>
             <?endforeach?>
             <?foreach Type in $(var.RustTypes)?>
             <RegistryValue Root="HKLM" Key="Software\Classes\plinth.$(var.Type)" Value="$(var.Type) File" Type="string"/>
             <RegistryValue Root="HKLM" Key="Software\Classes\plinth.$(var.Type)\DefaultIcon" Value="[#Icon_rust],0" Type="string"/>
-            <RegistryValue Root="HKLM" Key="Software\Classes\plinth.$(var.Type)\shell\open\command" Value="&quot;[#PlinthExe]&quot; &quot;%1&quot;" Type="string"/>
+            <RegistryValue Root="HKLM" Key="Software\Classes\plinth.$(var.Type)\shell\open\command" Value="&quot;[INSTALLFOLDER]Folio.exe&quot; &quot;%1&quot;" Type="string"/>
             <?endforeach?>
             <?foreach Type in $(var.GoTypes)?>
             <RegistryValue Root="HKLM" Key="Software\Classes\plinth.$(var.Type)" Value="$(var.Type) File" Type="string"/>
             <RegistryValue Root="HKLM" Key="Software\Classes\plinth.$(var.Type)\DefaultIcon" Value="[#Icon_go],0" Type="string"/>
-            <RegistryValue Root="HKLM" Key="Software\Classes\plinth.$(var.Type)\shell\open\command" Value="&quot;[#PlinthExe]&quot; &quot;%1&quot;" Type="string"/>
+            <RegistryValue Root="HKLM" Key="Software\Classes\plinth.$(var.Type)\shell\open\command" Value="&quot;[INSTALLFOLDER]Folio.exe&quot; &quot;%1&quot;" Type="string"/>
             <?endforeach?>
             <?foreach Type in $(var.CTypes)?>
             <RegistryValue Root="HKLM" Key="Software\Classes\plinth.$(var.Type)" Value="$(var.Type) File" Type="string"/>
             <RegistryValue Root="HKLM" Key="Software\Classes\plinth.$(var.Type)\DefaultIcon" Value="[#Icon_c],0" Type="string"/>
-            <RegistryValue Root="HKLM" Key="Software\Classes\plinth.$(var.Type)\shell\open\command" Value="&quot;[#PlinthExe]&quot; &quot;%1&quot;" Type="string"/>
+            <RegistryValue Root="HKLM" Key="Software\Classes\plinth.$(var.Type)\shell\open\command" Value="&quot;[INSTALLFOLDER]Folio.exe&quot; &quot;%1&quot;" Type="string"/>
             <?endforeach?>
             <?foreach Type in $(var.CodeTypes)?>
             <RegistryValue Root="HKLM" Key="Software\Classes\plinth.$(var.Type)" Value="$(var.Type) File" Type="string"/>
             <RegistryValue Root="HKLM" Key="Software\Classes\plinth.$(var.Type)\DefaultIcon" Value="[#Icon_code],0" Type="string"/>
-            <RegistryValue Root="HKLM" Key="Software\Classes\plinth.$(var.Type)\shell\open\command" Value="&quot;[#PlinthExe]&quot; &quot;%1&quot;" Type="string"/>
+            <RegistryValue Root="HKLM" Key="Software\Classes\plinth.$(var.Type)\shell\open\command" Value="&quot;[INSTALLFOLDER]Folio.exe&quot; &quot;%1&quot;" Type="string"/>
             <?endforeach?>
-            <RegistryValue Root="HKLM" Key="Software\Microsoft\Windows\CurrentVersion\App Paths\plinth.exe" Value="[#PlinthExe]" Type="string"/>
-            <RegistryValue Root="HKLM" Key="Software\Microsoft\Windows\CurrentVersion\App Paths\plinth.exe" Name="Path" Value="[INSTALLFOLDER]" Type="string"/>
+            <RegistryValue Root="HKLM" Key="Software\Microsoft\Windows\CurrentVersion\App Paths\Folio.exe" Value="[INSTALLFOLDER]Folio.exe" Type="string"/>
+            <RegistryValue Root="HKLM" Key="Software\Microsoft\Windows\CurrentVersion\App Paths\Folio.exe" Name="Path" Value="[INSTALLFOLDER]" Type="string"/>
           </Component>
           <!-- The default and New template are shared with other editors. Keep them
                out of the MSI Registry table so repairs cannot overwrite a later choice. -->
           <Component Id="MarkdownCandidates" Guid="*" Win64="yes">
             <RegistryValue Root="HKLM" Key="Software\Plinth\plinth\MSI" Name="Markdown Candidates" Type="integer" Value="1" KeyPath="yes"/>
             <?foreach Type in $(var.MarkdownTypes)?>
-            <RegistryValue Root="HKLM" Key="Software\Classes\.$(var.Type)\OpenWithProgids" Name="plinth.$(var.Type)" Value="plinth" Type="string"/>
+            <RegistryValue Root="HKLM" Key="Software\Classes\.$(var.Type)\OpenWithProgids" Name="plinth.$(var.Type)" Value="Folio" Type="string"/>
             <?endforeach?>
           </Component>
           <Component Id="FileTypeListing" Guid="*" Win64="yes">
             <RegistryValue Root="HKLM" Key="Software\Plinth\plinth\MSI" Name="File Types" Type="integer" Value="1" KeyPath="yes"/>
             <!-- The shell reads only the value names; the data is a placeholder, as above. -->
             <?foreach Type in $(var.OtherFileList)?>
-            <RegistryValue Root="HKLM" Key="Software\Classes\.$(var.Type)\OpenWithProgids" Name="plinth.$(var.Type)" Value="plinth" Type="string"/>
+            <RegistryValue Root="HKLM" Key="Software\Classes\.$(var.Type)\OpenWithProgids" Name="plinth.$(var.Type)" Value="Folio" Type="string"/>
             <?endforeach?>
           </Component>
           <Directory Id="ICONSFOLDER" Name="icons">
@@ -258,39 +304,39 @@
           <Component Id="FolderMenu" Guid="*" Win64="yes">
             <RegistryValue Root="HKLM" Key="Software\Classes\Directory\shell\plinth" Value="在 Folio 中打开" Type="string" KeyPath="yes"/>
             <RegistryValue Root="HKLM" Key="Software\Classes\Directory\shell\plinth" Name="Position" Value="Bottom" Type="string"/>
-            <RegistryValue Root="HKLM" Key="Software\Classes\Directory\shell\plinth" Name="Icon" Value="[INSTALLFOLDER]plinth.exe,0" Type="string"/>
-            <RegistryValue Root="HKLM" Key="Software\Classes\Directory\shell\plinth\command" Value="&quot;[INSTALLFOLDER]plinth.exe&quot; &quot;%V&quot;" Type="string"/>
+            <RegistryValue Root="HKLM" Key="Software\Classes\Directory\shell\plinth" Name="Icon" Value="[INSTALLFOLDER]Folio.exe,0" Type="string"/>
+            <RegistryValue Root="HKLM" Key="Software\Classes\Directory\shell\plinth\command" Value="&quot;[INSTALLFOLDER]Folio.exe&quot; &quot;%V&quot;" Type="string"/>
             <RegistryValue Root="HKLM" Key="Software\Classes\Directory\Background\shell\plinth" Value="在 Folio 中打开" Type="string"/>
             <RegistryValue Root="HKLM" Key="Software\Classes\Directory\Background\shell\plinth" Name="Position" Value="Bottom" Type="string"/>
-            <RegistryValue Root="HKLM" Key="Software\Classes\Directory\Background\shell\plinth" Name="Icon" Value="[INSTALLFOLDER]plinth.exe,0" Type="string"/>
-            <RegistryValue Root="HKLM" Key="Software\Classes\Directory\Background\shell\plinth\command" Value="&quot;[INSTALLFOLDER]plinth.exe&quot; &quot;%V&quot;" Type="string"/>
+            <RegistryValue Root="HKLM" Key="Software\Classes\Directory\Background\shell\plinth" Name="Icon" Value="[INSTALLFOLDER]Folio.exe,0" Type="string"/>
+            <RegistryValue Root="HKLM" Key="Software\Classes\Directory\Background\shell\plinth\command" Value="&quot;[INSTALLFOLDER]Folio.exe&quot; &quot;%V&quot;" Type="string"/>
           </Component>
           <Component Id="FileMenu" Guid="*" Win64="yes">
             <RegistryValue Root="HKLM" Key="Software\Plinth\plinth\MSI" Name="File Menu" Type="integer" Value="1" KeyPath="yes"/>
             <?foreach Type in $(var.FileTypes)?>
             <RegistryValue Root="HKLM" Key="Software\Classes\SystemFileAssociations\.$(var.Type)\shell\plinth" Value="用 Folio 打开" Type="string"/>
             <RegistryValue Root="HKLM" Key="Software\Classes\SystemFileAssociations\.$(var.Type)\shell\plinth" Name="Position" Value="Bottom" Type="string"/>
-            <RegistryValue Root="HKLM" Key="Software\Classes\SystemFileAssociations\.$(var.Type)\shell\plinth" Name="Icon" Value="[INSTALLFOLDER]plinth.exe,0" Type="string"/>
-            <RegistryValue Root="HKLM" Key="Software\Classes\SystemFileAssociations\.$(var.Type)\shell\plinth\command" Value="&quot;[INSTALLFOLDER]plinth.exe&quot; &quot;%1&quot;" Type="string"/>
+            <RegistryValue Root="HKLM" Key="Software\Classes\SystemFileAssociations\.$(var.Type)\shell\plinth" Name="Icon" Value="[INSTALLFOLDER]Folio.exe,0" Type="string"/>
+            <RegistryValue Root="HKLM" Key="Software\Classes\SystemFileAssociations\.$(var.Type)\shell\plinth\command" Value="&quot;[INSTALLFOLDER]Folio.exe&quot; &quot;%1&quot;" Type="string"/>
             <?endforeach?>
           </Component>
           <!-- The plinth: URL scheme: plinth://file/<absolute path>[:line[:column]] opens a file or
-               folder in plinth, which receives the whole link as its argument. The shell checks only
+               folder in Folio, which receives the whole link as its argument. The shell checks only
                that "URL Protocol" exists; an empty value means Null to Windows Installer, so it
                holds a placeholder. -->
           <Component Id="UrlScheme" Guid="*" Win64="yes">
             <RegistryValue Root="HKLM" Key="Software\Classes\plinth" Value="URL:Folio" Type="string" KeyPath="yes"/>
-            <RegistryValue Root="HKLM" Key="Software\Classes\plinth" Name="URL Protocol" Value="plinth" Type="string"/>
-            <RegistryValue Root="HKLM" Key="Software\Classes\plinth\DefaultIcon" Value="[#PlinthExe],0" Type="string"/>
-            <RegistryValue Root="HKLM" Key="Software\Classes\plinth\shell\open\command" Value="&quot;[#PlinthExe]&quot; &quot;%1&quot;" Type="string"/>
+            <RegistryValue Root="HKLM" Key="Software\Classes\plinth" Name="URL Protocol" Value="Folio" Type="string"/>
+            <RegistryValue Root="HKLM" Key="Software\Classes\plinth\DefaultIcon" Value="[INSTALLFOLDER]Folio.exe,0" Type="string"/>
+            <RegistryValue Root="HKLM" Key="Software\Classes\plinth\shell\open\command" Value="&quot;[INSTALLFOLDER]Folio.exe&quot; &quot;%1&quot;" Type="string"/>
           </Component>
           <Directory Id="BINFOLDER" Name="bin">
             <Component Id="CommandLine" Guid="*" Win64="yes">
-              <File Id="PlinthLauncher" Source="$(var.Source)\bin\plinth" KeyPath="yes"/>
-              <Environment Id="PlinthPath" Name="PATH" Value="[BINFOLDER]" Action="set" Part="last" System="yes" Permanent="no"/>
+              <File Id="FolioLauncher" Source="$(var.Source)\bin\Folio" KeyPath="yes"/>
+              <Environment Id="FolioPath" Name="PATH" Value="[BINFOLDER]" Action="set" Part="last" System="yes" Permanent="no"/>
             </Component>
             <Component Id="CommandLineCmd" Guid="*" Win64="yes">
-              <File Id="PlinthLauncherCmd" Source="$(var.Source)\bin\plinth.cmd" KeyPath="yes"/>
+              <File Id="FolioLauncherCmd" Source="$(var.Source)\bin\Folio.cmd" KeyPath="yes"/>
             </Component>
           </Directory>
           <Component Id="License" Guid="*" Win64="yes"><File Source="$(var.Source)\LICENSE" KeyPath="yes"/></Component>
@@ -300,7 +346,7 @@
       <Directory Id="ProgramMenuFolder">
         <Directory Id="ApplicationProgramsFolder" Name="Folio">
           <Component Id="StartMenu" Guid="*" Win64="yes">
-            <Shortcut Id="StartMenuShortcut" Name="Folio" Target="[INSTALLFOLDER]plinth.exe" WorkingDirectory="INSTALLFOLDER" Icon="PlinthIcon"/>
+            <Shortcut Id="StartMenuShortcut" Name="Folio" Target="[INSTALLFOLDER]Folio.exe" WorkingDirectory="INSTALLFOLDER" Icon="FolioIcon"/>
             <RemoveFolder Id="ApplicationProgramsFolder" On="uninstall"/>
             <RegistryValue Root="HKCU" Key="Software\Plinth\plinth\MSI" Name="Start Menu Shortcut" Type="integer" Value="1" KeyPath="yes"/>
           </Component>
@@ -308,6 +354,7 @@
       </Directory>
     </Directory>
     <Feature Id="Main" Title="Folio" Level="1" Absent="disallow" AllowAdvertise="no" ConfigurableDirectory="INSTALLFOLDER">
+      <ComponentRef Id="ApplicationIcon"/><ComponentRef Id="LegacyApplicationChoice"/>
       <ComponentRef Id="Application"/><ComponentRef Id="TerminalHelper"/><ComponentRef Id="InstallationKind"/>
       <ComponentRef Id="ConptyLibrary"/><ComponentRef Id="ConsoleHost"/>
       <ComponentRef Id="FileAssociations"/><ComponentRef Id="MarkdownCandidates"/><ComponentRef Id="UrlScheme"/>

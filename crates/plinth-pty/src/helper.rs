@@ -364,7 +364,7 @@ impl Helper {
                 Ok(Some(message)) => self.handle(message),
                 Ok(None) => return Ok(true),
                 Err(error) => {
-                    eprintln!("plinth-pty: {error}");
+                    eprintln!("Folio-pty: {error}");
                     return Ok(false);
                 }
             }
@@ -974,11 +974,12 @@ fn environment(env: Vec<(Vec<u8>, Vec<u8>)>) -> Vec<(Vec<u8>, Vec<u8>)> {
     ];
     let mut env: Vec<_> = env
         .into_iter()
-        // plinth 自己用的变量不给 shell；PLINTH_PROMPT、PLINTH_PYTHON 留给集成脚本，脚本读完即删除。
+        // Folio 自己用的变量不给 shell；PLINTH_PROMPT、PLINTH_PYTHON 留给集成脚本，脚本读完即删除。
         .filter(|(key, _)| {
             !REPLACED.contains(&&key[..])
                 && !SESSION.contains(&&key[..])
                 && !SESSION_PREFIXES.iter().any(|p| key.starts_with(p))
+                && key != b"FOLIO_PTY"
                 && (!key.starts_with(b"PLINTH_")
                     || key == b"PLINTH_PROMPT"
                     || key == b"PLINTH_PYTHON")
@@ -1001,7 +1002,7 @@ fn environment(env: Vec<(Vec<u8>, Vec<u8>)>) -> Vec<(Vec<u8>, Vec<u8>)> {
     env.extend([
         (b"TERM".to_vec(), b"xterm-256color".to_vec()),
         (b"COLORTERM".to_vec(), b"truecolor".to_vec()),
-        (b"TERM_PROGRAM".to_vec(), b"plinth".to_vec()),
+        (b"TERM_PROGRAM".to_vec(), b"Folio".to_vec()),
         (
             b"TERM_PROGRAM_VERSION".to_vec(),
             plinth_version::VERSION.as_bytes().to_vec(),

@@ -17,6 +17,27 @@ function Get-CommandPath([string]$Kind) {
     $scope = if ($Kind -eq 'nsis') { 'User' } else { 'Machine' }
     @([Environment]::GetEnvironmentVariable('Path', $scope) -split ';' | ForEach-Object { $_.TrimEnd('\') })
 }
+$payloadFiles = @('Folio.ico', 'Folio.exe', 'Folio-pty.exe', 'conpty.dll', 'OpenConsole.exe', 'bin/Folio', 'bin/Folio.cmd')
+function Assert-FolioPayload([string]$Path, [string]$Package) {
+    $required = $payloadFiles
+    if ($Package -eq 'portable') { $required += 'data/README.txt' } else { $required += 'Folio-installation' }
+    foreach ($file in $required) {
+        if (!(Test-Path -LiteralPath "$Path/$file" -PathType Leaf) -or
+            (Get-Item -LiteralPath "$Path/$file").Name -cne (Split-Path $file -Leaf)) {
+            throw "${Package}: missing or incorrectly named $file"
+        }
+    }
+    foreach ($file in 'plinth.exe', 'plinth-pty.exe', 'plinth.ico', 'plinth-installation', 'bin/plinth', 'bin/plinth.cmd') {
+        if (Test-Path -LiteralPath "$Path/$file") { throw "${Package}: unexpected legacy file $file" }
+    }
+    foreach ($file in 'bin/Folio', 'bin/Folio.cmd') {
+        $launcher = Get-Content -LiteralPath "$Path/$file" -Raw
+        if ($launcher -cnotmatch 'Folio\.exe" --launcher' -or $launcher -match 'plinth\.exe') {
+            throw "${Package}: incorrect executable in $file"
+        }
+        if ($file -eq 'bin/Folio' -and $launcher.Contains([char]13)) { throw "${Package}: $file has CRLF line endings" }
+    }
+}
 # Snapshot native registrations before installing. Controlled fixtures run separately.
 function Get-ExtensionDefault([string]$Type) {
     $key = Get-Item -LiteralPath "$classes\.$Type" -ErrorAction SilentlyContinue
@@ -55,7 +76,7 @@ function Assert-ShellIntegration([bool]$FileMenu, [bool]$FolderMenu) {
             throw "${kind}: default for .$type changed"
         }
         $listed = Get-ItemProperty -LiteralPath "$classes\.$type\OpenWithProgids" -ErrorAction SilentlyContinue
-        if ($null -eq $listed."plinth.$type") { throw "${kind}: Plinth absent from Open With for .$type" }
+        if ($null -eq $listed."plinth.$type") { throw "${kind}: Folio absent from Open With for .$type" }
     }
     foreach ($path in @('SystemFileAssociations\.json', 'SystemFileAssociations\.md', 'SystemFileAssociations\.markdown', 'Directory', 'Directory\Background')) {
         $key = "$classes\$path\shell\plinth"
@@ -66,10 +87,10 @@ function Assert-ShellIntegration([bool]$FileMenu, [bool]$FolderMenu) {
         $verb = Get-ItemProperty -LiteralPath $key
         $label = if ($folder) { '在 Folio 中打开' } else { '用 Folio 打开' }
         if ($verb.'(default)' -cne $label -or $verb.Position -ne 'Bottom') { throw "${kind}: invalid label or position under $path" }
-        if ($verb.Icon -ne "$directory\plinth.exe,0") { throw "${kind}: wrong icon under ${path}: $($verb.Icon)" }
+        if ($verb.Icon -ne "$directory\Folio.exe,0") { throw "${kind}: wrong icon under ${path}: $($verb.Icon)" }
         $argument = if ($folder) { '%V' } else { '%1' }
         $command = (Get-ItemProperty -LiteralPath "$key\command").'(default)'
-        if ($command -ne "`"$directory\plinth.exe`" `"$argument`"") { throw "${kind}: wrong command under ${path}: $command" }
+        if ($command -ne "`"$directory\Folio.exe`" `"$argument`"") { throw "${kind}: wrong command under ${path}: $command" }
     }
 }
 function Assert-StartMenuShortcut {
@@ -80,21 +101,21 @@ function Assert-StartMenuShortcut {
     # WScript.Shell converts the link filename through the system ANSI code page.
     # Explorer reads Unicode link names even on the English Windows runner.
     $target = $explorer.NameSpace($menu).ParseName('Folio.lnk').GetLink.Path
-    if ($target -ne "$directory\plinth.exe") {
-        throw "${kind}: shortcut at $path points to '$target', expected '$directory\plinth.exe'"
+    if ($target -ne "$directory\Folio.exe") {
+        throw "${kind}: shortcut at $path points to '$target', expected '$directory\Folio.exe'"
     }
     if (Test-Path -LiteralPath $legacy) { throw "${kind}: duplicate shortcut at $legacy" }
 }
 $explorer = New-Object -ComObject Shell.Application
 # File associations and the file manager take the icon from the executable itself.
 $shell = Add-Type -Name Shell -Namespace PlinthVerify -PassThru -MemberDefinition '[DllImport("shell32.dll", CharSet = CharSet.Unicode)] public static extern uint ExtractIconEx(string file, int index, IntPtr large, IntPtr small, uint count);'
-if ($shell::ExtractIconEx("$root/target/$Target/release/plinth.exe", -1, [IntPtr]::Zero, [IntPtr]::Zero, 0) -lt 1) { throw 'plinth.exe has no embedded icon' }
+if ($shell::ExtractIconEx("$bundle/stage/Folio.exe", -1, [IntPtr]::Zero, [IntPtr]::Zero, 0) -lt 1) { throw 'Folio.exe has no embedded icon' }
 # The taskbar can fall back to the executable's version resource instead of the window title.
-$info = (Get-Item -LiteralPath "$root/target/$Target/release/plinth.exe").VersionInfo
-if ($info.FileDescription -cne 'Folio' -or $info.ProductName -cne 'Folio' -or $info.OriginalFilename -cne 'plinth.exe') {
-    throw 'plinth.exe has incorrect Windows Shell metadata'
+$info = (Get-Item -LiteralPath "$bundle/stage/Folio.exe").VersionInfo
+if ($info.FileDescription -cne 'Folio' -or $info.ProductName -cne 'Folio' -or $info.OriginalFilename -cne 'Folio.exe') {
+    throw 'Folio.exe has incorrect Windows Shell metadata'
 }
-if ($info.FileVersion -cne $version -or $info.ProductVersion -cne $version) { throw 'plinth.exe version differs from VERSION' }
+if ($info.FileVersion -cne $version -or $info.ProductVersion -cne $version) { throw 'Folio.exe version differs from VERSION' }
 foreach ($kind in @('nsis', 'msi')) {
     $directory = Join-Path $work "$kind installation with spaces"
     $suffix = if ($kind -eq 'nsis') { '-setup.exe' } else { '.msi' }
@@ -142,15 +163,12 @@ foreach ($kind in @('nsis', 'msi')) {
             $process = Start-Process msiexec.exe -ArgumentList "/i `"$setup`" /qn /norestart INSTALLFOLDER=`"$directory`"" -Wait -PassThru
         }
         if ($process.ExitCode -notin @(0, 1641, 3010)) { throw "$kind installation failed: $($process.ExitCode)" }
-        foreach ($file in @('plinth.exe', 'plinth-pty.exe', 'conpty.dll', 'OpenConsole.exe', 'plinth-installation', 'bin/plinth', 'bin/plinth.cmd')) {
-            if (-not (Test-Path "$directory/$file")) { throw "${kind}: missing $file" }
-        }
-        if ((Get-Content "$directory/bin/plinth" -Raw) -match "`r") { throw "${kind}: bin/plinth has CRLF line endings" }
+        Assert-FolioPayload $directory $kind
         if ((Get-CommandPath $kind) -notcontains "$directory\bin") { throw "${kind}: bin is not on the Path" }
-        if ((Get-Content "$directory/plinth-installation" -Raw).Trim() -ne $kind) { throw 'incorrect installation marker' }
+        if ((Get-Content "$directory/Folio-installation" -Raw).Trim() -ne $kind) { throw 'incorrect installation marker' }
         # Windows Default Apps should use document ProgIDs and leave the app icon alone.
-        if ((Get-ItemProperty -LiteralPath $registered).Plinth -ne $capabilities) { throw "${kind}: missing Plinth capabilities" }
-        if ((Get-ItemProperty -LiteralPath "$classes\Applications\plinth.exe\DefaultIcon").'(default)' -ne "$directory\plinth.exe,0") {
+        if ((Get-ItemProperty -LiteralPath $registered).Folio -ne $capabilities) { throw "${kind}: missing Folio capabilities" }
+        if ((Get-ItemProperty -LiteralPath "$classes\Applications\Folio.exe\DefaultIcon").'(default)' -ne "$directory\Folio.exe,0") {
             throw "${kind}: application icon changed"
         }
         $typoraIcon = "$env:ProgramFiles\Typora\resources\assets\file.ico"
@@ -166,20 +184,20 @@ foreach ($kind in @('nsis', 'msi')) {
             if ($icon -ne "$icoPath,0") { throw "${kind}: wrong icon for $($pair[0]): $icon" }
         }
         $command = (Get-ItemProperty -LiteralPath "$classes\plinth.JSON\shell\open\command").'(default)'
-        if ($command -ne "`"$directory\plinth.exe`" `"%1`"") { throw "${kind}: wrong open command: $command" }
+        if ($command -ne "`"$directory\Folio.exe`" `"%1`"") { throw "${kind}: wrong open command: $command" }
         foreach ($ext in @('.json', '.md', '.markdown')) {
-            if ($null -eq (Get-ItemProperty -LiteralPath "$classes\Applications\plinth.exe\SupportedTypes").$ext) { throw "${kind}: $ext is not a supported type" }
+            if ($null -eq (Get-ItemProperty -LiteralPath "$classes\Applications\Folio.exe\SupportedTypes").$ext) { throw "${kind}: $ext is not a supported type" }
         }
-        if ((Get-ItemProperty -LiteralPath "$classes\Applications\plinth.exe").FriendlyAppName -cne 'Folio') { throw "${kind}: wrong application name" }
+        if ((Get-ItemProperty -LiteralPath "$classes\Applications\Folio.exe").FriendlyAppName -cne 'Folio') { throw "${kind}: wrong application name" }
         if ((Get-ItemProperty -LiteralPath "$software\Plinth\plinth\Capabilities").ApplicationName -cne 'Folio') { throw "${kind}: wrong Default Apps name" }
-        $appPaths = if ($kind -eq 'nsis') { 'HKCU:\Software\Microsoft\Windows\CurrentVersion\App Paths\plinth.exe' } else { 'HKLM:\Software\Microsoft\Windows\CurrentVersion\App Paths\plinth.exe' }
-        if ((Get-ItemProperty -LiteralPath $appPaths).'(default)' -ne "$directory\plinth.exe") { throw "${kind}: wrong App Paths executable" }
+        $appPaths = if ($kind -eq 'nsis') { 'HKCU:\Software\Microsoft\Windows\CurrentVersion\App Paths\Folio.exe' } else { 'HKLM:\Software\Microsoft\Windows\CurrentVersion\App Paths\Folio.exe' }
+        if ((Get-ItemProperty -LiteralPath $appPaths).'(default)' -ne "$directory\Folio.exe") { throw "${kind}: wrong App Paths executable" }
         if ((Get-ItemProperty -LiteralPath $appPaths).Path.TrimEnd('\') -ne $directory) { throw "${kind}: wrong App Paths directory" }
         Assert-ShellIntegration $false $false
-        # The plinth: URL scheme hands the whole link to plinth.exe.
+        # The plinth: URL scheme hands the whole link to Folio.exe.
         if ($null -eq (Get-ItemProperty -LiteralPath "$classes\plinth").'URL Protocol') { throw "${kind}: plinth is not a URL scheme" }
         $command = (Get-ItemProperty -LiteralPath "$classes\plinth\shell\open\command").'(default)'
-        if ($command -ne "`"$directory\plinth.exe`" `"%1`"") { throw "${kind}: wrong URL scheme command: $command" }
+        if ($command -ne "`"$directory\Folio.exe`" `"%1`"") { throw "${kind}: wrong URL scheme command: $command" }
         Assert-StartMenuShortcut
         if ($kind -eq 'nsis' -and (Get-ItemProperty -LiteralPath 'HKCU:\Software\Microsoft\Windows\CurrentVersion\Uninstall\plinth').DisplayName -cne 'Folio') { throw 'nsis: wrong installed app name' }
         # A handler listed under a type makes Windows ask which program to use, and for types it runs
@@ -226,7 +244,7 @@ foreach ($kind in @('nsis', 'msi')) {
         $env:PLINTH_UPDATE_PARENT = '0'
         $env:PLINTH_UPDATE_SETUP = $tampered
         $env:PLINTH_UPDATE_SHA256 = '0' * 64
-        $env:PLINTH_UPDATE_EXE = "$directory/plinth.exe"
+        $env:PLINTH_UPDATE_EXE = "$directory/Folio.exe"
         $env:PLINTH_UPDATE_KIND = $kind
         $env:PLINTH_UPDATE_RELAUNCH = '0'
         & powershell.exe -NoProfile -NonInteractive -Command (Get-Content -LiteralPath $update -Raw)
@@ -243,7 +261,7 @@ foreach ($kind in @('nsis', 'msi')) {
         $env:PLINTH_UPDATE_PARENT = "$($parent.Id)"
         $env:PLINTH_UPDATE_SETUP = $setup
         $env:PLINTH_UPDATE_SHA256 = (Get-FileHash -LiteralPath $setup -Algorithm SHA256).Hash.ToLowerInvariant()
-        $env:PLINTH_UPDATE_EXE = "$directory/plinth.exe"
+        $env:PLINTH_UPDATE_EXE = "$directory/Folio.exe"
         $env:PLINTH_UPDATE_KIND = $kind
         $env:PLINTH_UPDATE_RELAUNCH = '0'
         & powershell.exe -NoProfile -NonInteractive -Command (Get-Content -LiteralPath $update -Raw)
@@ -256,8 +274,8 @@ foreach ($kind in @('nsis', 'msi')) {
         }
         Assert-ShellIntegration $true $true
         Assert-StartMenuShortcut
-        foreach ($file in @('plinth.exe', 'plinth-pty.exe')) {
-            if ((Get-FileHash "$directory/$file").Hash -ne (Get-FileHash "$root/target/$Target/release/$file").Hash) {
+        foreach ($file in @('Folio.exe', 'Folio-pty.exe')) {
+            if ((Get-FileHash "$directory/$file").Hash -ne (Get-FileHash "$bundle/stage/$file").Hash) {
                 throw "$kind update changed $file"
             }
         }
@@ -268,7 +286,7 @@ foreach ($kind in @('nsis', 'msi')) {
             $uninstall = Start-Process msiexec.exe -ArgumentList "/x `"$setup`" /qn /norestart" -Wait -PassThru
         }
     }
-    foreach ($file in @('plinth-pty.exe', 'conpty.dll', 'OpenConsole.exe')) {
+    foreach ($file in $payloadFiles + 'Folio-installation') {
         if (Test-Path "$directory/$file") { throw "${kind}: uninstall left $file behind" }
     }
     if ((Get-CommandPath $kind) -contains "$directory\bin") { throw "${kind}: uninstall left bin on the Path" }
@@ -288,9 +306,9 @@ foreach ($kind in @('nsis', 'msi')) {
         }
     }
     if (Test-Path "$directory/icons") { throw "${kind}: uninstall left the icons behind" }
-    if ((Get-ItemProperty -LiteralPath $registered -ErrorAction SilentlyContinue).Plinth) { throw "${kind}: uninstall left Plinth in Default Apps" }
+    if ((Get-ItemProperty -LiteralPath $registered -ErrorAction SilentlyContinue).Folio) { throw "${kind}: uninstall left Folio in Default Apps" }
     if (Test-Path -LiteralPath $associations) { throw "${kind}: uninstall left Markdown capabilities behind" }
-    if (Test-Path -LiteralPath "$classes\Applications\plinth.exe") { throw "${kind}: uninstall left the application behind" }
+    if (Test-Path -LiteralPath "$classes\Applications\Folio.exe") { throw "${kind}: uninstall left the application behind" }
     if (Test-Path -LiteralPath $appPaths) { throw "${kind}: uninstall left App Paths behind" }
     foreach ($key in @('SystemFileAssociations\.json', 'SystemFileAssociations\.md', 'SystemFileAssociations\.markdown', 'Directory', 'Directory\Background')) {
         if (Test-Path -LiteralPath "$classes\$key\shell\plinth") { throw "${kind}: uninstall left the context menu under $key" }
@@ -304,8 +322,6 @@ foreach ($kind in @('nsis', 'msi')) {
 # Both installers must be verified even when this track has no portable download.
 if ($env:PLINTH_VERIFY_PORTABLE -ne 'false') {
     Expand-Archive "$bundle/portable/Plinth-$version-$platform-portable.zip" "$work/portable" -Force
-    if (Test-Path "$work/portable/plinth-installation") { throw 'portable package contains an installation marker' }
-    foreach ($file in @('plinth.exe', 'plinth-pty.exe', 'conpty.dll', 'OpenConsole.exe', 'bin/plinth', 'data/README.txt')) {
-        if (-not (Test-Path "$work/portable/$file" -PathType Leaf)) { throw "portable package missing $file" }
-    }
+    if (Test-Path "$work/portable/Folio-installation") { throw 'portable package contains an installation marker' }
+    Assert-FolioPayload "$work/portable" portable
 }

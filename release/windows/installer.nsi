@@ -9,21 +9,26 @@ SetCompressor /SOLID lzma
 !include "Win\COM.nsh"
 !include "markdown-new.nsh"
 
+Var LegacyDir
+!define UNINSTALL_KEY "Software\Microsoft\Windows\CurrentVersion\Uninstall\plinth"
+!define LEGACY_APP "Software\Classes\Applications\plinth.exe"
+!define LEGACY_PATH "Software\Microsoft\Windows\CurrentVersion\App Paths\plinth.exe"
+
 Name "Folio"
 OutFile "${OUT_FILE}"
 InstallDir "$LOCALAPPDATA\Programs\Folio"
 InstallDirRegKey HKCU "Software\Plinth\plinth" "InstallDir"
-Icon "${SOURCE}\plinth.ico"
-UninstallIcon "${SOURCE}\plinth.ico"
+Icon "${SOURCE}\Folio.ico"
+UninstallIcon "${SOURCE}\Folio.ico"
 VIProductVersion "${VIVERSION}"
 VIAddVersionKey /LANG=1033 "ProductName" "Folio"
 VIAddVersionKey /LANG=1033 "FileDescription" "Folio installer"
 VIAddVersionKey /LANG=1033 "FileVersion" "${VERSION}"
-VIAddVersionKey /LANG=1033 "LegalCopyright" "Plinth Contributors"
+VIAddVersionKey /LANG=1033 "LegalCopyright" "Folio contributors"
 VIAddVersionKey /LANG=2052 "ProductName" "Folio"
 VIAddVersionKey /LANG=2052 "FileDescription" "Folio 安装程序"
 VIAddVersionKey /LANG=2052 "FileVersion" "${VERSION}"
-VIAddVersionKey /LANG=2052 "LegalCopyright" "Plinth Contributors"
+VIAddVersionKey /LANG=2052 "LegalCopyright" "Folio contributors"
 !ifdef SIGN_SCRIPT
   !ifndef TARGET
     !define TARGET "x86_64-pc-windows-msvc"
@@ -36,7 +41,7 @@ VIAddVersionKey /LANG=2052 "LegalCopyright" "Plinth Contributors"
 !insertmacro MUI_PAGE_DIRECTORY
 !insertmacro MUI_PAGE_COMPONENTS
 !insertmacro MUI_PAGE_INSTFILES
-!define MUI_FINISHPAGE_RUN "$INSTDIR\plinth.exe"
+!define MUI_FINISHPAGE_RUN "$INSTDIR\Folio.exe"
 !define MUI_FINISHPAGE_RUN_NOTCHECKED
 !insertmacro MUI_PAGE_FINISH
 !insertmacro MUI_UNPAGE_CONFIRM
@@ -55,7 +60,7 @@ LangString FileTypesText ${LANG_SIMPCHINESE} "将 Folio 列为其他源代码和
 LangString OpenFileVerb ${LANG_SIMPCHINESE} "用 Folio 打开"
 LangString OpenFolderVerb ${LANG_SIMPCHINESE} "在 Folio 中打开"
 
-; Types plinth can open, listed under Applications\plinth.exe\SupportedTypes: plinth appears in
+; Types Folio can open, listed under Applications\Folio.exe\SupportedTypes: Folio appears in
 ; "Open with" > "Choose another app" for them. Only Markdown types get OpenWithProgids unless
 ; the optional file types section is selected, so Windows keeps their default program and icon and
 ; does not ask which program to use; scripts still run on double-click. Keep this list the same as
@@ -155,14 +160,14 @@ LangString OpenFolderVerb ${LANG_SIMPCHINESE} "在 Folio 中打开"
 !macroend
 
 ; The plinth.<type> ProgID is not listed under any non-Markdown type by default. Earlier versions
-; listed it in the type's OpenWithProgids, and a user who then chose plinth as the default program
+; listed it in the type's OpenWithProgids, and a user who then chose Folio as the default program
 ; has a choice that names this ProgID; keeping it keeps that choice working.
 ; The verb under SystemFileAssociations adds "Open with Folio" to the type's context menu without
 ; changing its default program. Windows 11 shows it under "Show more options".
 ; Keep the application icon independent of the document icons. Refer only to the local
 ; Typora asset when present, never to an arbitrary file from a user-controlled registry key.
 !macro RegisterFileType Type Icon
-  WriteRegStr HKCU "Software\Classes\Applications\plinth.exe\SupportedTypes" ".${Type}" ""
+  WriteRegStr HKCU "Software\Classes\Applications\Folio.exe\SupportedTypes" ".${Type}" ""
   StrCpy $0 "$INSTDIR\icons\${Icon}.ico"
   !if "${Icon}" == "markdown"
     WriteRegStr HKCU "Software\Classes\plinth.${Type}" "" "Markdown 文档"
@@ -174,14 +179,14 @@ LangString OpenFolderVerb ${LANG_SIMPCHINESE} "在 Folio 中打开"
     WriteRegStr HKCU "Software\Classes\plinth.${Type}" "" "${Type} File"
   !endif
   WriteRegStr HKCU "Software\Classes\plinth.${Type}\DefaultIcon" "" "$0,0"
-  WriteRegStr HKCU "Software\Classes\plinth.${Type}\shell\open\command" "" '"$INSTDIR\plinth.exe" "%1"'
+  WriteRegStr HKCU "Software\Classes\plinth.${Type}\shell\open\command" "" '"$INSTDIR\Folio.exe" "%1"'
 !macroend
 
 !macro RegisterFileVerb Type Icon
   WriteRegStr HKCU "Software\Classes\SystemFileAssociations\.${Type}\shell\plinth" "" "$(OpenFileVerb)"
   WriteRegStr HKCU "Software\Classes\SystemFileAssociations\.${Type}\shell\plinth" "Position" "Bottom"
-  WriteRegStr HKCU "Software\Classes\SystemFileAssociations\.${Type}\shell\plinth" "Icon" "$INSTDIR\plinth.exe,0"
-  WriteRegStr HKCU "Software\Classes\SystemFileAssociations\.${Type}\shell\plinth\command" "" '"$INSTDIR\plinth.exe" "%1"'
+  WriteRegStr HKCU "Software\Classes\SystemFileAssociations\.${Type}\shell\plinth" "Icon" "$INSTDIR\Folio.exe,0"
+  WriteRegStr HKCU "Software\Classes\SystemFileAssociations\.${Type}\shell\plinth\command" "" '"$INSTDIR\Folio.exe" "%1"'
 !macroend
 
 ; Removes the entry earlier versions added to the type's OpenWithProgids. A new handler listed there
@@ -193,7 +198,7 @@ LangString OpenFolderVerb ${LANG_SIMPCHINESE} "在 Folio 中打开"
 !macroend
 
 ; List the ProgID for Markdown or an explicitly selected additional file type. The
-; type's default program is not changed; choosing plinth for it then shows the type's document icon.
+; type's default program is not changed; choosing Folio for it then shows the type's document icon.
 !macro ListFileType Type Icon
   WriteRegStr HKCU "Software\Classes\.${Type}\OpenWithProgids" "plinth.${Type}" ""
 !macroend
@@ -213,7 +218,7 @@ LangString OpenFolderVerb ${LANG_SIMPCHINESE} "在 Folio 中打开"
 ; Version 0.1.2 put a blank NullFile under the ProgID. Only migrate that exact
 ; entry, leaving user-provided templates and any other values untouched.
 Function MigrateMarkdownNew
-  ReadRegStr $0 HKCU "Software\Microsoft\Windows\CurrentVersion\Uninstall\plinth" "DisplayVersion"
+  ReadRegStr $0 HKCU "${UNINSTALL_KEY}" "DisplayVersion"
   ${If} $0 == "0.1.2"
     !insertmacro CheckBlankMarkdownNew HKCU "Software\Classes\.md\plinth.MD\ShellNew"
     ${If} $0 == 1
@@ -304,8 +309,8 @@ FunctionEnd
 
 ; Registers App Paths so `plinth` can be launched from Win+R.
 !macro RegisterAppPath
-  WriteRegStr HKCU "Software\Microsoft\Windows\CurrentVersion\App Paths\plinth.exe" "" "$INSTDIR\plinth.exe"
-  WriteRegStr HKCU "Software\Microsoft\Windows\CurrentVersion\App Paths\plinth.exe" "Path" "$INSTDIR"
+  WriteRegStr HKCU "Software\Microsoft\Windows\CurrentVersion\App Paths\Folio.exe" "" "$INSTDIR\Folio.exe"
+  WriteRegStr HKCU "Software\Microsoft\Windows\CurrentVersion\App Paths\Folio.exe" "Path" "$INSTDIR"
 !macroend
 
 !macro UnregisterFileType Type Icon
@@ -324,21 +329,21 @@ FunctionEnd
 !macro RegisterFolderVerb Key
   WriteRegStr HKCU "Software\Classes\${Key}\shell\plinth" "" "$(OpenFolderVerb)"
   WriteRegStr HKCU "Software\Classes\${Key}\shell\plinth" "Position" "Bottom"
-  WriteRegStr HKCU "Software\Classes\${Key}\shell\plinth" "Icon" "$INSTDIR\plinth.exe,0"
-  WriteRegStr HKCU "Software\Classes\${Key}\shell\plinth\command" "" '"$INSTDIR\plinth.exe" "%V"'
+  WriteRegStr HKCU "Software\Classes\${Key}\shell\plinth" "Icon" "$INSTDIR\Folio.exe,0"
+  WriteRegStr HKCU "Software\Classes\${Key}\shell\plinth\command" "" '"$INSTDIR\Folio.exe" "%V"'
 !macroend
 
 !macro UnregisterFolderVerb Key
   DeleteRegKey HKCU "Software\Classes\${Key}\shell\plinth"
 !macroend
 
-; The plinth: URL scheme: plinth://file/<absolute path>[:line[:column]] opens a file or folder in plinth,
+; The plinth: URL scheme: plinth://file/<absolute path>[:line[:column]] opens a file or folder in Folio,
 ; which receives the whole link as its argument.
 !macro RegisterUrlScheme
   WriteRegStr HKCU "Software\Classes\plinth" "" "URL:Folio"
   WriteRegStr HKCU "Software\Classes\plinth" "URL Protocol" ""
-  WriteRegStr HKCU "Software\Classes\plinth\DefaultIcon" "" "$INSTDIR\plinth.exe,0"
-  WriteRegStr HKCU "Software\Classes\plinth\shell\open\command" "" '"$INSTDIR\plinth.exe" "%1"'
+  WriteRegStr HKCU "Software\Classes\plinth\DefaultIcon" "" "$INSTDIR\Folio.exe,0"
+  WriteRegStr HKCU "Software\Classes\plinth\shell\open\command" "" '"$INSTDIR\Folio.exe" "%1"'
 !macroend
 
 ; SHCNE_ASSOCCHANGED: the shell refreshes its icons and "Open with" lists.
@@ -346,15 +351,15 @@ FunctionEnd
   System::Call 'shell32::SHChangeNotify(i 0x08000000, i 0, p 0, p 0)'
 !macroend
 
-; Adds the command-line launchers to the user's Path or removes them. A failure leaves plinth usable.
-!macro UpdateUserPath ACTION
+; Adds the command-line launchers to the user's Path or removes them. A failure leaves Folio usable.
+!macro UpdateUserPath ACTION Directory
   InitPluginsDir
   File "/oname=$PLUGINSDIR\path.ps1" "${SOURCE}\path.ps1"
-  nsExec::Exec 'powershell.exe -NoProfile -ExecutionPolicy Bypass -File "$PLUGINSDIR\path.ps1" -Action ${ACTION} -Directory "$INSTDIR\bin"'
+  nsExec::Exec 'powershell.exe -NoProfile -ExecutionPolicy Bypass -File "$PLUGINSDIR\path.ps1" -Action ${ACTION} -Directory "${Directory}\bin"'
   Pop $0
 !macroend
 
-; These files belong to processes that exit shortly after plinth does, so they can still be open:
+; These files belong to processes that exit shortly after Folio does, so they can still be open:
 ; OpenConsole.exe and conpty.dll with a closing terminal.
 ; Waits up to 5 s; a file that stays open keeps the old copy until the next update.
 !macro InstallRetrying NAME
@@ -388,7 +393,7 @@ FunctionEnd
 
 ; A matching shortcut name alone does not prove ownership. Read the stored path without
 ; resolving the target and preserve custom shortcuts that supply their own arguments.
-!macro RemoveOwnedShortcut Link
+!macro UpdateOwnedShortcut Link Action
   ${If} ${FileExists} "${Link}"
     !insertmacro ComHlpr_CreateInProcInstance ${CLSID_ShellLink} ${IID_IShellLink} r0 ""
     ${If} $0 P<> 0
@@ -398,11 +403,37 @@ FunctionEnd
         ${If} $2 = 0
           ${IShellLink::GetPath} $0 '(.r3,${NSIS_MAX_STRLEN},0,4).r2'
           ${If} $2 = 0
-          ${AndIf} $3 == "$INSTDIR\plinth.exe"
+            StrCpy $4 0
+            !if "${Action}" == "uninstall"
+              ${If} $3 == "$INSTDIR\Folio.exe"
+                StrCpy $4 1
+              ${EndIf}
+            !else
+              ${If} $LegacyDir != ""
+              ${AndIf} $3 == "$LegacyDir\plinth.exe"
+                StrCpy $4 1
+              ${EndIf}
+              !if "${Action}" == "retire"
+                ${If} $3 == "$INSTDIR\plinth.exe"
+                  StrCpy $4 1
+                ${EndIf}
+              !endif
+            !endif
             ${IShellLink::GetArguments} $0 '(.r3,${NSIS_MAX_STRLEN}).r2'
-            ${If} $2 = 0
+            ${If} $4 = 1
+            ${AndIf} $2 = 0
             ${AndIf} $3 == ""
-              Delete "${Link}"
+              !if "${Action}" == "redirect"
+                ; Keep the link (including its pin and shell properties) in place.
+                ${IShellLink::SetPath} $0 '("$INSTDIR\Folio.exe").r2'
+                ${If} $2 = 0
+                  ${IShellLink::SetIconLocation} $0 '("$INSTDIR\Folio.ico",0)'
+                  ${IShellLink::SetWorkingDirectory} $0 '("$INSTDIR")'
+                  ${IPersistFile::Save} $1 '("${Link}",1)'
+                ${EndIf}
+              !else
+                Delete "${Link}"
+              !endif
             ${EndIf}
           ${EndIf}
         ${EndIf}
@@ -413,53 +444,203 @@ FunctionEnd
   ${EndIf}
 !macroend
 
+!macro RemoveDocumentIcons Directory
+  ; No wildcard deletion: users may have added their own icon files.
+  Delete "${Directory}\icons\c.ico"
+  Delete "${Directory}\icons\code.ico"
+  Delete "${Directory}\icons\config.ico"
+  Delete "${Directory}\icons\file.ico"
+  Delete "${Directory}\icons\go.ico"
+  Delete "${Directory}\icons\javascript.ico"
+  Delete "${Directory}\icons\json.ico"
+  Delete "${Directory}\icons\markdown.ico"
+  Delete "${Directory}\icons\markup.ico"
+  Delete "${Directory}\icons\python.ico"
+  Delete "${Directory}\icons\rust.ico"
+  Delete "${Directory}\icons\script.ico"
+  Delete "${Directory}\icons\style.ico"
+  Delete "${Directory}\icons\table.ico"
+  Delete "${Directory}\icons\text.ico"
+  Delete "${Directory}\icons\typescript.ico"
+  RMDir "${Directory}\icons"
+!macroend
+
+; A path alone is insufficient to identify a previous installation. Check
+; the registered uninstaller and the packaging marker as well.
+Function DetectLegacyInstall
+  ReadRegStr $0 HKCU "Software\Plinth\plinth" "InstallDir"
+  ReadRegStr $1 HKCU "${UNINSTALL_KEY}" "UninstallString"
+  ${If} $0 != ""
+  ${AndIf} $1 == '"$0\uninstall.exe"'
+  ${AndIf} ${FileExists} "$0\plinth.exe"
+    ClearErrors
+    FileOpen $1 "$0\plinth-installation" r
+    ${IfNot} ${Errors}
+      FileRead $1 $2
+      FileClose $1
+      ${If} $2 == "nsis$\n"
+      ${OrIf} $2 == "nsis$\r$\n"
+      ${OrIf} $2 == "nsis"
+        StrCpy $LegacyDir "$0"
+        ${If} $LegacyDir == "$LOCALAPPDATA\Programs\plinth"
+        ${AndIf} $INSTDIR == $LegacyDir
+          StrCpy $INSTDIR "$LOCALAPPDATA\Programs\Folio"
+        ${EndIf}
+      ${EndIf}
+    ${EndIf}
+  ${EndIf}
+  ClearErrors
+FunctionEnd
+
+; The renamed exe would otherwise install successfully while the old process
+; still holds its files open. OPEN_EXISTING checks without writing or truncating.
+!macro CheckLegacyProcess Name
+  ${If} ${FileExists} "$LegacyDir\${Name}"
+    System::Call 'kernel32::CreateFileW(w "$LegacyDir\${Name}", i 0x40000000, i 7, p 0, i 3, i 0, p 0) p.r0'
+    ${If} $0 P= -1
+      Goto busy
+    ${EndIf}
+    System::Call 'kernel32::CloseHandle(p r0)'
+  ${EndIf}
+!macroend
+
+Function CheckDestination
+  ${If} $LegacyDir == ""
+    Return
+  ${EndIf}
+  check_running:
+    !insertmacro CheckLegacyProcess "plinth.exe"
+    !insertmacro CheckLegacyProcess "plinth-pty.exe"
+  ${If} $LegacyDir == $INSTDIR
+    ; The old package never owned any of the new names.
+    IfFileExists "$INSTDIR\Folio.exe" occupied
+    IfFileExists "$INSTDIR\Folio-pty.exe" occupied
+    IfFileExists "$INSTDIR\Folio.ico" occupied
+    IfFileExists "$INSTDIR\Folio-installation" occupied
+    IfFileExists "$INSTDIR\bin\Folio" occupied
+    IfFileExists "$INSTDIR\bin\Folio.cmd" occupied
+  ${Else}
+    ; Do not merge two installations when changing the default directory.
+    FindFirst $0 $1 "$INSTDIR\*"
+    ${DoWhile} $1 != ""
+      ${If} $1 != "."
+      ${AndIf} $1 != ".."
+        FindClose $0
+        Goto occupied
+      ${EndIf}
+      FindNext $0 $1
+    ${Loop}
+    FindClose $0
+  ${EndIf}
+  ClearErrors
+  Return
+  busy:
+    MessageBox MB_RETRYCANCEL|MB_ICONEXCLAMATION "请先关闭旧版 Folio 及其终端，然后重试。" /SD IDCANCEL IDRETRY check_running
+    SetErrorLevel 1603
+    Abort
+  occupied:
+    MessageBox MB_OK|MB_ICONSTOP "目标目录已有文件，升级已停止。请指定空目录或先备份并移走已有文件。" /SD IDOK
+    SetErrorLevel 1638
+    Abort
+FunctionEnd
+
+Function RetireLegacyInstall
+  ${If} $LegacyDir == ""
+    Return
+  ${EndIf}
+  ReadRegStr $0 HKCU "${LEGACY_PATH}" ""
+  ${If} $0 == "$LegacyDir\plinth.exe"
+    DeleteRegKey HKCU "${LEGACY_PATH}"
+  ${EndIf}
+  ReadRegStr $0 HKCU "Software\RegisteredApplications" "Plinth"
+  ${If} $0 == "Software\Plinth\plinth\Capabilities"
+    DeleteRegValue HKCU "Software\RegisteredApplications" "Plinth"
+  ${EndIf}
+  ; Preserve old UserChoice entries that refer to Applications\plinth.exe,
+  ; without adding a second application to the Open With list.
+  ReadRegStr $0 HKCU "${LEGACY_APP}\shell\open\command" ""
+  ${If} $0 == '"$LegacyDir\plinth.exe" "%1"'
+    DeleteRegKey HKCU "${LEGACY_APP}\SupportedTypes"
+    WriteRegStr HKCU "${LEGACY_APP}" "NoOpenWith" ""
+    WriteRegStr HKCU "${LEGACY_APP}" "FriendlyAppName" "Folio"
+    WriteRegStr HKCU "${LEGACY_APP}\DefaultIcon" "" "$INSTDIR\Folio.exe,0"
+    WriteRegStr HKCU "${LEGACY_APP}\shell\open\command" "" '"$INSTDIR\Folio.exe" "%1"'
+  ${EndIf}
+
+  Delete "$LegacyDir\plinth.exe"
+  Delete "$LegacyDir\plinth-pty.exe"
+  Delete "$LegacyDir\plinth.ico"
+  Delete "$LegacyDir\plinth-installation"
+  Delete "$LegacyDir\bin\plinth"
+  Delete "$LegacyDir\bin\plinth.cmd"
+  ${If} $LegacyDir != $INSTDIR
+    !insertmacro UpdateUserPath "Remove" "$LegacyDir"
+    RMDir "$LegacyDir\bin"
+    !insertmacro RemoveDocumentIcons "$LegacyDir"
+    Delete "$LegacyDir\OpenConsole.exe"
+    Delete "$LegacyDir\conpty.dll"
+    Delete "$LegacyDir\LICENSE"
+    Delete "$LegacyDir\NOTICE"
+    Delete "$LegacyDir\uninstall.exe"
+    RMDir "$LegacyDir"
+  ${EndIf}
+  ClearErrors
+FunctionEnd
+
 Section "Folio" SEC_MAIN
   SectionIn RO
+  Call CheckDestination
   SetShellVarContext current
   SetOutPath "$INSTDIR"
-  File "${SOURCE}\plinth.exe"
-  File "${SOURCE}\plinth-pty.exe"
+  File "${SOURCE}\Folio.exe"
+  File "${SOURCE}\Folio-pty.exe"
   !insertmacro InstallRetrying "OpenConsole.exe"
   !insertmacro InstallRetrying "conpty.dll"
-  File "${SOURCE}\plinth.ico"
+  File "${SOURCE}\Folio.ico"
   File "${SOURCE}\LICENSE"
   File "${SOURCE}\NOTICE"
-  File "${SOURCE}\nsis\plinth-installation"
+  File "${SOURCE}\nsis\Folio-installation"
   SetOutPath "$INSTDIR\bin"
-  File "${SOURCE}\bin\plinth"
-  File "${SOURCE}\bin\plinth.cmd"
+  File "${SOURCE}\bin\Folio"
+  File "${SOURCE}\bin\Folio.cmd"
   SetOutPath "$INSTDIR\icons"
   File "${SOURCE}\icons\*.ico"
   SetOutPath "$INSTDIR"
-  !insertmacro UpdateUserPath "Add"
+  !insertmacro UpdateUserPath "Add" "$INSTDIR"
   WriteUninstaller "$INSTDIR\uninstall.exe"
   Call MigrateMarkdownNew
   WriteRegStr HKCU "Software\Plinth\plinth" "InstallDir" "$INSTDIR"
-  WriteRegStr HKCU "Software\Microsoft\Windows\CurrentVersion\Uninstall\plinth" "DisplayName" "Folio"
-  WriteRegStr HKCU "Software\Microsoft\Windows\CurrentVersion\Uninstall\plinth" "InstallLocation" "$INSTDIR"
-  WriteRegStr HKCU "Software\Microsoft\Windows\CurrentVersion\Uninstall\plinth" "DisplayVersion" "${VERSION}"
-  WriteRegStr HKCU "Software\Microsoft\Windows\CurrentVersion\Uninstall\plinth" "Publisher" "Plinth"
-  WriteRegStr HKCU "Software\Microsoft\Windows\CurrentVersion\Uninstall\plinth" "DisplayIcon" "$INSTDIR\plinth.ico"
-  WriteRegStr HKCU "Software\Microsoft\Windows\CurrentVersion\Uninstall\plinth" "UninstallString" '$\"$INSTDIR\uninstall.exe$\"'
-  WriteRegStr HKCU "Software\Microsoft\Windows\CurrentVersion\Uninstall\plinth" "QuietUninstallString" '$\"$INSTDIR\uninstall.exe$\" /S'
-  WriteRegDWORD HKCU "Software\Microsoft\Windows\CurrentVersion\Uninstall\plinth" "NoModify" 1
-  WriteRegDWORD HKCU "Software\Microsoft\Windows\CurrentVersion\Uninstall\plinth" "NoRepair" 1
+  WriteRegStr HKCU "${UNINSTALL_KEY}" "DisplayName" "Folio"
+  WriteRegStr HKCU "${UNINSTALL_KEY}" "InstallLocation" "$INSTDIR"
+  WriteRegStr HKCU "${UNINSTALL_KEY}" "DisplayVersion" "${VERSION}"
+  WriteRegStr HKCU "${UNINSTALL_KEY}" "Publisher" "Folio"
+  WriteRegStr HKCU "${UNINSTALL_KEY}" "URLInfoAbout" "https://github.com/xjfyt/Folio"
+  WriteRegStr HKCU "${UNINSTALL_KEY}" "URLUpdateInfo" "https://github.com/xjfyt/Folio/releases/latest"
+  WriteRegStr HKCU "${UNINSTALL_KEY}" "HelpLink" "https://github.com/xjfyt/Folio/issues"
+  WriteRegStr HKCU "${UNINSTALL_KEY}" "DisplayIcon" "$INSTDIR\Folio.ico"
+  WriteRegStr HKCU "${UNINSTALL_KEY}" "UninstallString" '$\"$INSTDIR\uninstall.exe$\"'
+  WriteRegStr HKCU "${UNINSTALL_KEY}" "QuietUninstallString" '$\"$INSTDIR\uninstall.exe$\" /S'
+  WriteRegDWORD HKCU "${UNINSTALL_KEY}" "NoModify" 1
+  WriteRegDWORD HKCU "${UNINSTALL_KEY}" "NoRepair" 1
+  !insertmacro UpdateOwnedShortcut "$SMPROGRAMS\Folio.lnk" redirect
+  !insertmacro UpdateOwnedShortcut "$APPDATA\Microsoft\Internet Explorer\Quick Launch\User Pinned\TaskBar\Folio.lnk" redirect
+  !insertmacro UpdateOwnedShortcut "$APPDATA\Microsoft\Internet Explorer\Quick Launch\User Pinned\TaskBar\Plinth.lnk" redirect
   ${IfNot} ${FileExists} "$SMPROGRAMS\Folio.lnk"
     ClearErrors
-    CreateShortcut "$SMPROGRAMS\Folio.lnk" "$INSTDIR\plinth.exe" "" "$INSTDIR\plinth.ico"
+    CreateShortcut "$SMPROGRAMS\Folio.lnk" "$INSTDIR\Folio.exe" "" "$INSTDIR\Folio.ico"
     ${IfNot} ${Errors}
-      !insertmacro RemoveOwnedShortcut "$SMPROGRAMS\Plinth.lnk"
+      !insertmacro UpdateOwnedShortcut "$SMPROGRAMS\Plinth.lnk" retire
     ${EndIf}
   ${EndIf}
-  WriteRegStr HKCU "Software\Classes\Applications\plinth.exe" "FriendlyAppName" "Folio"
-  WriteRegStr HKCU "Software\Classes\Applications\plinth.exe\DefaultIcon" "" "$INSTDIR\plinth.exe,0"
-  WriteRegStr HKCU "Software\Classes\Applications\plinth.exe\shell\open\command" "" '"$INSTDIR\plinth.exe" "%1"'
+  WriteRegStr HKCU "Software\Classes\Applications\Folio.exe" "FriendlyAppName" "Folio"
+  WriteRegStr HKCU "Software\Classes\Applications\Folio.exe\DefaultIcon" "" "$INSTDIR\Folio.exe,0"
+  WriteRegStr HKCU "Software\Classes\Applications\Folio.exe\shell\open\command" "" '"$INSTDIR\Folio.exe" "%1"'
   !insertmacro ForEachRetiredFileType UnregisterFileType
   ; Offer the per-type ProgIDs in Windows Default Apps without changing the user's choices.
-  WriteRegStr HKCU "Software\RegisteredApplications" "Plinth" "Software\Plinth\plinth\Capabilities"
+  WriteRegStr HKCU "Software\RegisteredApplications" "Folio" "Software\Plinth\plinth\Capabilities"
   WriteRegStr HKCU "Software\Plinth\plinth\Capabilities" "ApplicationName" "Folio"
   WriteRegStr HKCU "Software\Plinth\plinth\Capabilities" "ApplicationDescription" "Folio Markdown 编辑器"
-  WriteRegStr HKCU "Software\Plinth\plinth\Capabilities" "ApplicationIcon" "$INSTDIR\plinth.exe,0"
+  WriteRegStr HKCU "Software\Plinth\plinth\Capabilities" "ApplicationIcon" "$INSTDIR\Folio.exe,0"
   !insertmacro ForEachFileType RegisterFileType
   !insertmacro ForEachMarkdownType ListFileType
   Call RegisterMarkdownNew
@@ -500,6 +681,7 @@ Section -RefreshShell
     !insertmacro ForEachFileType UnlistOtherFileType
     DeleteRegValue HKCU "Software\Plinth\plinth" "FileTypes"
   ${EndIf}
+  Call RetireLegacyInstall
   !insertmacro NotifyAssociationsChanged
 SectionEnd
 
@@ -527,7 +709,7 @@ SectionEnd
 Function .onInit
   ; Never turn a machine installation into a second, shadowing per-user copy.
   ; If both exist already, keep allowing this user's in-place upgrade.
-  ReadRegStr $0 HKCU "Software\Microsoft\Windows\CurrentVersion\Uninstall\plinth" "UninstallString"
+  ReadRegStr $0 HKCU "${UNINSTALL_KEY}" "UninstallString"
   ${If} $0 == ""
     SetRegView 64
     ReadRegDWORD $0 HKLM "Software\Plinth\plinth\MSI" "Markdown Candidates"
@@ -538,6 +720,7 @@ Function .onInit
       Abort
     ${EndIf}
   ${EndIf}
+  Call DetectLegacyInstall
   ${GetParameters} $1
   !insertmacro RestoreOption FileMenu FILEMENU ${SEC_FILE_MENU}
   !insertmacro RestoreOption FolderMenu FOLDERMENU ${SEC_FOLDER_MENU}
@@ -546,34 +729,37 @@ FunctionEnd
 
 Section "Uninstall"
   SetShellVarContext current
-  !insertmacro RemoveOwnedShortcut "$SMPROGRAMS\Folio.lnk"
-  Delete "$INSTDIR\plinth.exe"
-  Delete "$INSTDIR\plinth-pty.exe"
+  !insertmacro UpdateOwnedShortcut "$SMPROGRAMS\Folio.lnk" uninstall
+  Delete "$INSTDIR\Folio.exe"
+  Delete "$INSTDIR\Folio-pty.exe"
   !insertmacro DeleteRetrying "OpenConsole.exe"
   !insertmacro DeleteRetrying "conpty.dll"
-  Delete "$INSTDIR\plinth.ico"
-  Delete "$INSTDIR\plinth-installation"
+  Delete "$INSTDIR\Folio.ico"
+  Delete "$INSTDIR\Folio-installation"
   Delete "$INSTDIR\LICENSE"
   Delete "$INSTDIR\NOTICE"
   Delete "$INSTDIR\uninstall.exe"
-  !insertmacro UpdateUserPath "Remove"
-  Delete "$INSTDIR\bin\plinth"
-  Delete "$INSTDIR\bin\plinth.cmd"
+  !insertmacro UpdateUserPath "Remove" "$INSTDIR"
+  Delete "$INSTDIR\bin\Folio"
+  Delete "$INSTDIR\bin\Folio.cmd"
   RMDir "$INSTDIR\bin"
-  Delete "$INSTDIR\icons\*.ico"
-  RMDir "$INSTDIR\icons"
+  !insertmacro RemoveDocumentIcons "$INSTDIR"
   RMDir "$INSTDIR"
-  DeleteRegValue HKCU "Software\RegisteredApplications" "Plinth"
+  DeleteRegValue HKCU "Software\RegisteredApplications" "Folio"
   Call un.RemoveMarkdownNew
   DeleteRegKey HKCU "Software\Plinth\plinth"
-  DeleteRegKey HKCU "Software\Microsoft\Windows\CurrentVersion\Uninstall\plinth"
+  DeleteRegKey HKCU "${UNINSTALL_KEY}"
   !insertmacro ForEachMarkdownType UnassociateMarkdownType
   !insertmacro ForEachFileType UnregisterFileType
   !insertmacro ForEachRetiredFileType UnregisterFileType
   !insertmacro UnregisterFolderVerb "Directory"
   !insertmacro UnregisterFolderVerb "Directory\Background"
-  DeleteRegKey HKCU "Software\Classes\Applications\plinth.exe"
-  DeleteRegKey HKCU "Software\Microsoft\Windows\CurrentVersion\App Paths\plinth.exe"
+  ReadRegStr $0 HKCU "${LEGACY_APP}\shell\open\command" ""
+  ${If} $0 == '"$INSTDIR\Folio.exe" "%1"'
+    DeleteRegKey HKCU "${LEGACY_APP}"
+  ${EndIf}
+  DeleteRegKey HKCU "Software\Classes\Applications\Folio.exe"
+  DeleteRegKey HKCU "Software\Microsoft\Windows\CurrentVersion\App Paths\Folio.exe"
   DeleteRegKey HKCU "Software\Classes\plinth"
   !insertmacro NotifyAssociationsChanged
 SectionEnd

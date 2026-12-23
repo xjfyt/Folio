@@ -75,11 +75,15 @@ fn concurrent_writes_use_their_own_temporary_files() {
 #[test]
 fn overrides_precede_data_root_and_portable_layout() {
     let temp = tempfile::tempdir().unwrap();
-    let exe = temp.path().join("plinth.exe");
+    let exe = temp.path().join("Folio.exe");
     let portable = || portable_dir_beside(&exe);
     assert!(portable().is_none());
     let data = temp.path().join("data");
     std::fs::create_dir(&data).unwrap();
+    assert_eq!(
+        portable_dir_beside(&temp.path().join("plinth.exe")),
+        portable()
+    );
     for (layer, key, subdir) in [
         (Layer::Config, "PLINTH_CONFIG_DIR", "config"),
         (Layer::State, "PLINTH_STATE_DIR", "state"),

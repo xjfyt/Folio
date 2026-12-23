@@ -671,7 +671,7 @@ fn start(command: &Command<'_>, console: HPCON) -> io::Result<(OwnedHandle, Owne
     if !assigned {
         // 放不进作业（例如所在的作业不允许嵌套）：进程仍然运行，只是不受作业约束，关掉时只能靠
         // 关闭伪终端让它退出。
-        eprintln!("plinth-pty: 无法把终端里的进程放进作业");
+        eprintln!("Folio-pty: 无法把终端里的进程放进作业");
     }
     Ok((process, job))
 }

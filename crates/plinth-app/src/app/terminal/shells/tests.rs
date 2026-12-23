@@ -2,6 +2,26 @@
 
 use super::*;
 
+#[cfg(not(target_arch = "wasm32"))]
+#[test]
+fn packaged_terminal_ignores_stale_helper() {
+    let dir = tempfile::tempdir().unwrap();
+    let program = |name: &str| {
+        dir.path()
+            .join(format!("{name}{}", std::env::consts::EXE_SUFFIX))
+    };
+    let packaged = program("Folio");
+    let dev = program("plinth");
+    let helper = program("Folio-pty");
+    let legacy = program("plinth-pty");
+    std::fs::write(&legacy, []).unwrap();
+    assert_eq!(helper_beside(&dev), Some(legacy));
+    assert_eq!(helper_beside(&packaged), None);
+    std::fs::write(&helper, []).unwrap();
+    assert_eq!(helper_beside(&dev), Some(helper.clone()));
+    assert_eq!(helper_beside(&packaged), Some(helper));
+}
+
 fn names(shells: &[ShellChoice]) -> Vec<&str> {
     shells.iter().map(|shell| shell.name.as_str()).collect()
 }

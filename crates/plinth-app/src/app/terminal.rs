@@ -1,6 +1,6 @@
 //! 终端面板：编辑区卡片下方的一张卡片，可以有几个终端标签。
 //!
-//! 第一次打开面板时启动辅助进程 `plinth-pty`，每个标签是它里面的一个登录 shell。帧存成可见的一屏，
+//! 第一次打开面板时启动辅助进程 `Folio-pty`，每个标签是它里面的一个登录 shell。帧存成可见的一屏，
 //! 往上翻时按需向它要回滚缓冲里的行（[`tab`]）。只给开着的标签额度：后面的标签不画、不收帧，
 //! 切过去时再要一帧最新的；模块关着时什么都不起。鼠标在 [`mod@pointer`]，查找在 [`find`]，命令块
 //! 在 [`blocks`]，⌘ 悬停链接在 [`link`]，与编辑器配合在 [`editor`]，进程在 [`helper`]。
@@ -1327,7 +1327,7 @@ impl App {
             return;
         }
         let Some(path) = helper_path() else {
-            eprintln!("plinth: 未找到 plinth-pty（开发环境下请先运行 cargo build -p plinth-pty）");
+            eprintln!("Folio: 未找到 Folio-pty，请检查安装目录中的终端辅助程序");
             self.terminal.error = Some(plinth_i18n::t!("terminal-helper-missing").into());
             return;
         };

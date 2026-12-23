@@ -1,6 +1,6 @@
 #!/usr/bin/env sh
 # Windows interop supplies the working directory. Convert absolute WSL paths here
-# so plinth.exe receives the same command and flags as it does from plinth.cmd.
+# so Folio.exe receives the same command and flags as it does from Folio.cmd.
 dir="$(dirname "$(dirname "$(realpath "$0")")")"
 if [ -n "$WSL_DISTRO_NAME" ]; then
     for arg do
@@ -11,4 +11,4 @@ if [ -n "$WSL_DISTRO_NAME" ]; then
         set -- "$@" "$arg"
     done
 fi
-exec "$dir/plinth.exe" --launcher "$@"
+exec "$dir/Folio.exe" --launcher "$@"
