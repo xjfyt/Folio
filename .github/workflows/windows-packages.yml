@@ -64,6 +64,18 @@ jobs:
       - name: Test install, reinstall, uninstall and portable contents
         shell: pwsh
         run: ./release/windows/verify.ps1 -Target $env:TARGET
+      - name: Check out the shared Folio 0.1.0 and 0.1.1 installer sources
+        if: inputs.arch != 'arm64'
+        uses: actions/checkout@v6
+        with:
+          ref: a252b5df1f5caa4072428b103ae0a39a7f43bc01
+          path: .folio-previous
+          sparse-checkout: release/windows
+          persist-credentials: false
+      - name: Test Folio fresh installs and in-place upgrades from 0.1.0 and 0.1.1
+        if: inputs.arch != 'arm64'
+        shell: pwsh
+        run: ./release/windows/verify-folio-upgrade.ps1 -PreviousSource .folio-previous/release/windows
       - name: Collect packages and checksums
         shell: pwsh
         run: |

@@ -10,7 +10,7 @@ SetCompressor /SOLID lzma
 
 Name "Folio"
 OutFile "${OUT_FILE}"
-InstallDir "$LOCALAPPDATA\Programs\plinth"
+InstallDir "$LOCALAPPDATA\Programs\Folio"
 InstallDirRegKey HKCU "Software\Plinth\plinth" "InstallDir"
 Icon "${SOURCE}\plinth.ico"
 UninstallIcon "${SOURCE}\plinth.ico"
@@ -162,13 +162,15 @@ LangString OpenFolderVerb ${LANG_SIMPCHINESE} "在 Folio 中打开"
 ; Typora asset when present, never to an arbitrary file from a user-controlled registry key.
 !macro RegisterFileType Type Icon
   WriteRegStr HKCU "Software\Classes\Applications\plinth.exe\SupportedTypes" ".${Type}" ""
-  WriteRegStr HKCU "Software\Classes\plinth.${Type}" "" "${Type} File"
   StrCpy $0 "$INSTDIR\icons\${Icon}.ico"
   !if "${Icon}" == "markdown"
+    WriteRegStr HKCU "Software\Classes\plinth.${Type}" "" "Markdown 文档"
     ${If} ${FileExists} "$PROGRAMFILES64\Typora\resources\assets\file.ico"
       StrCpy $0 "$PROGRAMFILES64\Typora\resources\assets\file.ico"
     ${EndIf}
     WriteRegStr HKCU "Software\Plinth\plinth\Capabilities\FileAssociations" ".${Type}" "plinth.${Type}"
+  !else
+    WriteRegStr HKCU "Software\Classes\plinth.${Type}" "" "${Type} File"
   !endif
   WriteRegStr HKCU "Software\Classes\plinth.${Type}\DefaultIcon" "" "$0,0"
   WriteRegStr HKCU "Software\Classes\plinth.${Type}\shell\open\command" "" '"$INSTDIR\plinth.exe" "%1"'
@@ -355,6 +357,7 @@ Section "Folio" SEC_MAIN
   WriteUninstaller "$INSTDIR\uninstall.exe"
   WriteRegStr HKCU "Software\Plinth\plinth" "InstallDir" "$INSTDIR"
   WriteRegStr HKCU "Software\Microsoft\Windows\CurrentVersion\Uninstall\plinth" "DisplayName" "Folio"
+  WriteRegStr HKCU "Software\Microsoft\Windows\CurrentVersion\Uninstall\plinth" "InstallLocation" "$INSTDIR"
   WriteRegStr HKCU "Software\Microsoft\Windows\CurrentVersion\Uninstall\plinth" "DisplayVersion" "${VERSION}"
   WriteRegStr HKCU "Software\Microsoft\Windows\CurrentVersion\Uninstall\plinth" "Publisher" "Plinth"
   WriteRegStr HKCU "Software\Microsoft\Windows\CurrentVersion\Uninstall\plinth" "DisplayIcon" "$INSTDIR\plinth.ico"
@@ -380,6 +383,8 @@ Section "Folio" SEC_MAIN
   WriteRegStr HKCU "Software\Plinth\plinth\Capabilities" "ApplicationIcon" "$INSTDIR\plinth.exe,0"
   !insertmacro ForEachFileType RegisterFileType
   !insertmacro ForEachMarkdownType ListFileType
+  ; Use the ProgID-specific form so other editors keep their .md\ShellNew templates.
+  WriteRegStr HKCU "Software\Classes\.md\plinth.MD\ShellNew" "NullFile" ""
   !insertmacro RegisterUrlScheme
   !insertmacro RegisterAppPath
   DeleteRegValue HKCU "Software\Plinth\plinth" "Markdown"
@@ -442,6 +447,19 @@ SectionEnd
 !macroend
 
 Function .onInit
+  ; Never turn a machine installation into a second, shadowing per-user copy.
+  ; If both exist already, keep allowing this user's in-place upgrade.
+  ReadRegStr $0 HKCU "Software\Microsoft\Windows\CurrentVersion\Uninstall\plinth" "UninstallString"
+  ${If} $0 == ""
+    SetRegView 64
+    ReadRegDWORD $0 HKLM "Software\Plinth\plinth\MSI" "Markdown Candidates"
+    SetRegView 32
+    ${If} $0 == 1
+      MessageBox MB_OK|MB_ICONINFORMATION "已安装所有用户版 Folio。请使用 .msi 安装包直接升级，避免同时安装两个版本。" /SD IDOK
+      SetErrorLevel 1638
+      Abort
+    ${EndIf}
+  ${EndIf}
   ${GetParameters} $1
   !insertmacro RestoreOption FileMenu FILEMENU ${SEC_FILE_MENU}
   !insertmacro RestoreOption FolderMenu FOLDERMENU ${SEC_FOLDER_MENU}
@@ -470,6 +488,9 @@ Section "Uninstall"
   DeleteRegValue HKCU "Software\RegisteredApplications" "Plinth"
   DeleteRegKey HKCU "Software\Plinth\plinth"
   DeleteRegKey HKCU "Software\Microsoft\Windows\CurrentVersion\Uninstall\plinth"
+  DeleteRegValue HKCU "Software\Classes\.md\plinth.MD\ShellNew" "NullFile"
+  DeleteRegKey /ifempty HKCU "Software\Classes\.md\plinth.MD\ShellNew"
+  DeleteRegKey /ifempty HKCU "Software\Classes\.md\plinth.MD"
   !insertmacro ForEachMarkdownType UnassociateMarkdownType
   !insertmacro ForEachFileType UnregisterFileType
   !insertmacro ForEachRetiredFileType UnregisterFileType

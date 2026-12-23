@@ -22,7 +22,24 @@ function Get-ExtensionDefault([string]$Type) {
     $key = Get-Item -LiteralPath "$classes\.$Type" -ErrorAction SilentlyContinue
     if ($key) { $key.GetValue('') }
 }
+function Get-SharedMarkdownTemplate {
+    # Preserve existing templates, including a NullFile with an empty string.
+    $key = Get-Item -LiteralPath "$classes\.md\ShellNew" -ErrorAction SilentlyContinue
+    if (-not $key) { return }
+    $values = foreach ($name in ($key.GetValueNames() | Sort-Object)) {
+        [ordered]@{ name = $name; kind = $key.GetValueKind($name); data = $key.GetValue($name, $null, 'DoNotExpandEnvironmentNames') }
+    }
+    ConvertTo-Json -Compress -Depth 4 -InputObject @($values)
+}
 function Assert-ShellIntegration([bool]$FileMenu, [bool]$FolderMenu) {
+    if ((Get-SharedMarkdownTemplate) -cne $sharedTemplate) { throw "${kind}: changed a shared Markdown template" }
+    $new = Get-Item -LiteralPath "$classes\.md\plinth.MD\ShellNew"
+    if ($new.GetValueKind('NullFile') -ne 'String' -or $new.GetValue('NullFile') -cne '') {
+        throw "${kind}: Explorer New must create an empty .md document"
+    }
+    if ((Get-Item -LiteralPath "$classes\plinth.MD").GetValue('') -cne 'Markdown 文档') {
+        throw "${kind}: wrong name for a new Markdown document"
+    }
     foreach ($type in @('md', 'markdown')) {
         $current = Get-ExtensionDefault $type
         if ($current -ne $defaults[$type]) { throw "${kind}: default for .$type changed" }
@@ -78,6 +95,7 @@ foreach ($kind in @('nsis', 'msi')) {
     $capabilities = 'Software\Plinth\plinth\Capabilities'
     $associations = "$software\Plinth\plinth\Capabilities\FileAssociations"
     $defaults = @{}
+    $sharedTemplate = Get-SharedMarkdownTemplate
     foreach ($type in @('md', 'markdown')) {
         $defaults[$type] = Get-ExtensionDefault $type
     }
@@ -240,6 +258,8 @@ foreach ($kind in @('nsis', 'msi')) {
         if (Test-Path "$directory/$file") { throw "${kind}: uninstall left $file behind" }
     }
     if ((Get-CommandPath $kind) -contains "$directory\bin") { throw "${kind}: uninstall left bin on the Path" }
+    if (Test-Path -LiteralPath "$classes\.md\plinth.MD\ShellNew") { throw "${kind}: uninstall left Markdown ShellNew behind" }
+    if ((Get-SharedMarkdownTemplate) -cne $sharedTemplate) { throw "${kind}: uninstall changed a shared Markdown template" }
     foreach ($type in @('JSON', 'MD', 'MARKDOWN')) {
         if (Test-Path -LiteralPath "$classes\plinth.$type") { throw "${kind}: uninstall left plinth.$type behind" }
     }

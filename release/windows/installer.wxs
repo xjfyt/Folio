@@ -30,6 +30,26 @@
     <Package InstallerVersion="500" SummaryCodepage="936" Compressed="yes" InstallScope="perMachine"/>
     <!-- WiX 3 leaves the Upgrade table's Language blank, matching earlier English packages too. -->
     <MajorUpgrade AllowDowngrades="yes" Schedule="afterInstallInitialize"/>
+    <!-- The EXE is per-user. Don't silently install a second copy over an EXE user,
+         but keep maintenance and upgrades available to existing MSI installations. -->
+    <Property Id="USER_SETUP" Secure="yes">
+      <RegistrySearch Id="UserSetup" Root="HKCU" Key="Software\Microsoft\Windows\CurrentVersion\Uninstall\plinth"
+                      Name="UninstallString" Type="raw" Win64="no"/>
+    </Property>
+    <Condition Message="已安装当前用户版 Folio。请使用同版本的 -setup.exe 安装包直接升级，避免同时安装两个版本。">
+      Installed OR WIX_UPGRADE_DETECTED OR NOT USER_SETUP
+    </Condition>
+    <!-- 0.1.0 and 0.1.1 already recorded the actual machine directory here.
+         Resolve it before costing so the UI and silent upgrades agree. -->
+    <Property Id="PREVIOUS_INSTALL_DIR" Secure="yes">
+      <RegistrySearch Id="PreviousInstallDir" Root="HKLM" Key="Software\Microsoft\Windows\CurrentVersion\App Paths\plinth.exe"
+                      Name="Path" Type="directory" Win64="yes"/>
+    </Property>
+    <SetProperty Id="INSTALLFOLDER" Action="RestoreInstallDirectory" Sequence="first"
+                 Before="CostFinalize" Value="[PREVIOUS_INSTALL_DIR]">
+      WIX_UPGRADE_DETECTED AND PREVIOUS_INSTALL_DIR AND NOT INSTALLFOLDER
+    </SetProperty>
+    <SetProperty Id="ARPINSTALLLOCATION" Sequence="execute" After="CostFinalize" Value="[INSTALLFOLDER]"/>
     <!-- The old family also belongs to Winc (#312). Never remove it or inherit its features
          wholesale. MSI compares only the first three version fields, including for betas. -->
     <Upgrade Id="00FDC6A5-D527-59AE-B4A5-E051B25222F3">
@@ -85,7 +105,7 @@
     <UIRef Id="WixUI_FeatureTree"/>
     <Directory Id="TARGETDIR" Name="SourceDir">
       <Directory Id="ProgramFiles64Folder">
-        <Directory Id="INSTALLFOLDER" Name="plinth">
+        <Directory Id="INSTALLFOLDER" Name="Folio">
           <Component Id="Application" Guid="*" Win64="yes">
             <File Id="PlinthExe" Source="$(var.Source)\plinth.exe" KeyPath="yes"/>
           </Component>
@@ -116,7 +136,7 @@
             <RegistryValue Root="HKLM" Key="Software\Plinth\plinth\Capabilities" Name="ApplicationIcon" Value="[INSTALLFOLDER]plinth.exe,0" Type="string"/>
             <?foreach Type in $(var.MarkdownTypes)?>
             <RegistryValue Root="HKLM" Key="Software\Plinth\plinth\Capabilities\FileAssociations" Name=".$(var.Type)" Value="plinth.$(var.Type)" Type="string"/>
-            <RegistryValue Root="HKLM" Key="Software\Classes\plinth.$(var.Type)" Value="$(var.Type) File" Type="string"/>
+            <RegistryValue Root="HKLM" Key="Software\Classes\plinth.$(var.Type)" Value="Markdown 文档" Type="string"/>
             <RegistryValue Root="HKLM" Key="Software\Classes\plinth.$(var.Type)\DefaultIcon" Value="[MarkdownIcon],0" Type="string"/>
             <RegistryValue Root="HKLM" Key="Software\Classes\plinth.$(var.Type)\shell\open\command" Value="&quot;[#PlinthExe]&quot; &quot;%1&quot;" Type="string"/>
             <?endforeach?>
@@ -196,6 +216,9 @@
           <!-- List Markdown candidates without writing the extension's default value. -->
           <Component Id="MarkdownCandidates" Guid="*" Win64="yes">
             <RegistryValue Root="HKLM" Key="Software\Plinth\plinth\MSI" Name="Markdown Candidates" Type="integer" Value="1" KeyPath="yes"/>
+            <!-- Keep .md\ShellNew available for other editors. An undefined private
+                 property formats to an empty REG_SZ rather than a null MSI database field. -->
+            <RegistryValue Root="HKLM" Key="Software\Classes\.md\plinth.MD\ShellNew" Name="NullFile" Type="string" Value="[FolioEmptyString]"/>
             <?foreach Type in $(var.MarkdownTypes)?>
             <RegistryValue Root="HKLM" Key="Software\Classes\.$(var.Type)\OpenWithProgids" Name="plinth.$(var.Type)" Value="plinth" Type="string"/>
             <?endforeach?>
