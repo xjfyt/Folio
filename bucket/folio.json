@@ -1,28 +1,28 @@
 {
-    "version": "0.1.3",
+    "version": "0.1.4",
     "description": "A local-first Markdown writing app",
     "homepage": "https://github.com/xjfyt/Folio",
     "license": "GPL-3.0-or-later",
     "architecture": {
         "64bit": {
-            "url": "https://github.com/xjfyt/Folio/releases/download/v0.1.3/Folio-0.1.3-windows-x64-portable.zip",
-            "hash": "94708aa8b65ef0cb07a188a0496998108d9ed1c81fb6b9eaba8b8843888dbae3"
+            "url": "https://github.com/xjfyt/Folio/releases/download/v0.1.4/Folio-0.1.4-windows-x64-portable.zip",
+            "hash": "d5e1e66e4325121787caa75013838614dcdaa42ba0acedf0b52e64509f6064d3"
         },
         "arm64": {
-            "url": "https://github.com/xjfyt/Folio/releases/download/v0.1.3/Folio-0.1.3-windows-arm64-portable.zip",
-            "hash": "a09d7b216f45eef487e4de087874924cbe2c6a452691c7721beb7d4ebdcf338f"
+            "url": "https://github.com/xjfyt/Folio/releases/download/v0.1.4/Folio-0.1.4-windows-arm64-portable.zip",
+            "hash": "e0f44396e45451adb128443a3b2f6149ec6ad2925ba09fdfbbbb7df7781cc9ef"
         }
     },
     "bin": [
         [
-            "plinth.exe",
+            "Folio.exe",
             "Folio",
             "--launcher"
         ]
     ],
     "shortcuts": [
         [
-            "plinth.exe",
+            "Folio.exe",
             "Folio"
         ]
     ],
