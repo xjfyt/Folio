@@ -32,8 +32,7 @@ cleanup() {
 }
 trap cleanup EXIT
 
-app="$work/Folio.app"
-ditto "$bundle/plinth.app" "$app"
+app="$bundle/Folio.app"
 cargo xtask dmg --app "$app" --output "$work/$stem.dmg"
 ditto -c -k --keepParent "$app" "$work/$stem.zip"
 
@@ -42,10 +41,11 @@ ditto -c -k --keepParent "$app" "$work/$stem.zip"
 verify_app() {
   local contents="$1/Contents" binary
   codesign --verify --deep --strict --verbose=2 "$1"
-  for binary in plinth plinth-pty; do
+  for binary in Folio Folio-pty; do
     [[ -x "$contents/MacOS/$binary" ]]
     [[ "$(lipo -archs "$contents/MacOS/$binary")" == "$arch" ]]
   done
+  [[ -s "$contents/Resources/Folio.icns" ]]
   cmp LICENSE "$contents/Resources/LICENSE"
   cmp NOTICE "$contents/Resources/NOTICE"
   python3 - "$contents" "$version" <<'PY'
@@ -56,12 +56,17 @@ import subprocess
 import sys
 
 contents = pathlib.Path(sys.argv[1])
+for folder in ["MacOS", "Resources"]:
+    for item in (contents / folder).iterdir():
+        if item.name.lower().startswith("plinth"):
+            sys.exit(f"Unexpected legacy filename: {item}")
 info = plistlib.loads((contents / "Info.plist").read_bytes())
 for key, value in {
     "CFBundleDisplayName": "Folio",
     "CFBundleName": "Folio",
     "CFBundleIdentifier": "io.github.loosand.plinth",
-    "CFBundleExecutable": "plinth",
+    "CFBundleExecutable": "Folio",
+    "CFBundleIconFile": "Folio",
     "CFBundleShortVersionString": sys.argv[2],
     "CFBundleVersion": sys.argv[2],
 }.items():
@@ -74,7 +79,7 @@ def components(version):
     parts = [int(n) for n in version.split(".")]
     return parts + [0] * (3 - len(parts))
 
-for name in ["plinth", "plinth-pty"]:
+for name in ["Folio", "Folio-pty"]:
     build = subprocess.check_output(["vtool", "-show-build", contents / "MacOS" / name], text=True)
     minimum = re.search(r"^\s*(?:minos|version)\s+([\d.]+)", build, re.MULTILINE)
     if not minimum or components(minimum[1]) > components(info["LSMinimumSystemVersion"]):

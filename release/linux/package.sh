@@ -17,8 +17,9 @@ workdir="$(mktemp -d)"
 trap 'rm -rf "$workdir"' EXIT
 appdir="$workdir/plinth.AppDir"
 mkdir -p "$appdir/usr/bin" "$appdir/usr/share/applications" "$appdir/usr/share/icons/hicolor/256x256/apps"
-install -m755 "$release/plinth" "$release/plinth-pty" "$appdir/usr/bin/"
-install -m644 "$bundle/icons/plinth.png" "$appdir/usr/share/icons/hicolor/256x256/apps/plinth.png"
+install -m755 "$release/plinth" "$appdir/usr/bin/Folio"
+install -m755 "$release/plinth-pty" "$appdir/usr/bin/Folio-pty"
+install -m644 "$bundle/icons/plinth.png" "$appdir/usr/share/icons/hicolor/256x256/apps/Folio.png"
 install -m644 release/linux/plinth.desktop "$appdir/usr/share/applications/plinth.desktop"
 desktop-file-validate "$appdir/usr/share/applications/plinth.desktop"
 
@@ -32,8 +33,7 @@ if [[ "${PLINTH_BUILD_DEB:-true}" != false ]]; then
   # Only installed packages include the optional menu templates and plinth:// link handler.
   install -m644 release/linux/plinth-url-handler.desktop "$deb/usr/share/applications/"
   desktop-file-validate "$deb/usr/share/applications/plinth-url-handler.desktop"
-  install -Dm755 release/linux/file-manager/configure release/linux/file-manager/plinth-open-*.desktop -t "$deb/usr/share/plinth/file-manager"
-  install -Dm644 release/linux/file-manager/plinth-open-*.nemo_action -t "$deb/usr/share/plinth/file-manager"
+  sh release/linux/file-manager/install-templates.sh "$deb/usr/share"
   bash release/linux/verify-file-manager.sh "$deb"
   install -m644 LICENSE NOTICE "$deb/usr/share/doc/plinth/"
   cat > "$deb/DEBIAN/control" <<EOF
@@ -52,9 +52,9 @@ EOF
 fi
 
 APPIMAGE_EXTRACT_AND_RUN=1 "$tools/linuxdeploy.AppImage" --appimage-extract-and-run \
-  --appdir "$appdir" --executable "$appdir/usr/bin/plinth" --executable "$appdir/usr/bin/plinth-pty" \
+  --appdir "$appdir" --executable "$appdir/usr/bin/Folio" --executable "$appdir/usr/bin/Folio-pty" \
   --desktop-file "$appdir/usr/share/applications/plinth.desktop" \
-  --icon-file "$appdir/usr/share/icons/hicolor/256x256/apps/plinth.png" \
+  --icon-file "$appdir/usr/share/icons/hicolor/256x256/apps/Folio.png" \
   --exclude-library 'libwayland-*' 2>&1 | tee "${LINUXDEPLOY_DEBUG_LOG:-$workdir/linuxdeploy.log}"
 install -Dm644 LICENSE NOTICE -t "$appdir/usr/share/doc/plinth"
 rm -f "$appdir/AppRun"

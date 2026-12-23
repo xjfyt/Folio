@@ -77,7 +77,7 @@ function releaseConfig({ version, thumbprint }) {
   requireUnified(version);
   if (thumbprint && !/^[0-9A-Fa-f]{40}$/.test(thumbprint)) throw new Error("--thumbprint must be a 40-digit SHA-1 certificate thumbprint");
   return {
-    version, channel: channelOf(version), productName: "plinth", identifier: "io.github.loosand.plinth",
+    version, channel: channelOf(version), productName: "Folio", identifier: "io.github.loosand.plinth",
     msiVersion: msiVersion(version), certificateThumbprint: thumbprint?.toUpperCase() ?? "",
     updateChannels: updateChannels(version), updatePublicKey: pinnedKeys.unified,
   };

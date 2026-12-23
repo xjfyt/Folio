@@ -1,16 +1,16 @@
-// Validate and update the Scoop bucket manifest (`bucket/plinth.json`).
+// Validate and update the Scoop bucket manifest (`bucket/folio.json`).
 import { readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { pathToFileURL } from "node:url";
 
 import { compareSemver, isPrerelease, parseSemver, root } from "../common/version.mjs";
 
-const REPO_URL = "https://github.com/DEEIX-AI/plinth";
+const REPO_URL = "https://github.com/xjfyt/Folio";
 const SHA256_RE = /^[0-9a-f]{64}$/;
-const DEFAULT_MANIFEST = join(root, "bucket", "plinth.json");
+const DEFAULT_MANIFEST = join(root, "bucket", "folio.json");
 
 export function portableAssetName(version, arch = "x64") {
-  return `Plinth-${version}-windows-${arch}-portable.zip`;
+  return `Folio-${version}-windows-${arch}-portable.zip`;
 }
 
 export function portableAssetUrl(version, arch = "x64") {
@@ -59,6 +59,7 @@ function stableLicense(version) {
   return version === "0.0.11" ? "Proprietary" : "GPL-3.0-or-later";
 }
 
+const executable = version => compareSemver(version, "0.1.4") < 0 ? "plinth.exe" : "Folio.exe";
 const needsArm64 = version => compareSemver(version, "0.0.11") >= 0;
 
 export function validateScoopManifest(manifest) {
@@ -98,16 +99,16 @@ export function validateScoopManifest(manifest) {
 
   const hasBin = Array.isArray(manifest.bin)
     && manifest.bin.some(
-      (entry) => Array.isArray(entry) && entry[0] === "plinth.exe" && entry[1] === "plinth" && entry[2] === "--launcher",
+      (entry) => Array.isArray(entry) && entry[0] === executable(manifest.version) && entry[1] === "Folio" && entry[2] === "--launcher",
     );
   if (!hasBin) {
-    throw new Error('Scoop manifest bin must include ["plinth.exe", "plinth", "--launcher"]');
+    throw new Error('Scoop manifest bin must include a Folio launcher for this version');
   }
 
   const hasShortcut = Array.isArray(manifest.shortcuts)
-    && manifest.shortcuts.some((entry) => Array.isArray(entry) && entry[0] === "plinth.exe" && entry[1] === "Plinth");
+    && manifest.shortcuts.some((entry) => Array.isArray(entry) && entry[0] === executable(manifest.version) && entry[1] === "Folio");
   if (!hasShortcut) {
-    throw new Error('Scoop manifest shortcuts must include ["plinth.exe", "Plinth"]');
+    throw new Error('Scoop manifest shortcuts must include a Folio shortcut for this version');
   }
 
   if (manifest.persist !== "data") {
@@ -118,18 +119,18 @@ export function validateScoopManifest(manifest) {
     throw new Error(`Scoop manifest checkver.github must be ${REPO_URL}`);
   }
 
-  const expectedAutoupdateUrl = `${REPO_URL}/releases/download/v$version/Plinth-$version-windows-x64-portable.zip`;
+  const expectedAutoupdateUrl = `${REPO_URL}/releases/download/v$version/Folio-$version-windows-x64-portable.zip`;
   if (manifest.autoupdate?.architecture?.["64bit"]?.url !== expectedAutoupdateUrl) {
     throw new Error(`Scoop manifest autoupdate.architecture.64bit.url must be ${expectedAutoupdateUrl}`);
   }
   if (arm64 !== undefined) {
-    const expectedArmAutoupdateUrl = `${REPO_URL}/releases/download/v$version/Plinth-$version-windows-arm64-portable.zip`;
+    const expectedArmAutoupdateUrl = `${REPO_URL}/releases/download/v$version/Folio-$version-windows-arm64-portable.zip`;
     if (manifest.autoupdate?.architecture?.arm64?.url !== expectedArmAutoupdateUrl) {
       throw new Error(`Scoop manifest autoupdate.architecture.arm64.url must be ${expectedArmAutoupdateUrl}`);
     }
   }
-  if (manifest.autoupdate?.hash?.url !== "$baseurl/SHA256SUMS") {
-    throw new Error('Scoop manifest autoupdate.hash.url must be "$baseurl/SHA256SUMS"');
+  if (manifest.autoupdate?.hash?.url !== "$baseurl/SHA256SUMS.txt") {
+    throw new Error('Scoop manifest autoupdate.hash.url must be "$baseurl/SHA256SUMS.txt"');
   }
 
   return manifest;
@@ -145,6 +146,8 @@ export function updateScoopManifest({ version, sha256, arm64Sha256 = null, manif
   }
   const manifest = JSON.parse(readFileSync(manifestPath, "utf8"));
   manifest.version = version;
+  manifest.bin = [[executable(version), "Folio", "--launcher"]];
+  manifest.shortcuts = [[executable(version), "Folio"]];
   manifest.license = stableLicense(version);
   manifest.architecture = manifest.architecture ?? {};
   manifest.architecture["64bit"] = {
@@ -159,7 +162,7 @@ export function updateScoopManifest({ version, sha256, arm64Sha256 = null, manif
     manifest.autoupdate = manifest.autoupdate ?? {};
     manifest.autoupdate.architecture = manifest.autoupdate.architecture ?? {};
     manifest.autoupdate.architecture.arm64 = {
-      url: `${REPO_URL}/releases/download/v$version/Plinth-$version-windows-arm64-portable.zip`,
+      url: `${REPO_URL}/releases/download/v$version/Folio-$version-windows-arm64-portable.zip`,
     };
   } else {
     delete manifest.architecture.arm64;

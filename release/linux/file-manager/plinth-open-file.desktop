@@ -3,10 +3,10 @@
 [Desktop Entry]
 Type=Service
 MimeType=text/plain;
-Actions=openWithPlinth;
+Actions=openWithFolio;
 
-[Desktop Action openWithPlinth]
+[Desktop Action openWithFolio]
 Name=Open with Folio
 Name[zh_CN]=通过 Folio 打开
-Icon=plinth
-Exec=plinth %F
+Icon=Folio
+Exec=Folio %F

@@ -41,8 +41,8 @@ for system in "$image" almalinux:8; do
   docker run --rm --volume "$workdir:/work:ro" "$system" bash -euc '
     dnf -y -q install "/work/$1" >/dev/null
     test "$(rpm -q --qf "%{VERSION}" plinth)" = "$2"
-    test "$(plinth --version)" = "plinth $3"
-    test -x /usr/bin/plinth-pty
+    test "$(Folio --version)" = "Folio $3"
+    test -x /usr/bin/Folio-pty
     bash /work/verify-file-manager.sh /
     test -f /usr/share/licenses/plinth/LICENSE
   ' bash "$package" "$rpm_version" "$version"

@@ -11,11 +11,11 @@
 //! cargo xtask bench [次数] [--record 路径] [--compare 路径] [--terminal] [--binary 文件]
 //!                              构建 release，测启动、内存、滚动，对照预算并落盘趋势（默认启动测 20 次）
 //! cargo xtask app [--target 目标] [--no-build]
-//!                              构建 release，组成临时签名的 macOS 应用 plinth.app；目标是
+//!                              构建 release，组成临时签名的 macOS 应用 Folio.app；目标是
 //!                              aarch64-apple-darwin 或 x86_64-apple-darwin，默认本机的架构
 //! cargo xtask sparkle          取得固定版本的 Sparkle，输出 Sparkle 的工具目录（发布更新用）
-//! cargo xtask dmg              构建 release，打成 macOS 的 plinth.app 和安装用的 dmg
-//! cargo xtask dmg --app 路径    把签好名的 plinth.app 原样做成 dmg，不重新构建、不重新签名
+//! cargo xtask dmg              构建 release，打成 macOS 的 Folio.app 和安装用的 dmg
+//! cargo xtask dmg --app 路径    把签好名的 Folio.app 原样做成 dmg，不重新构建、不重新签名
 //!     [--output 路径]           指定最终 dmg 的路径
 //! cargo xtask icons 目录        从应用的 SVG 生成打包用的 PNG 和 ICO
 //! cargo xtask test             只测和 HEAD 相比改动涉及的 crate，定期清理过时的目标文件

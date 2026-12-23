@@ -106,12 +106,13 @@ jobs:
           version=$(node release/web/sync.mjs --wasm-bindgen-version --lockfile Cargo.lock)
           cargo install --locked wasm-bindgen-cli --version "=$version" --root "$RUNNER_TEMP/wasm-tools"
           export PATH="$RUNNER_TEMP/wasm-tools/bin:$PATH"
-          bash release/web/build.sh
+          FOLIO_WASM_OUT_NAME=folio_web bash release/web/build.sh
           cp LICENSE NOTICE target/wasm-dist/
           mkdir dist
           archive="$PWD/dist/Folio-$(node release/common/version.mjs)-web-wasm.zip"
           cd target/wasm-dist
-          node -e 'new WebAssembly.Module(require("node:fs").readFileSync("plinth_web_bg.wasm"))'
+          node -e 'new WebAssembly.Module(require("node:fs").readFileSync("folio_web_bg.wasm"))'
+          node --input-type=module --check < folio_web.js
           zip -qr "$archive" .
           unzip -t "$archive"
       - uses: actions/upload-artifact@v7

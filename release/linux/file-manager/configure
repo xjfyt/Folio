@@ -28,11 +28,23 @@ if [ "$2" = nemo ] && [ "$3" != files ]; then
     items="$items current-folder"
 fi
 
+select_action() {
+    # Keep an existing opt-in active without adding duplicate actions on upgrade.
+    old=plinth-open-$1.$extension
+    link=$directory/$old
+    target=${templates%/Folio/file-manager}/plinth/file-manager/$old
+    if [ -L "$link" ] && [ "$(readlink "$link")" = "$target" ]; then
+        return
+    fi
+    name=Folio-open-$1.$extension
+    link=$directory/$name
+    target=$templates/$name
+}
+
 # Check all destinations before making changes. Never overwrite a custom action with the same name.
 for item in $items; do
-    name=plinth-open-$item.$extension
-    link=$directory/$name
-    if [ -L "$link" ] && [ "$(readlink "$link")" = "$templates/$name" ]; then
+    select_action "$item"
+    if [ -L "$link" ] && [ "$(readlink "$link")" = "$target" ]; then
         continue
     fi
     if [ "$action" = enable ] && { [ -e "$link" ] || [ -L "$link" ]; }; then
@@ -42,13 +54,12 @@ for item in $items; do
 done
 
 for item in $items; do
-    name=plinth-open-$item.$extension
-    link=$directory/$name
+    select_action "$item"
     if [ "$action" = enable ]; then
         [ -L "$link" ] && continue
         mkdir -p "$directory"
-        ln -s "$templates/$name" "$link"
-    elif [ -L "$link" ] && [ "$(readlink "$link")" = "$templates/$name" ]; then
+        ln -s "$target" "$link"
+    elif [ -L "$link" ] && [ "$(readlink "$link")" = "$target" ]; then
         rm "$link"
     fi
 done

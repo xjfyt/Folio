@@ -1,8 +1,8 @@
 [Desktop Entry]
 Name=Folio
 Comment=A local-first Markdown writing app
-Exec=plinth %F
-Icon=plinth
+Exec=Folio %F
+Icon=Folio
 Type=Application
 Terminal=false
 Categories=Development;TextEditor;
@@ -13,4 +13,4 @@ Actions=new-window;
 [Desktop Action new-window]
 Name=New Window
 Name[zh_CN]=新建窗口
-Exec=plinth
+Exec=Folio

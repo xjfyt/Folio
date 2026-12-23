@@ -300,22 +300,28 @@ test("shouldMarkLatest and shouldSyncBetaChannel handle beta, graduation, and ho
 });
 
 test("checked-in Scoop manifest passes validation", () => {
-  const manifest = JSON.parse(readFileSync(join(root, "bucket", "plinth.json"), "utf8"));
+  const manifest = JSON.parse(readFileSync(join(root, "bucket", "folio.json"), "utf8"));
   validateScoopManifest(manifest);
   const cli = join(root, "release/windows/scoop.mjs");
   const output = execFileSync(process.execPath, [cli, "--check"], { cwd: tmpdir(), encoding: "utf8" });
   assert.ok(output.includes(`version=${manifest.version}`));
   const guide = readFileSync(join(root, "release/README.md"), "utf8");
-  assert.ok(guide.includes('node release/windows/scoop.mjs --version "$version" --checksums /path/to/SHA256SUMS`'));
-  assert.ok(guide.includes("(../bucket/plinth.json)"));
+  assert.ok(guide.includes('node release/windows/scoop.mjs --version "$version" --checksums /path/to/SHA256SUMS.txt`'));
+  assert.ok(guide.includes("(../bucket/folio.json)"));
 });
 
 test("Scoop generation and validation agree on license and required architectures", t => {
-  const dir = mkdtempSync(join(tmpdir(), "plinth-scoop-"));
+  const dir = mkdtempSync(join(tmpdir(), "folio-scoop-"));
   t.after(() => rmSync(dir, { recursive: true, force: true }));
-  const manifestPath = join(dir, "plinth.json");
-  copyFileSync(join(root, "bucket/plinth.json"), manifestPath);
+  const manifestPath = join(dir, "folio.json");
+  copyFileSync(join(root, "bucket/folio.json"), manifestPath);
   const sha256 = "a".repeat(64);
+  const current = updateScoopManifest({ version: "1.2.3", sha256, arm64Sha256: "b".repeat(64), manifestPath });
+  assert.equal(current.homepage, "https://github.com/xjfyt/Folio");
+  assert.equal(current.checkver.github, current.homepage);
+  assert.equal(current.autoupdate.hash.url, "$baseurl/SHA256SUMS.txt");
+  assert.deepEqual(current.bin, [["Folio.exe", "Folio", "--launcher"]]);
+  assert.deepEqual(current.shortcuts, [["Folio.exe", "Folio"]]);
   for (const version of ["0.0.11", "0.0.12", "0.1.0"]) {
     const manifest = updateScoopManifest({ version, sha256, arm64Sha256: "b".repeat(64), manifestPath });
     assert.equal(manifest.license, version === "0.0.11" ? "Proprietary" : "GPL-3.0-or-later");
@@ -334,35 +340,35 @@ test("parsePortableChecksum and updateScoopManifest validate and update version 
   const digest = "a".repeat(64);
   const armDigest = "c".repeat(64);
   const checksums = [
-    `${"b".repeat(64)}  Plinth-0.1.0-windows-x64.msi`,
-    `${digest}  Plinth-0.1.0-windows-x64-portable.zip`,
-    `${armDigest}  Plinth-0.1.0-windows-arm64-portable.zip`,
+    `${"b".repeat(64)}  Folio-0.1.0-windows-x64.msi`,
+    `${digest}  Folio-0.1.0-windows-x64-portable.zip`,
+    `${armDigest}  Folio-0.1.0-windows-arm64-portable.zip`,
   ].join("\n");
   assert.equal(parsePortableChecksum(checksums, "0.1.0"), digest);
   assert.equal(parsePortableChecksum(checksums, "0.1.0", "arm64"), armDigest);
-  assert.throws(() => parsePortableChecksum(checksums, "0.2.0"), /missing Plinth-0\.2\.0-windows-x64-portable\.zip/);
+  assert.throws(() => parsePortableChecksum(checksums, "0.2.0"), /missing Folio-0\.2\.0-windows-x64-portable\.zip/);
   assert.throws(() => parsePortableChecksum("not-a-hash  file.zip", "0.1.0"), /Invalid SHA256SUMS line/);
 
-  const dir = mkdtempSync(join(tmpdir(), "plinth-scoop-manifest-"));
+  const dir = mkdtempSync(join(tmpdir(), "folio-scoop-manifest-"));
   try {
-    const manifestPath = join(dir, "plinth.json");
-    writeFileSync(manifestPath, readFileSync(join(root, "bucket", "plinth.json"), "utf8"));
+    const manifestPath = join(dir, "folio.json");
+    writeFileSync(manifestPath, readFileSync(join(root, "bucket", "folio.json"), "utf8"));
     const updated = updateScoopManifest({ version: "0.1.0", sha256: digest, arm64Sha256: armDigest, manifestPath });
     assert.equal(updated.version, "0.1.0");
     assert.equal(updated.license, "GPL-3.0-or-later");
     assert.equal(
       updated.architecture["64bit"].url,
-      "https://github.com/DEEIX-AI/plinth/releases/download/v0.1.0/Plinth-0.1.0-windows-x64-portable.zip",
+      "https://github.com/xjfyt/Folio/releases/download/v0.1.0/Folio-0.1.0-windows-x64-portable.zip",
     );
     assert.equal(updated.architecture["64bit"].hash, digest);
     assert.equal(
       updated.architecture.arm64.url,
-      "https://github.com/DEEIX-AI/plinth/releases/download/v0.1.0/Plinth-0.1.0-windows-arm64-portable.zip",
+      "https://github.com/xjfyt/Folio/releases/download/v0.1.0/Folio-0.1.0-windows-arm64-portable.zip",
     );
     assert.equal(updated.architecture.arm64.hash, armDigest);
     assert.equal(
       updated.autoupdate.architecture.arm64.url,
-      "https://github.com/DEEIX-AI/plinth/releases/download/v$version/Plinth-$version-windows-arm64-portable.zip",
+      "https://github.com/xjfyt/Folio/releases/download/v$version/Folio-$version-windows-arm64-portable.zip",
     );
     validateScoopManifest(JSON.parse(readFileSync(manifestPath, "utf8")));
 
@@ -382,10 +388,10 @@ test("parsePortableChecksum and updateScoopManifest validate and update version 
     assert.equal(fromChecksums.architecture.arm64.hash, armDigest);
 
     const checksums010MissingArm = join(dir, "SHA256SUMS-0.1.0-no-arm");
-    writeFileSync(checksums010MissingArm, `${digest}  Plinth-0.1.0-windows-x64-portable.zip\n`);
+    writeFileSync(checksums010MissingArm, `${digest}  Folio-0.1.0-windows-x64-portable.zip\n`);
     assert.throws(
       () => execFileSync(process.execPath, [scoopCli, "--version", "0.1.0", "--checksums", checksums010MissingArm, "--manifest", manifestPath], { stdio: "pipe" }),
-      /missing Plinth-0\.1\.0-windows-arm64-portable\.zip/,
+      /missing Folio-0\.1\.0-windows-arm64-portable\.zip/,
     );
 
     assert.throws(
@@ -394,7 +400,7 @@ test("parsePortableChecksum and updateScoopManifest validate and update version 
     );
 
     const checksums008 = join(dir, "SHA256SUMS-0.0.8");
-    writeFileSync(checksums008, `${digest}  Plinth-0.0.8-windows-x64-portable.zip\n`);
+    writeFileSync(checksums008, `${digest}  Folio-0.0.8-windows-x64-portable.zip\n`);
     execFileSync(process.execPath, [scoopCli, "--version", "0.0.8", "--checksums", checksums008, "--manifest", manifestPath]);
     const legacyFromChecksums = JSON.parse(readFileSync(manifestPath, "utf8"));
     assert.equal(legacyFromChecksums.architecture.arm64, undefined);
@@ -505,9 +511,9 @@ test("Windows shell launcher forwards desktop commands and converts absolute WSL
   const dir = mkdtempSync(join(tmpdir(), "plinth launcher-"));
   t.after(() => rmSync(dir, { recursive: true, force: true }));
   mkdirSync(join(dir, "bin"));
-  const launcher = join(dir, "bin", "plinth");
+  const launcher = join(dir, "bin", "Folio");
   copyFileSync(join(root, "release/windows/plinth"), launcher);
-  writeFileSync(join(dir, "plinth.exe"), '#!/bin/sh\nprintf "%s\\n" "$@"\n', { mode: 0o755 });
+  writeFileSync(join(dir, "Folio.exe"), '#!/bin/sh\nprintf "%s\\n" "$@"\n', { mode: 0o755 });
   writeFileSync(join(dir, "wslpath"), '#!/bin/sh\n[ "$1" = -w ] || exit 1\nprintf "C:%s\\n" "$2"\n', { mode: 0o755 });
   const args = (...words) => execFileSync("sh", [launcher, ...words], {
     encoding: "utf8", env: { ...process.env, PATH: `${dir}:${process.env.PATH}`, WSL_DISTRO_NAME: "Test" },
@@ -530,11 +536,13 @@ test("Windows installers use Simplified Chinese and upgrade existing English Pli
   assert.match(wxs, /<MajorUpgrade\b[^>]*Schedule="afterInstallInitialize"/);
   assert.match(wxs, /<Directory Id="INSTALLFOLDER" Name="Folio"/);
   assert.match(wxs, /WIX_UPGRADE_DETECTED AND PREVIOUS_INSTALL_DIR AND NOT INSTALLFOLDER/);
+  assert.match(wxs, /App Paths\\Folio\.exe"/);
+  assert.match(wxs, /App Paths\\plinth\.exe"/);
   assert.match(wxs, /Installed OR WIX_UPGRADE_DETECTED OR NOT USER_SETUP/);
   assert.match(packaging, /-ext WixUIExtension -cultures:zh-cn\b/);
 });
 
-test("Plinth keeps an independent MSI family and only detects the shared legacy family", () => {
+test("Folio keeps an independent MSI family and only detects the shared legacy family", () => {
   const source = readFileSync(join(root, "release/windows/installer.wxs"), "utf8");
   const product = source.match(/<Product\b[^>]*\bUpgradeCode="([^"]+)"/)?.[1];
   assert.equal(product, "613AD7CC-CBDD-5750-8C4F-4BEA3E98D506");
@@ -587,7 +595,7 @@ test("optional MSI context menus resolve commands and icons without cross-featur
     assert.ok(menu, id);
     assert.doesNotMatch(menu, /\[[#$!]/, id + " cannot reference a file or component from Main (ICE69)");
     const values = Array.from(menu.matchAll(/\bValue="([^"]+)"/g), match => match[1]);
-    for (const value of ["[INSTALLFOLDER]plinth.exe,0", `&quot;[INSTALLFOLDER]plinth.exe&quot; &quot;${argument}&quot;`]) {
+    for (const value of ["[INSTALLFOLDER]Folio.exe,0", `&quot;[INSTALLFOLDER]Folio.exe&quot; &quot;${argument}&quot;`]) {
       assert.equal(values.filter(item => item === value).length, count, id + " " + value);
     }
   }
@@ -757,18 +765,20 @@ test("repository license is ASCII GPLv3 and NOTICE preserves third-party texts",
   assert.match(notice, /Apache License\s+Version 2\.0, January 2004/);
 });
 
-test("all platform release workflows and packagers bundle plinth-pty helper", () => {
+test("all platform release workflows and packagers bundle Folio-pty helper", () => {
   const xtaskMain = readFileSync(join(root, "xtask/src/main.rs"), "utf8");
   const xtaskDmg = readFileSync(join(root, "xtask/src/dmg.rs"), "utf8");
   assert.match(xtaskMain, /release\/build\.sh/);
   assert.match(xtaskMain, /"-p",\s*"plinth",\s*"-p",\s*"plinth-pty"/);
-  assert.match(xtaskDmg, /MacOS\/plinth-pty/);
+  assert.match(xtaskDmg, /"Folio\.app"/);
+  assert.match(xtaskDmg, /"MacOS\/Folio"/);
+  assert.match(xtaskDmg, /MacOS\/Folio-pty/);
   assert.match(xtaskDmg, /\.arg\(&helper\)/);
 
   const macosWorkflow = readFileSync(join(root, ".github/workflows/release-macos.yml"), "utf8");
   const macosVerify = readFileSync(join(root, "release/macos/verify.sh"), "utf8");
   assert.match(macosWorkflow, /bash release\/build\.sh --target "\$TARGET" -p plinth -p plinth-pty/);
-  assert.match(macosVerify, /Contents\/MacOS\/plinth-pty/);
+  assert.match(macosVerify, /Contents\/MacOS\/Folio-pty/);
 
   const linuxWorkflow = readFileSync(join(root, ".github/workflows/release-linux.yml"), "utf8");
   const linuxPackage = readFileSync(join(root, "release/linux/package.sh"), "utf8");
@@ -778,13 +788,16 @@ test("all platform release workflows and packagers bundle plinth-pty helper", ()
   const rpmSpec = readFileSync(join(root, "release/linux/rpm/plinth.spec"), "utf8");
   assert.match(linuxWorkflow, /baseline\.sh bash release\/build\.sh --target "\$TARGET" -p plinth -p plinth-pty/);
   assert.match(linuxWorkflow, /verify-baseline\.sh "target\/\$TARGET\/release\/plinth" "target\/\$TARGET\/release\/plinth-pty"/);
-  assert.match(linuxWorkflow, /grep -q \.\/usr\/bin\/plinth-pty/);
+  assert.match(linuxWorkflow, /grep -q \.\/usr\/bin\/Folio-pty/);
   assert.match(linuxPackage, /\$release\/plinth-pty/);
-  assert.match(linuxPackage, /--executable "\$appdir\/usr\/bin\/plinth-pty"/);
-  assert.match(archPkgbuild, /\/usr\/bin\/plinth-pty/);
-  assert.match(archPackage, /test -x \/usr\/bin\/plinth-pty/);
-  assert.match(rpmPackage, /test -x \/usr\/bin\/plinth-pty/);
-  assert.match(rpmSpec, /%\{_bindir\}\/plinth-pty/);
+  assert.match(linuxPackage, /--executable "\$appdir\/usr\/bin\/Folio"/);
+  assert.match(linuxPackage, /--executable "\$appdir\/usr\/bin\/Folio-pty"/);
+  assert.match(archPkgbuild, /\/usr\/bin\/Folio"/);
+  assert.match(archPkgbuild, /\/usr\/bin\/Folio-pty/);
+  assert.match(archPackage, /test -x \/usr\/bin\/Folio-pty/);
+  assert.match(rpmPackage, /test -x \/usr\/bin\/Folio-pty/);
+  assert.match(rpmSpec, /^%\{_bindir\}\/Folio$/m);
+  assert.match(rpmSpec, /%\{_bindir\}\/Folio-pty/);
 
   const windowsWorkflow = readFileSync(join(root, ".github/workflows/release-windows.yml"), "utf8");
   const windowsConpty = readFileSync(join(root, "release/windows/conpty.ps1"), "utf8");
@@ -798,7 +811,11 @@ test("all platform release workflows and packagers bundle plinth-pty helper", ()
   assert.match(windowsConpty, /win-x64\/native\/conpty\.dll/);
   assert.match(windowsConpty, /win-arm64\/native\/conpty\.dll/);
   for (const script of [windowsPackage, windowsNsi, windowsWxs, windowsVerify]) {
-    assert.match(script, /plinth-pty\.exe/);
+    assert.match(script, /Folio\.exe/);
+    assert.match(script, /Folio-pty\.exe/);
+    assert.match(script, /Folio\.ico/);
+    assert.match(script, /Folio-installation/);
+    assert.match(script, /bin[\\/]Folio\.cmd/);
     assert.match(script, /conpty\.dll/);
     assert.match(script, /OpenConsole\.exe/);
   }

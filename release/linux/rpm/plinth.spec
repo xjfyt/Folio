@@ -35,19 +35,20 @@ A native Rust editor with its own rendering engine, Git integration and terminal
 
 %install
 src=%{plinth_files}
-install -Dm755 "$src/plinth" "$src/plinth-pty" -t %{buildroot}%{_bindir}
+install -Dm755 "$src/plinth" %{buildroot}%{_bindir}/Folio
+install -Dm755 "$src/plinth-pty" %{buildroot}%{_bindir}/Folio-pty
 install -Dm644 "$src/plinth.desktop" "$src/plinth-url-handler.desktop" \
   -t %{buildroot}%{_datadir}/applications
-install -Dm644 "$src/plinth.png" %{buildroot}%{_datadir}/icons/hicolor/256x256/apps/plinth.png
-install -Dm755 "$src"/configure "$src"/plinth-open-*.desktop -t %{buildroot}%{_datadir}/plinth/file-manager
-install -Dm644 "$src"/plinth-open-*.nemo_action -t %{buildroot}%{_datadir}/plinth/file-manager
+install -Dm644 "$src/plinth.png" %{buildroot}%{_datadir}/icons/hicolor/256x256/apps/Folio.png
+sh "$src/install-templates.sh" "%{buildroot}%{_datadir}"
 install -Dm644 "$src/LICENSE" "$src/NOTICE" -t %{buildroot}%{_datadir}/licenses/plinth
 
 %files
-%{_bindir}/plinth
-%{_bindir}/plinth-pty
+%{_bindir}/Folio
+%{_bindir}/Folio-pty
 %{_datadir}/applications/plinth.desktop
 %{_datadir}/applications/plinth-url-handler.desktop
-%{_datadir}/icons/hicolor/256x256/apps/plinth.png
+%{_datadir}/icons/hicolor/256x256/apps/Folio.png
+%{_datadir}/Folio
 %{_datadir}/plinth
 %{_datadir}/licenses/plinth

@@ -104,7 +104,7 @@ jobs:
           for name in LICENSE NOTICE; do
             cmp "$name" "$workdir/squashfs-root/usr/share/doc/plinth/$name"
           done
-          node release/common/config.mjs --verify "$workdir/squashfs-root/usr/bin/plinth"
+          node release/common/config.mjs --verify "$workdir/squashfs-root/usr/bin/Folio"
           test -d "$workdir/squashfs-root/usr/lib"
           if find "$workdir/squashfs-root/usr/lib" -name 'libwayland*' -print -quit | grep -q .; then
             echo "::error::AppImage still bundles Wayland libraries"
@@ -115,8 +115,8 @@ jobs:
         run: |
           dpkg-deb --info target/"$TARGET"/release/bundle/deb/*.deb
           dpkg-deb --contents target/"$TARGET"/release/bundle/deb/*.deb | tee "$RUNNER_TEMP/deb-contents"
-          grep -q ./usr/bin/plinth-pty "$RUNNER_TEMP/deb-contents"
-          grep -q ./usr/bin/plinth "$RUNNER_TEMP/deb-contents"
+          grep -q ./usr/bin/Folio-pty "$RUNNER_TEMP/deb-contents"
+          grep -q ./usr/bin/Folio "$RUNNER_TEMP/deb-contents"
       - name: Stage release assets
         run: |
           node release/common/collect-assets.mjs --platform "$PLATFORM" \

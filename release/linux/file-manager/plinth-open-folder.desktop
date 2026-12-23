@@ -3,10 +3,10 @@
 [Desktop Entry]
 Type=Service
 MimeType=inode/directory;
-Actions=openInPlinth;
+Actions=openInFolio;
 
-[Desktop Action openInPlinth]
+[Desktop Action openInFolio]
 Name=Open in Folio
 Name[zh_CN]=在 Folio 中打开
-Icon=plinth
-Exec=plinth %F
+Icon=Folio
+Exec=Folio %F

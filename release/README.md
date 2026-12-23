@@ -1,4 +1,10 @@
-# Building and releasing Plinth
+# Building and releasing Folio
+
+The [Folio release workflow](../.github/workflows/folio-release.yml) builds the exact requested commit for [xjfyt/Folio](https://github.com/xjfyt/Folio/releases). Set the version in `VERSION`, update both changelogs and dispatch with `expected_sha`. Set `publish` to publish after all platform checks succeed. The workflow verifies 19 packages and generates `SHA256SUMS.txt`. It leaves the upstream signed feeds untouched.
+
+Cargo still builds the internal targets below. Packaging installs `Folio.exe` and `Folio-pty.exe` on Windows and `Folio` and `Folio-pty` on macOS and Linux. On macOS install the `Folio` command from General settings. Use the same architecture and installer type for upgrades.
+
+## Upstream signed release process (historical reference)
 
 The [Plinth repository](https://github.com/DEEIX-AI/plinth) hosts development and official releases. Check out the source commit linked from a release to rebuild it. Older editions carry their original licenses and some historic tags contain only a download page. Leave those tags, `release-stub` and the existing update feeds intact.
 
@@ -109,7 +115,7 @@ A push to the website's `main` triggers its separate Cloudflare deployment. Chec
 
 For a sync retry, dispatch **Sync website** on protected `main` with `release_tag` and the approved `expected_sha`. If only deployment failed, retry the website deployment for the synced commit. Leave the publisher alone.
 
-- For the latest stable release, verify the published checksums and run `node release/windows/scoop.mjs --version "$version" --checksums /path/to/SHA256SUMS`. The manifest requires both CPU architectures from 0.0.11 onward. Verify both hashes and the license for the exact version, then run `node release/windows/scoop.mjs --check`. Submit the updated [manifest](../bucket/plinth.json) through the normal contribution process.
+- For the latest stable release, verify the published checksums and run `node release/windows/scoop.mjs --version "$version" --checksums /path/to/SHA256SUMS.txt`. The manifest requires both CPU architectures from 0.0.11 onward. Verify both hashes and the license for the exact version, then run `node release/windows/scoop.mjs --check`. Submit the updated [manifest](../bucket/folio.json) through the normal contribution process.
 
 ## Writing performance
 
@@ -195,7 +201,7 @@ Plinth remains available in **Open With**. Users choose the default Markdown app
 - **Windows Setup** offers separate file and folder checkboxes. For silent installs, pass `/FILEMENU=1` or `/FOLDERMENU=1` before `/D=…`. Pass `0` to disable either choice. Omitted switches keep previous explicit choices. The old `/MARKDOWN` switch is retired. `/FILETYPES` still controls additional Open With listings.
 - **Windows MSI** offers the same choices in the feature tree. For example, `ADDLOCAL=Main,FileMenu` installs the app with only the file command. Use `FolderMenu` for folders and their backgrounds, and `REMOVE=FileMenu,FolderMenu` to disable both on an installed copy. The former `MarkdownAssociation` feature is retired. Both installers request bottom placement for enabled commands. Explorer controls final ordering.
 - **macOS** advertises Markdown, text and folders as alternate document types. Test dragging those items onto the Dock icon. Other data types may no longer be accepted there. The existing Finder service remains under **System Settings → Keyboard → Keyboard Shortcuts → Services**.
-- **Linux** deb, RPM and Arch packages include optional templates. Run `/usr/share/plinth/file-manager/configure enable dolphin files` as the desktop user. Choose `dolphin` or `nemo` and `files`, `folders` or `all`. Run `/usr/share/plinth/file-manager/configure disable dolphin all` before uninstalling to remove that user's Dolphin links. Otherwise the links become inactive and work again on reinstall. AppImage installs no menus.
+- **Linux** deb, RPM and Arch packages include optional templates. Run `/usr/share/Folio/file-manager/configure enable dolphin files` as the desktop user. Choose `dolphin` or `nemo` and `files`, `folders` or `all`. Run `/usr/share/Folio/file-manager/configure disable dolphin all` before uninstalling to remove that user's Dolphin links. Otherwise the links become inactive and work again on reinstall. AppImage installs no menus.
 
 ### Windows MSI migration ([#312](https://github.com/DEEIX-AI/plinth/issues/312))
 

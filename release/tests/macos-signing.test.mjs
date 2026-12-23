@@ -41,7 +41,7 @@ function fixture(t, arch = "arm64") {
   const pathEnv = [dir, dirname(process.execPath), "/usr/bin", "/bin"].join(":");
   const target = arch === "arm64" ? "aarch64-apple-darwin" : "x86_64-apple-darwin";
   const bundle = join(dir, "target", target, "release/bundle");
-  const app = join(bundle, "macos/plinth.app");
+  const app = join(bundle, "macos/Folio.app");
   const dmg = join(bundle, "dmg", `Plinth-${workspaceVersion(dir)}-macos-${arch}.dmg`);
   const framework = "Contents/Frameworks/Sparkle.framework";
   const xpc = join(framework, "Versions/B/XPCServices/Installer Helper.xpc");
@@ -59,8 +59,8 @@ function fixture(t, arch = "arm64") {
 
   function run(phase, extra = {}, expected = 0) {
     if (phase === "app") {
-      for (const file of [leaf, "Contents/MacOS/plinth", "Contents/Info.plist"]) {
-        const path = join(bundle, "plinth.app", file);
+      for (const file of [leaf, "Contents/MacOS/Folio", "Contents/MacOS/Folio-pty", "Contents/Info.plist"]) {
+        const path = join(bundle, "Folio.app", file);
         mkdirSync(dirname(path), { recursive: true });
         writeFileSync(path, "fixture");
       }
@@ -97,8 +97,9 @@ for (const profile of [false, true]) {
     const { dir, run, app, framework, xpc, leaf } = fixture(t, profile ? "x64" : "arm64");
     const calls = run("app", profile ? { APPLE_PROVISIONING_PROFILE: Buffer.from("profile").toString("base64") } : {});
     const signs = calls.filter(c => c[0] === "codesign");
-    assert.deepEqual(signs.slice(0, 2).map(c => c.at(-1)).sort(), [join(app, leaf), join(app, "Contents/MacOS/plinth")]);
-    assert.deepEqual(signs.slice(2).map(c => c.at(-1)), [join(app, xpc), join(app, framework), app]);
+    const binaries = [join(app, leaf), join(app, "Contents/MacOS/Folio"), join(app, "Contents/MacOS/Folio-pty")];
+    assert.deepEqual(signs.slice(0, binaries.length).map(c => c.at(-1)).sort(), binaries.sort());
+    assert.deepEqual(signs.slice(binaries.length).map(c => c.at(-1)), [join(app, xpc), join(app, framework), app]);
     for (const call of signs) {
       assert.equal(call[call.indexOf("--options") + 1], "runtime");
       assert.equal(call.includes("--entitlements"), profile && call.at(-1) === app);

@@ -9,7 +9,8 @@ fn folio_preserves_the_bundle_identity_and_disables_unconfigured_updates() {
         for (key, value) in [
             ("CFBundleName", "Folio"),
             ("CFBundleDisplayName", "Folio"),
-            ("CFBundleExecutable", "plinth"),
+            ("CFBundleExecutable", "Folio"),
+            ("CFBundleIconFile", "Folio"),
             ("CFBundleIdentifier", "io.github.loosand.plinth"),
         ] {
             assert!(plist.contains(&format!("<key>{key}</key>\n\t<string>{value}</string>")));

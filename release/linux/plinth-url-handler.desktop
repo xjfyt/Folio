@@ -1,8 +1,8 @@
 [Desktop Entry]
 Name=Folio
-Comment=Open plinth:// links in Folio
-Exec=plinth %u
-Icon=plinth
+Comment=Open document links in Folio
+Exec=Folio %u
+Icon=Folio
 Type=Application
 NoDisplay=true
 Terminal=false

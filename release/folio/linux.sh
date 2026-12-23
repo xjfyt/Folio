@@ -1,6 +1,5 @@
 #!/usr/bin/env bash
-# Native Folio packages for Ubuntu 24.04 runners. Keep the plinth executable,
-# package ID and desktop ID so existing shortcuts and document associations work.
+# Keep package and desktop IDs stable across upgrades while shipping Folio executables.
 set -euo pipefail
 root="$(cd "$(dirname "$0")/../.." && pwd -P)"
 cd "$root"
@@ -33,19 +32,19 @@ bash release/linux/baseline.sh cargo xtask icons "target/$target/release/bundle/
 bash release/linux/verify-baseline.sh "$release/plinth" "$release/plinth-pty"
 
 mkdir -p "$dist" "$work/$stem" "$work/files" "$work/rpm-root"
-install -m755 "$release/plinth" "$release/plinth-pty" -t "$work/$stem"
+install -m755 "$release/plinth" "$work/$stem/Folio"
+install -m755 "$release/plinth-pty" "$work/$stem/Folio-pty"
 install -m644 LICENSE NOTICE -t "$work/$stem"
-ln -s plinth "$work/$stem/Folio"
 tar -C "$work" -czf "$dist/$stem.tar.gz" "$stem"
 mkdir "$work/unpacked"
 tar -C "$work/unpacked" -xzf "$dist/$stem.tar.gz"
-for file in LICENSE NOTICE plinth plinth-pty; do
+for file in LICENSE NOTICE Folio Folio-pty; do
   cmp "$work/$stem/$file" "$work/unpacked/$stem/$file"
 done
-test "$("$work/unpacked/$stem/Folio" --version)" = "plinth $version"
+test "$("$work/unpacked/$stem/Folio" --version)" = "Folio $version"
 
 # Package using the shared Linux desktop entries, license files, dependencies
-# and file manager integration. Only the names of the downloads change.
+# and file manager integration.
 PLINTH_BUILD_DEB=true bash release/linux/package.sh "$target"
 install -m644 "$release/bundle/deb/Plinth-$version-$platform.deb" "$dist/$stem.deb"
 install -m755 "$release/bundle/appimage/Plinth-$version-$platform.AppImage" "$dist/$stem.AppImage"
@@ -55,7 +54,7 @@ dpkg-deb -x "$dist/$stem.deb" "$work/deb-root"
 (cd "$work" && "$dist/$stem.AppImage" --appimage-extract >/dev/null)
 test -d "$work/squashfs-root/usr/lib"
 test -z "$(find "$work/squashfs-root/usr/lib" -name 'libwayland*' -print -quit)"
-test "$("$work/squashfs-root/AppRun" --version)" = "plinth $version"
+test "$("$work/squashfs-root/AppRun" --version)" = "Folio $version"
 
 # rpmbuild on the native host uses the same spec without a second build VM.
 install -m755 "$release/plinth" "$release/plinth-pty" -t "$work/files"
@@ -70,8 +69,13 @@ test "$(rpm -qp --qf '%{ARCH}:%{VERSION}' "$dist/$stem.rpm")" = "$machine:$pkg_v
 for tree in deb-root rpm-root squashfs-root; do
   usr="$work/$tree/usr"
   grep -Fxq 'Name=Folio' "$usr/share/applications/plinth.desktop"
-  test -x "$usr/bin/plinth-pty"
-  test "$("$usr/bin/plinth" --version)" = "plinth $version"
+  grep -Fxq 'Exec=Folio %F' "$usr/share/applications/plinth.desktop"
+  grep -Fxq 'Icon=Folio' "$usr/share/applications/plinth.desktop"
+  test -f "$usr/share/icons/hicolor/256x256/apps/Folio.png"
+  test -x "$usr/bin/Folio-pty"
+  test ! -e "$usr/bin/plinth"
+  test ! -e "$usr/bin/plinth-pty"
+  test "$("$usr/bin/Folio" --version)" = "Folio $version"
   docs=doc
   if [[ "$tree" == rpm-root ]]; then docs=licenses; fi
   for file in LICENSE NOTICE; do cmp "$file" "$usr/share/$docs/plinth/$file"; done

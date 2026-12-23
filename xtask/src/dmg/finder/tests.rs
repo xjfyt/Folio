@@ -11,7 +11,7 @@ fn u32_at(bytes: &[u8], at: usize) -> u32 {
 #[test]
 fn ds_store_reads_back() {
     let records = vec![
-        Record::icon_at("plinth.app", (160, 176)),
+        Record::icon_at("Folio.app", (160, 176)),
         Record {
             name: ".".into(),
             code: *b"vSrn",
@@ -69,7 +69,7 @@ fn ds_store_reads_back() {
             (".", "icvl"),
             (".", "vSrn"),
             ("Applications", "Iloc"),
-            ("plinth.app", "Iloc")
+            ("Folio.app", "Iloc")
         ]
     );
 

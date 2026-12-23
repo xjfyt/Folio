@@ -2,6 +2,8 @@
 set -euo pipefail
 
 ROOT="$(cd "$(dirname "$0")/../.." && pwd)"
+OUT_NAME="${FOLIO_WASM_OUT_NAME:-plinth_web}"
+[[ "$OUT_NAME" == plinth_web || "$OUT_NAME" == folio_web ]] || exit 2
 OUT_DIR="${PLINTH_WASM_OUT_DIR:-$ROOT/target/wasm-dist}"
 
 usage() {
@@ -50,10 +52,17 @@ WASM_IN="${CARGO_TARGET_DIR:-$ROOT/target}/wasm32-unknown-unknown/release/plinth
 echo "==> Generating JS/TS bindings via wasm-bindgen..."
 wasm-bindgen \
   "$WASM_IN" \
+  --out-name "$OUT_NAME" \
   --target web \
   --out-dir "$OUT_DIR"
 
-WASM_OUT="$OUT_DIR/plinth_web_bg.wasm"
+if [[ "$OUT_NAME" == folio_web ]]; then
+  for ext in js d.ts; do
+    printf '\nexport { PlinthWasm as FolioWasm };\n' >> "$OUT_DIR/$OUT_NAME.$ext"
+  done
+fi
+
+WASM_OUT="$OUT_DIR/${OUT_NAME}_bg.wasm"
 if command -v wasm-opt >/dev/null 2>&1; then
   echo "==> Optimizing Wasm binary with wasm-opt -Os..."
   wasm-opt -Os --enable-bulk-memory --enable-nontrapping-float-to-int --enable-sign-ext "$WASM_OUT" -o "$WASM_OUT"
@@ -61,7 +70,7 @@ fi
 
 echo "==> Built Wasm assets in $OUT_DIR:"
 ls -lh \
-  "$OUT_DIR/plinth_web.js" \
-  "$OUT_DIR/plinth_web.d.ts" \
-  "$OUT_DIR/plinth_web_bg.wasm" \
-  "$OUT_DIR/plinth_web_bg.wasm.d.ts"
+  "$OUT_DIR/${OUT_NAME}.js" \
+  "$OUT_DIR/${OUT_NAME}.d.ts" \
+  "$OUT_DIR/${OUT_NAME}_bg.wasm" \
+  "$OUT_DIR/${OUT_NAME}_bg.wasm.d.ts"

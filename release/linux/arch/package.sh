@@ -65,8 +65,8 @@ docker run --rm --volume "$workdir:/work:ro" "$image" bash -euc '
   pacman -Syu --noconfirm
   pacman -U --noconfirm "/work/$1"
   test "$(pacman -Q plinth)" = "plinth $2-1"
-  test "$(plinth --version)" = "plinth $2"
-  test -x /usr/bin/plinth-pty
+  test "$(Folio --version)" = "Folio $2"
+  test -x /usr/bin/Folio-pty
   bash /work/verify-file-manager.sh /
 ' bash "$package" "$version"
 

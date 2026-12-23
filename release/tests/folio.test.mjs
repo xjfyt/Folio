@@ -4,7 +4,15 @@ import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "nod
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import test from "node:test";
+import { root } from "../common/version.mjs";
 import { collect, expectedPackages, verifyAssets } from "../folio/publish.mjs";
+
+test("Folio builds and validates its own WebAssembly bundle", () => {
+  const workflow = readFileSync(join(root, ".github/workflows/folio-release.yml"), "utf8");
+  assert.match(workflow, /FOLIO_WASM_OUT_NAME=folio_web bash release\/web\/build\.sh/);
+  assert.match(workflow, /new WebAssembly\.Module\(.*readFileSync\("folio_web_bg\.wasm"\)/);
+  assert.doesNotMatch(workflow, /plinth_web_bg\.wasm/);
+});
 
 test("Folio requires every desktop architecture and the web library", t => {
   const tmp = mkdtempSync(join(tmpdir(), "folio-release-"));

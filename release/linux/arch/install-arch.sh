@@ -25,11 +25,11 @@ include_line="Include = $repo_config"
 ((EUID == 0)) || fail '请使用 sudo bash install-arch.sh'
 machine=$(uname -m)
 [[ $machine == x86_64 || $machine == aarch64 ]] ||
-  fail 'Plinth 的 Arch 软件源当前支持 x86_64 和 aarch64'
+  fail 'Folio 的 Arch 软件源当前支持 x86_64 和 aarch64'
 . /etc/os-release
 arch_based ||
   fail '此安装脚本适用于 Arch Linux 及基于它的发行版（如 CachyOS、Omarchy、Arch Linux ARM）'
-[[ $expected_fingerprint =~ ^[0-9A-F]{40}$ ]] || fail '请从 Plinth 官网下载正式安装脚本'
+[[ $expected_fingerprint =~ ^[0-9A-F]{40}$ ]] || fail '请从 https://github.com/xjfyt/Folio 下载正式安装脚本'
 for command in curl gpg pacman pacman-key pacman-conf flock; do
   command -v "$command" >/dev/null || fail "缺少命令 $command"
 done
@@ -58,13 +58,13 @@ mkdir -m 0700 "$workdir/verify"
 verify_gpg=(gpg --no-options --homedir "$workdir/verify" --batch --no-auto-key-retrieve --no-auto-key-import)
 fingerprints=$("${verify_gpg[@]}" --with-colons --show-keys "$workdir/plinth-arch.asc" |
   awk -F: '$1 == "pub" {primary=1} $1 == "fpr" && primary {print $10; primary=0}')
-[[ $fingerprints == "$expected_fingerprint" ]] || fail 'Plinth 发布公钥指纹不符'
+[[ $fingerprints == "$expected_fingerprint" ]] || fail 'Folio 发布公钥指纹不符'
 "${verify_gpg[@]}" --import "$workdir/plinth-arch.asc"
 "${verify_gpg[@]}" --verify "$workdir/$repo.db.sig" "$workdir/$repo.db"
 
 # 从同一次配置检查到 pacman 完成，避免两个安装进程重复写入 Include。
 exec 9>/run/lock/$repo-install.lock
-flock -n 9 || fail '另一个 Plinth 安装进程正在运行'
+flock -n 9 || fail '另一个 Folio 安装进程正在运行'
 cat > "$workdir/repo.conf" <<EOF
 [$repo]
 SigLevel = Required TrustedOnly
