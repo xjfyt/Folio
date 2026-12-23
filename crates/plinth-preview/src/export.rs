@@ -3,6 +3,8 @@
 //! 本模块不依赖窗口或 GPU；字体排版与光栅化由调用方（如 `plinth-app`）完成，PDF 封装与
 //! 文本/HTML 转换均可直接在后台线程和单元测试中运行。
 
+#[cfg(not(target_arch = "wasm32"))]
+pub mod docx;
 pub mod html;
 pub mod markdown;
 pub mod pdf;

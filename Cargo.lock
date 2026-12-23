@@ -2467,6 +2467,7 @@ dependencies = [
  "roxmltree",
  "serde",
  "serde_json",
+ "sha2",
  "windows",
  "zeno",
  "zune-jpeg",
