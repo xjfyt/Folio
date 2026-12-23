@@ -1,3 +1,12 @@
+## 0.1.4 · 2026-12-23
+
+Save your documents and quit Folio before upgrading. Match your installed architecture and package type. On Windows, use `-setup.exe` for a per-user installation or `.msi` for all users. If an old taskbar pin stops working, pin Folio again from Start. Windows installers are unsigned. The macOS app is ad hoc signed without Apple notarization. This release does not use upstream automatic updates.
+
+### 🐛 Fixed
+
+- Desktop executables, terminal helpers, icons and commands now use the Folio name. Windows runs `Folio.exe` and `Folio-pty.exe`. Existing documents and settings stay in place.
+- Project, documentation and manual download links now point to Folio on GitHub. The Web integration bundle uses `folio_web.js` as its entry point.
+
 ## 0.1.3 · 2026-12-23
 
 Quit Folio before upgrading on Windows. Match your current architecture and package type. Use `-setup.exe` for a per-user installation or `.msi` for all users. The portable ZIP leaves file associations unchanged. Windows installers are unsigned. The macOS app is ad hoc signed without Apple notarization.
