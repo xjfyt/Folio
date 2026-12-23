@@ -17,7 +17,7 @@ function Get-CommandPath([string]$Kind) {
     $scope = if ($Kind -eq 'nsis') { 'User' } else { 'Machine' }
     @([Environment]::GetEnvironmentVariable('Path', $scope) -split ';' | ForEach-Object { $_.TrimEnd('\') })
 }
-# Only snapshot existing defaults. Never install a fake default handler on the runner.
+# Snapshot native registrations before installing. Controlled fixtures run separately.
 function Get-ExtensionDefault([string]$Type) {
     $key = Get-Item -LiteralPath "$classes\.$Type" -ErrorAction SilentlyContinue
     if ($key) { $key.GetValue('') }
@@ -25,24 +25,35 @@ function Get-ExtensionDefault([string]$Type) {
 function Get-SharedMarkdownTemplate {
     # Preserve existing templates, including a NullFile with an empty string.
     $key = Get-Item -LiteralPath "$classes\.md\ShellNew" -ErrorAction SilentlyContinue
-    if (-not $key) { return }
+    if (-not $key -or !$key.ValueCount) { return }
     $values = foreach ($name in ($key.GetValueNames() | Sort-Object)) {
         [ordered]@{ name = $name; kind = $key.GetValueKind($name); data = $key.GetValue($name, $null, 'DoNotExpandEnvironmentNames') }
     }
     ConvertTo-Json -Compress -Depth 4 -InputObject @($values)
 }
 function Assert-ShellIntegration([bool]$FileMenu, [bool]$FolderMenu) {
-    if ((Get-SharedMarkdownTemplate) -cne $sharedTemplate) { throw "${kind}: changed a shared Markdown template" }
-    $new = Get-Item -LiteralPath "$classes\.md\plinth.MD\ShellNew"
-    if ($new.GetValueKind('NullFile') -ne 'String' -or $new.GetValue('NullFile') -cne '') {
-        throw "${kind}: Explorer New must create an empty .md document"
+    if ($sharedTemplate -and (Get-SharedMarkdownTemplate) -cne $sharedTemplate) {
+        throw "${kind}: changed a shared Markdown template"
+    }
+    if (Test-Path -LiteralPath "$classes\.md\plinth.MD\ShellNew") {
+        throw "${kind}: obsolete nested Markdown template"
+    }
+    $merged = Get-Item -LiteralPath 'Registry::HKEY_CLASSES_ROOT\.md'
+    if (-not $merged.GetValue('')) { throw "${kind}: Explorer New needs a Markdown ProgID" }
+    if (-not $existingNew) {
+        $new = Get-Item -LiteralPath 'Registry::HKEY_CLASSES_ROOT\.md\ShellNew'
+        if ($new.GetValueKind('NullFile') -ne 'String' -or $new.GetValue('NullFile') -cne '') {
+            throw "${kind}: Explorer New must create an empty .md document"
+        }
     }
     if ((Get-Item -LiteralPath "$classes\plinth.MD").GetValue('') -cne 'Markdown 文档') {
         throw "${kind}: wrong name for a new Markdown document"
     }
     foreach ($type in @('md', 'markdown')) {
         $current = Get-ExtensionDefault $type
-        if ($current -ne $defaults[$type]) { throw "${kind}: default for .$type changed" }
+        if (($type -ne 'md' -or $defaults[$type]) -and $current -cne $defaults[$type]) {
+            throw "${kind}: default for .$type changed"
+        }
         $listed = Get-ItemProperty -LiteralPath "$classes\.$type\OpenWithProgids" -ErrorAction SilentlyContinue
         if ($null -eq $listed."plinth.$type") { throw "${kind}: Plinth absent from Open With for .$type" }
     }
@@ -96,6 +107,9 @@ foreach ($kind in @('nsis', 'msi')) {
     $associations = "$software\Plinth\plinth\Capabilities\FileAssociations"
     $defaults = @{}
     $sharedTemplate = Get-SharedMarkdownTemplate
+    $mergedKey = 'Registry::HKEY_CLASSES_ROOT\.md'
+    $existingNew = (Test-Path -LiteralPath "$mergedKey\ShellNew") -or
+        (Test-Path -Path "$mergedKey\*\ShellNew")
     foreach ($type in @('md', 'markdown')) {
         $defaults[$type] = Get-ExtensionDefault $type
     }

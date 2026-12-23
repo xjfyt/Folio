@@ -7,6 +7,7 @@ SetCompressor /SOLID lzma
 !include "LogicLib.nsh"
 !include "FileFunc.nsh"
 !include "Win\COM.nsh"
+!include "markdown-new.nsh"
 
 Name "Folio"
 OutFile "${OUT_FILE}"
@@ -147,7 +148,7 @@ LangString OpenFolderVerb ${LANG_SIMPCHINESE} "在 Folio 中打开"
   !insertmacro ${Action} CMD file
 !macroend
 
-; Markdown is always offered in Open With. Only the user chooses the default app.
+; Both extensions are offered in Open With. Only .md gets a New menu entry.
 !macro ForEachMarkdownType Action
   !insertmacro ${Action} MARKDOWN markdown
   !insertmacro ${Action} MD markdown
@@ -209,16 +210,93 @@ LangString OpenFolderVerb ${LANG_SIMPCHINESE} "在 Folio 中打开"
   !endif
 !macroend
 
-; On uninstall only, remove a legacy Plinth default if it still belongs to us.
+; Version 0.1.2 put a blank NullFile under the ProgID. Only migrate that exact
+; entry, leaving user-provided templates and any other values untouched.
+Function MigrateMarkdownNew
+  ReadRegStr $0 HKCU "Software\Microsoft\Windows\CurrentVersion\Uninstall\plinth" "DisplayVersion"
+  ${If} $0 == "0.1.2"
+    !insertmacro CheckBlankMarkdownNew HKCU "Software\Classes\.md\plinth.MD\ShellNew"
+    ${If} $0 == 1
+      ClearErrors
+      EnumRegValue $1 HKCU "Software\Classes\.md\plinth.MD\ShellNew" 1
+      ${If} ${Errors}
+        EnumRegKey $1 HKCU "Software\Classes\.md\plinth.MD\ShellNew" 0
+        ${If} $1 == ""
+          DeleteRegValue HKCU "Software\Classes\.md\plinth.MD\ShellNew" "NullFile"
+          DeleteRegKey /ifempty HKCU "Software\Classes\.md\plinth.MD\ShellNew"
+          DeleteRegKey /ifempty HKCU "Software\Classes\.md\plinth.MD"
+        ${EndIf}
+      ${EndIf}
+    ${EndIf}
+  ${EndIf}
+  ClearErrors
+FunctionEnd
+
+; Explorer needs an extension -> ProgID mapping for the New menu title even
+; when double-click already works via an explicit per-user choice.
+Function RegisterMarkdownNew
+  !insertmacro CheckMissingMarkdownDefault HKLM "Software\Classes\.md"
+  StrCpy $5 $2
+  !insertmacro CheckMissingMarkdownDefault HKCU "Software\Classes\.md"
+  ${If} $5 != 0
+  ${AndIf} $2 != 0
+    ; Never write Windows' protected choices. If present, ask the shell which
+    ; one is effective; newer Windows builds may keep both records.
+    ReadRegStr $0 HKCU "Software\Microsoft\Windows\CurrentVersion\Explorer\FileExts\.md\UserChoiceLatest\ProgId" "ProgId"
+    ReadRegStr $1 HKCU "Software\Microsoft\Windows\CurrentVersion\Explorer\FileExts\.md\UserChoice" "ProgId"
+    StrCpy $5 "plinth.MD"
+    ${If} $0 != ""
+    ${OrIf} $1 != ""
+      ; ASSOCSTR_PROGID. A missing file association may return "Unknown".
+      System::Call 'shlwapi::AssocQueryStringW(i 0, i 20, w ".md", p 0, w .r3, *i ${NSIS_MAX_STRLEN}) i.r4'
+      ${If} $4 == 0
+      ${AndIf} $3 != ""
+      ${AndIf} $3 != "Unknown"
+        StrCpy $5 $3
+      ${EndIf}
+    ${EndIf}
+    ClearErrors
+    WriteRegStr HKCU "Software\Classes\.md" "" "$5"
+    ${IfNot} ${Errors}
+    ${AndIf} $5 == "plinth.MD"
+      WriteRegDWORD HKCU "Software\Plinth\plinth" "OwnsMarkdownDefault" $2
+    ${EndIf}
+  ${EndIf}
+
+  ; Check the merged view before adding an entry to the current user's hive.
+  !insertmacro CheckMarkdownTemplates HKCR ".md"
+  ${If} $0 == 0
+    ClearErrors
+    WriteRegStr HKCU "Software\Classes\.md\ShellNew" "NullFile" ""
+    ${IfNot} ${Errors}
+      WriteRegDWORD HKCU "Software\Plinth\plinth" "OwnsMarkdownNew" 1
+    ${EndIf}
+  ${EndIf}
+  ClearErrors
+FunctionEnd
+
+Function un.RemoveMarkdownNew
+  ReadRegDWORD $0 HKCU "Software\Plinth\plinth" "OwnsMarkdownNew"
+  ${If} $0 == 1
+    !insertmacro CheckBlankMarkdownNew HKCU "Software\Classes\.md\ShellNew"
+    ${If} $0 == 1
+      DeleteRegValue HKCU "Software\Classes\.md\ShellNew" "NullFile"
+      DeleteRegKey /ifempty HKCU "Software\Classes\.md\ShellNew"
+    ${EndIf}
+  ${EndIf}
+  ReadRegDWORD $0 HKCU "Software\Plinth\plinth" "OwnsMarkdownDefault"
+  ReadRegStr $1 HKCU "Software\Classes\.md" ""
+  ${If} $1 == "plinth.MD"
+    ${If} $0 == 1
+      DeleteRegValue HKCU "Software\Classes\.md" ""
+    ${ElseIf} $0 == 2
+      WriteRegStr HKCU "Software\Classes\.md" "" ""
+    ${EndIf}
+  ${EndIf}
+  ClearErrors
+FunctionEnd
+
 !macro UnassociateMarkdownType Type Icon
-  !define /redef UNASSOC ${__COUNTER__}
-  ClearErrors
-  ReadRegStr $0 HKCU "Software\Classes\.${Type}" ""
-  IfErrors unassoc_default_done_${UNASSOC}
-  StrCmp $0 "plinth.${Type}" 0 unassoc_default_done_${UNASSOC}
-  DeleteRegValue HKCU "Software\Classes\.${Type}" ""
-  unassoc_default_done_${UNASSOC}:
-  ClearErrors
   !insertmacro UnlistFileType ${Type} ${Icon}
   DeleteRegValue HKCU "Software\Microsoft\Windows\CurrentVersion\Explorer\FileExts\.${Type}\OpenWithProgids" "plinth.${Type}"
   ClearErrors
@@ -355,6 +433,7 @@ Section "Folio" SEC_MAIN
   SetOutPath "$INSTDIR"
   !insertmacro UpdateUserPath "Add"
   WriteUninstaller "$INSTDIR\uninstall.exe"
+  Call MigrateMarkdownNew
   WriteRegStr HKCU "Software\Plinth\plinth" "InstallDir" "$INSTDIR"
   WriteRegStr HKCU "Software\Microsoft\Windows\CurrentVersion\Uninstall\plinth" "DisplayName" "Folio"
   WriteRegStr HKCU "Software\Microsoft\Windows\CurrentVersion\Uninstall\plinth" "InstallLocation" "$INSTDIR"
@@ -383,8 +462,7 @@ Section "Folio" SEC_MAIN
   WriteRegStr HKCU "Software\Plinth\plinth\Capabilities" "ApplicationIcon" "$INSTDIR\plinth.exe,0"
   !insertmacro ForEachFileType RegisterFileType
   !insertmacro ForEachMarkdownType ListFileType
-  ; Use the ProgID-specific form so other editors keep their .md\ShellNew templates.
-  WriteRegStr HKCU "Software\Classes\.md\plinth.MD\ShellNew" "NullFile" ""
+  Call RegisterMarkdownNew
   !insertmacro RegisterUrlScheme
   !insertmacro RegisterAppPath
   DeleteRegValue HKCU "Software\Plinth\plinth" "Markdown"
@@ -486,11 +564,9 @@ Section "Uninstall"
   RMDir "$INSTDIR\icons"
   RMDir "$INSTDIR"
   DeleteRegValue HKCU "Software\RegisteredApplications" "Plinth"
+  Call un.RemoveMarkdownNew
   DeleteRegKey HKCU "Software\Plinth\plinth"
   DeleteRegKey HKCU "Software\Microsoft\Windows\CurrentVersion\Uninstall\plinth"
-  DeleteRegValue HKCU "Software\Classes\.md\plinth.MD\ShellNew" "NullFile"
-  DeleteRegKey /ifempty HKCU "Software\Classes\.md\plinth.MD\ShellNew"
-  DeleteRegKey /ifempty HKCU "Software\Classes\.md\plinth.MD"
   !insertmacro ForEachMarkdownType UnassociateMarkdownType
   !insertmacro ForEachFileType UnregisterFileType
   !insertmacro ForEachRetiredFileType UnregisterFileType

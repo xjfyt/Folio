@@ -555,17 +555,25 @@ test("Plinth keeps an independent MSI family and only detects the shared legacy 
   );
 });
 
-test("Windows installers scope Explorer New to Folio's Markdown ProgID", () => {
+test("Windows installers register Explorer New directly on .md and respect existing choices", () => {
   const nsi = readFileSync(join(root, "release/windows/installer.nsi"), "utf8");
+  const helper = readFileSync(join(root, "release/windows/markdown-msi.nsi"), "utf8");
+  const shared = readFileSync(join(root, "release/windows/markdown-new.nsh"), "utf8");
   const wxs = readFileSync(join(root, "release/windows/installer.wxs"), "utf8");
-  const key = "Software\\Classes\\.md\\plinth.MD\\ShellNew";
-  assert.ok(nsi.includes('WriteRegStr HKCU "' + key + '" "NullFile" ""'));
-  assert.ok(nsi.includes('DeleteRegValue HKCU "' + key + '" "NullFile"'));
-  assert.ok(nsi.includes('DeleteRegKey /ifempty HKCU "' + key + '"'));
-  const candidates = wxs.match(/<Component Id="MarkdownCandidates"[^>]*>([\s\S]*?)<\/Component>/)?.[1];
-  assert.ok(candidates?.includes('Root="HKLM" Key="' + key + '" Name="NullFile"'));
-  for (const source of [nsi, wxs]) {
-    assert.doesNotMatch(source, /"Software\\Classes\\\.md\\ShellNew/i, "the shared template belongs to other editors");
+  assert.match(wxs, /Binary Id="MarkdownNew"[^>]+markdown-msi\.exe/);
+  assert.match(wxs, /BinaryKey="MarkdownNew" ExeCommand="\/register"/);
+  assert.match(wxs, /BinaryKey="MarkdownNew" ExeCommand="\/unregister"/);
+  assert.doesNotMatch(wxs, /<RegistryValue\b[^>]*Key="Software\\Classes\\\.md(?:\\[^"]*ShellNew)?"/i);
+  assert.match(shared, /EnumRegValue/);
+  for (const method of ["NullFile", "Data", "FileName", "Command"]) assert.ok(shared.includes('"' + method + '"'));
+  assert.match(nsi, /AssocQueryStringW/);
+  for (const [source, scope] of [[nsi, "HKCU"], [helper.replaceAll("${MD}", "Software\\Classes\\.md"), "HKLM"]]) {
+    assert.match(source, /!insertmacro CheckMissingMarkdownDefault/);
+    assert.match(source, /!insertmacro CheckMarkdownTemplates/);
+    assert.match(source, /!insertmacro CheckBlankMarkdownNew/);
+    assert.ok(source.includes('WriteRegStr ' + scope + ' "Software\\Classes\\.md\\ShellNew" "NullFile" ""'));
+    assert.doesNotMatch(source, /WriteRegStr .*\\\.md\\plinth\.MD\\ShellNew/i);
+    assert.doesNotMatch(source, /^\s*(?:WriteReg\w+|DeleteReg\w+).*\\UserChoice/im);
     assert.doesNotMatch(source, /"Software\\Classes\\\.markdown\\.*ShellNew/i, "offer only one Markdown entry");
   }
 });

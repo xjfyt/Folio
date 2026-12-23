@@ -72,10 +72,21 @@ jobs:
           path: .folio-previous
           sparse-checkout: release/windows
           persist-credentials: false
-      - name: Test Folio fresh installs and in-place upgrades from 0.1.0 and 0.1.1
+      - name: Check out the Folio 0.1.2 nested ShellNew installer sources
+        if: inputs.arch != 'arm64'
+        uses: actions/checkout@v6
+        with:
+          ref: 14a35fb09b9136c1c36c1662000f847f87911c58
+          path: .folio-previous-new
+          sparse-checkout: release/windows
+          persist-credentials: false
+      - name: Test Folio fresh installs and upgrades from 0.1.0 through 0.1.2
         if: inputs.arch != 'arm64'
         shell: pwsh
-        run: ./release/windows/verify-folio-upgrade.ps1 -PreviousSource .folio-previous/release/windows
+        run: >-
+          ./release/windows/verify-folio-upgrade.ps1
+          -PreviousSource .folio-previous/release/windows
+          -NestedSource .folio-previous-new/release/windows
       - name: Collect packages and checksums
         shell: pwsh
         run: |

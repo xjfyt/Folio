@@ -59,6 +59,9 @@ if ($env:WINDOWS_CERTIFICATE_THUMBPRINT) {
 }
 & $makensis @nsisArgs "$root/release/windows/installer.nsi"
 if ($LASTEXITCODE -ne 0) { throw "makensis failed with $LASTEXITCODE" }
+& $makensis /V2 /INPUTCHARSET UTF8 "/DOUT_FILE=$stage/markdown-msi.exe" "$PSScriptRoot/markdown-msi.nsi"
+if ($LASTEXITCODE -ne 0) { throw "Markdown registration helper compilation failed: $LASTEXITCODE" }
+& "$PSScriptRoot/sign.ps1" -Target $Target -FilePath "$stage/markdown-msi.exe"
 
 # WiX's license dialog consumes RTF; escape the plain-ASCII LICENSE file without a new dependency.
 $license = (Get-Content "$root/LICENSE" -Raw).Replace('\', '\\').Replace('{', '\{').Replace('}', '\}').Replace("`r", '').Replace("`n", '\par ')

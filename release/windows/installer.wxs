@@ -84,6 +84,20 @@
                       Name="File Types" Type="raw" Win64="yes"/>
     </Property>
     <Property Id="REINSTALLMODE" Value="amus"/>
+    <!-- RegLocator cannot distinguish an existing empty REG_SZ NullFile from a missing
+         value. Let an embedded helper check the machine view at commit time, after
+         old versions have been removed. No user paths or MSI properties are passed. -->
+    <Binary Id="MarkdownNew" SourceFile="$(var.Source)\markdown-msi.exe"/>
+    <CustomAction Id="RegisterMarkdownNew" BinaryKey="MarkdownNew" ExeCommand="/register"
+                  Execute="commit" Impersonate="no" Return="check"/>
+    <CustomAction Id="UnregisterMarkdownNew" BinaryKey="MarkdownNew" ExeCommand="/unregister"
+                  Execute="commit" Impersonate="no" Return="check"/>
+    <InstallExecuteSequence>
+      <Custom Action="RegisterMarkdownNew" Before="InstallFinalize">$MarkdownCandidates = 3</Custom>
+      <Custom Action="UnregisterMarkdownNew" Before="RegisterMarkdownNew">
+        $MarkdownCandidates = 2 AND NOT UPGRADINGPRODUCTCODE
+      </Custom>
+    </InstallExecuteSequence>
     <!-- Probe the local installation only. The package itself contains no Typora assets. -->
     <Property Id="TYPORA_ICON_FOUND" Secure="yes">
       <DirectorySearch Id="TyporaAssets" Path="[ProgramFiles64Folder]Typora\resources\assets" Depth="0">
@@ -213,12 +227,10 @@
             <RegistryValue Root="HKLM" Key="Software\Microsoft\Windows\CurrentVersion\App Paths\plinth.exe" Value="[#PlinthExe]" Type="string"/>
             <RegistryValue Root="HKLM" Key="Software\Microsoft\Windows\CurrentVersion\App Paths\plinth.exe" Name="Path" Value="[INSTALLFOLDER]" Type="string"/>
           </Component>
-          <!-- List Markdown candidates without writing the extension's default value. -->
+          <!-- The default and New template are shared with other editors. Keep them
+               out of the MSI Registry table so repairs cannot overwrite a later choice. -->
           <Component Id="MarkdownCandidates" Guid="*" Win64="yes">
             <RegistryValue Root="HKLM" Key="Software\Plinth\plinth\MSI" Name="Markdown Candidates" Type="integer" Value="1" KeyPath="yes"/>
-            <!-- Keep .md\ShellNew available for other editors. An undefined private
-                 property formats to an empty REG_SZ rather than a null MSI database field. -->
-            <RegistryValue Root="HKLM" Key="Software\Classes\.md\plinth.MD\ShellNew" Name="NullFile" Type="string" Value="[FolioEmptyString]"/>
             <?foreach Type in $(var.MarkdownTypes)?>
             <RegistryValue Root="HKLM" Key="Software\Classes\.$(var.Type)\OpenWithProgids" Name="plinth.$(var.Type)" Value="plinth" Type="string"/>
             <?endforeach?>
