@@ -74,7 +74,7 @@ fn copy_as_rich_text_populates_inline_html_clipboard() {
 }
 
 #[test]
-fn export_snapshot_runs_html_png_and_pdf_on_a_background_thread() {
+fn export_snapshot_runs_native_formats_on_a_background_thread() {
     use crate::app::export::run_export_job;
 
     let dir = temp_dir("off-thread-export");
@@ -90,6 +90,7 @@ fn export_snapshot_runs_html_png_and_pdf_on_a_background_thread() {
         (ExportFormat::Html, "out.html"),
         (ExportFormat::Png, "out.png"),
         (ExportFormat::Pdf, "out.pdf"),
+        (ExportFormat::Docx, "out.docx"),
     ] {
         let out = dir.join(name);
         let snapshot = app.export_snapshot(
@@ -114,4 +115,59 @@ fn export_snapshot_runs_html_png_and_pdf_on_a_background_thread() {
     assert!(app.tasks.exporting);
 
     let _ = std::fs::remove_dir_all(&dir);
+}
+
+#[test]
+fn word_export_embeds_draft_images_without_pandoc_and_protects_the_source() {
+    use crate::app::export::run_export_job;
+    let dir = temp_dir("word");
+    let mut app = blank_app(false);
+    app.new_file();
+    app.config.export_pandoc_path = Some(dir.join("absent").display().to_string());
+    assert!(Action::ExportDocx.available_in_build());
+    assert!(app.run_action(Action::ExportDocx));
+    assert_eq!(app.tasks.last_export_format, Some(ExportFormat::Docx));
+    let png = plinth_editor::paste::encode_png(40, 20, &[255; 40 * 20 * 4]).unwrap();
+    app.clipboard.copied_image = Some(png);
+    app.paste();
+    let image = app
+        .editor
+        .active()
+        .unwrap()
+        .text()
+        .rope()
+        .unwrap()
+        .to_string();
+    let source = format!(
+        "# 周报 & 计划\n\n**进度** 和 `代码`\n\n1. 检查\n2. 交付\n\n|事项|状态|\n|---|---|\n|文稿|完成|\n\n{image}\n"
+    );
+    let out = dir.join(ExportFormat::Docx.default_filename(None));
+    let snapshot = app.export_snapshot(
+        ExportFormat::Docx,
+        source.clone(),
+        None,
+        "周报".into(),
+        out.clone(),
+    );
+    run_export_job(snapshot).result.unwrap();
+    let parsed = plinth_preview::docx::load(&out).unwrap();
+    assert!(parsed.markdown.contains(r"周报 \& 计划"));
+    assert!(parsed.markdown.contains("文稿"));
+    assert_eq!(parsed.media.len(), 1);
+    if let Some(dest) = std::env::var_os("PLINTH_SNAPSHOT_DIR").filter(|d| !d.is_empty()) {
+        std::fs::copy(&out, PathBuf::from(dest).join("roundtrip.docx")).unwrap();
+    }
+
+    let note = dir.join("周报.md");
+    std::fs::write(&note, &source).unwrap();
+    let snapshot = app.export_snapshot(
+        ExportFormat::Docx,
+        source.clone(),
+        Some(note.clone()),
+        "周报".into(),
+        note.clone(),
+    );
+    assert!(run_export_job(snapshot).result.is_err());
+    assert_eq!(std::fs::read_to_string(&note).unwrap(), source);
+    let _ = std::fs::remove_dir_all(dir);
 }

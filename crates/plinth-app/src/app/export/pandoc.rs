@@ -1,4 +1,4 @@
-//! 外部 Pandoc 扩展导出器（`.docx` / `.epub` / `.tex` / `.rtf`）。
+//! 外部 Pandoc 扩展导出器（`.epub` / `.tex` / `.rtf`）。
 //!
 //! 仅通过 `Command::new` 直接拉起可执行文件并管道传入 Markdown 文本，绝不经过 Shell 解析。
 
@@ -12,7 +12,7 @@ use plinth_i18n::t;
 
 const PANDOC_TIMEOUT: Duration = Duration::from_secs(30);
 
-/// 使用本机 `pandoc` 将 `source` 转为指定目标格式（如 `docx`、`epub`、`latex`、`rtf`）写入 `target`。
+/// 使用本机 `pandoc` 将 `source` 转为指定目标格式（如 `epub`、`latex`、`rtf`）写入 `target`。
 pub(super) fn export_format(
     pandoc_format: &str,
     source: &str,

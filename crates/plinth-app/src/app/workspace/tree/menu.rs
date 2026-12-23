@@ -559,6 +559,7 @@ fn notebook_note_first_file_menu(
         Item(TreeExport(ExportFormat::Markdown), can_export),
         Item(TreeExport(ExportFormat::Html), can_export),
         Item(TreeExport(ExportFormat::Pdf), can_export),
+        Item(TreeExport(ExportFormat::Docx), can_export),
         Item(TreeExport(ExportFormat::Png), can_export),
     ];
     #[cfg(feature = "experimental-modules")]

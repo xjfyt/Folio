@@ -116,6 +116,7 @@ impl App {
             ),
             MenuEntry::Item(MenuCommand::DesktopAction(Action::ExportHtml), can_export),
             MenuEntry::Item(MenuCommand::DesktopAction(Action::ExportPdf), can_export),
+            MenuEntry::Item(MenuCommand::DesktopAction(Action::ExportDocx), can_export),
         ];
         let mut items = Vec::new();
         if !self.window.standalone_doc {

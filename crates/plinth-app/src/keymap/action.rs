@@ -67,7 +67,7 @@ pub enum Action {
     ExportImage,
     /// Export the active document as standard Markdown bundle.
     ExportMarkdown,
-    /// Export the active document as DOCX via Pandoc.
+    /// Export the active document as a Word document using the built-in exporter.
     ExportDocx,
     /// Export the active document as EPUB via Pandoc.
     ExportEpub,
@@ -470,7 +470,11 @@ impl Action {
             ExportHtml => t!("cmd-export-html"),
             ExportImage => t!("cmd-export-image"),
             ExportMarkdown => t!("cmd-export-markdown"),
-            ExportDocx => t!("cmd-export-docx"),
+            ExportDocx => {
+                // The pinned third-party language packs still label this as a Pandoc action.
+                let title = t!("cmd-export-docx");
+                title.strip_suffix(" (Pandoc)…").unwrap_or(title)
+            }
             ExportEpub => t!("cmd-export-epub"),
             ExportLatex => t!("cmd-export-latex"),
             ExportRtf => t!("cmd-export-rtf"),
@@ -986,7 +990,6 @@ impl Action {
                 | Action::ImportFeishu
                 | Action::ImportDocx
                 | Action::ImportMarkdownFolder
-                | Action::ExportDocx
                 | Action::ExportEpub
                 | Action::ExportLatex
                 | Action::ExportRtf

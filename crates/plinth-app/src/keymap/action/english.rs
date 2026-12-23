@@ -51,7 +51,7 @@ impl Action {
             ExportHtml => "Export as HTML",
             ExportImage => "Export as PNG Image",
             ExportMarkdown => "Export as Standard Markdown",
-            ExportDocx => "Export as DOCX (Pandoc)",
+            ExportDocx => "Export as Word (.docx)",
             ExportEpub => "Export as EPUB (Pandoc)",
             ExportLatex => "Export as LaTeX (Pandoc)",
             ExportRtf => "Export as RTF (Pandoc)",

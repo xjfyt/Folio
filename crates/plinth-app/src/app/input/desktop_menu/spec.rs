@@ -322,17 +322,13 @@ pub(crate) fn file_entries(include_close_window: bool) -> Vec<DesktopEntry> {
 
     let mut export_items = vec![
         ExportPdf.into(),
+        ExportDocx.into(),
         ExportHtml.into(),
         ExportImage.into(),
         ExportMarkdown.into(),
     ];
     #[cfg(feature = "experimental-modules")]
-    export_items.extend([
-        ExportDocx.into(),
-        ExportEpub.into(),
-        ExportLatex.into(),
-        ExportRtf.into(),
-    ]);
+    export_items.extend([ExportEpub.into(), ExportLatex.into(), ExportRtf.into()]);
     export_items.extend([
         Divider,
         ExportLastSettings.into(),

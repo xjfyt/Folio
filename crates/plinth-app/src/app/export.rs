@@ -46,7 +46,7 @@ pub enum ExportFormat {
     Png,
     /// 标准通用 Markdown 打包（含资源复制与 `[[WikiLink]]` 改写）。
     Markdown,
-    /// 经由外部 Pandoc 转换的 Word `.docx` 文档。
+    /// 直接生成的可编辑 Word `.docx` 文档。
     Docx,
     /// 经由外部 Pandoc 转换的 EPUB 电子书。
     Epub,
@@ -156,13 +156,7 @@ pub(in crate::app) fn run_export_job(snapshot: ExportSnapshot) -> ExportOutcome 
         ),
         ExportFormat::Png => raster::export_png(&snapshot),
         ExportFormat::Pdf => raster::export_pdf(&snapshot),
-        ExportFormat::Docx => pandoc::export_format(
-            "docx",
-            &snapshot.source,
-            snapshot.doc_path.as_deref(),
-            &target,
-            snapshot.pandoc_path.as_deref(),
-        ),
+        ExportFormat::Docx => export_docx(&snapshot),
         ExportFormat::Epub => pandoc::export_format(
             "epub",
             &snapshot.source,
@@ -470,8 +464,13 @@ impl App {
         ExportSnapshot {
             format,
             source,
+            // An untitled draft may only embed its own locally staged images.
+            workspace_root: if format == ExportFormat::Docx && doc_path.is_none() {
+                Self::draft_images_dir()
+            } else {
+                self.editor.root().map(Path::to_path_buf)
+            },
             doc_path,
-            workspace_root: self.editor.root().map(Path::to_path_buf),
             default_title,
             target,
             options: self.effective_export_options(),
@@ -768,6 +767,39 @@ impl App {
             None => DEFAULT_CODE_FONT_STACK.to_owned(),
         }
     }
+}
+
+#[cfg(not(target_arch = "wasm32"))]
+fn export_docx(snapshot: &ExportSnapshot) -> Result<(), String> {
+    let target = &snapshot.target;
+    let conflict = || t!("export-docx-conflict").to_owned();
+    let revision = || match plinth_backend::fs::symlink_metadata(target) {
+        Ok(meta) if meta.is_file() && !meta.cloud_placeholder => Ok(Some(meta)),
+        Err(e) if e.kind() == std::io::ErrorKind::NotFound => Ok(None),
+        _ => Err(conflict()),
+    };
+    let original = revision()?;
+    if let Some(source) = &snapshot.doc_path
+        && (source == target
+            || original.is_some()
+                && plinth_config::files::canonicalize(source).is_ok_and(|src| {
+                    plinth_config::files::canonicalize(target).is_ok_and(|dst| src == dst)
+                }))
+    {
+        return Err(conflict());
+    }
+    let bytes = plinth_preview::export::docx::render_docx_with_options(
+        &snapshot.source,
+        snapshot.doc_path.as_deref(),
+        snapshot.workspace_root.as_deref(),
+        snapshot.parse_options,
+    )
+    .map_err(|e| e.to_string())?;
+    let written = plinth_config::files::write_atomic_bytes_if(target, &bytes, || {
+        revision().is_ok_and(|current| current == original)
+    })
+    .map_err(|e| e.to_string())?;
+    written.then_some(()).ok_or_else(conflict)
 }
 
 #[cfg(not(target_arch = "wasm32"))]

@@ -177,17 +177,19 @@ fn tree_tools_created_order_dir_hover_actions_non_active_export_and_merge_notes(
 
     // 2. 右键非当前打开的笔记同样启用「导出 ▸」。
     let entries = app.tree_menu_entries(Some(&second));
-    let has_pdf_export = entries.iter().any(|entry| match entry {
-        crate::app::input::context_menu::MenuEntry::Submenu(_, _, items) => {
-            crate::app::input::context_menu::MenuEntry::offers(
-                items,
-                MenuCommand::TreeExport(ExportFormat::Pdf),
-            )
-        }
-        _ => false,
-    });
+    let has_export = |format| {
+        entries.iter().any(|entry| match entry {
+            crate::app::input::context_menu::MenuEntry::Submenu(_, _, items) => {
+                crate::app::input::context_menu::MenuEntry::offers(
+                    items,
+                    MenuCommand::TreeExport(format),
+                )
+            }
+            _ => false,
+        })
+    };
     assert!(
-        has_pdf_export,
+        has_export(ExportFormat::Pdf) && has_export(ExportFormat::Docx),
         "non-active note should offer Export submenu"
     );
 
