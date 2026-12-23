@@ -83,6 +83,8 @@
 
 登录 GitHub，从 [Folio 发布页](https://github.com/xjfyt/Folio/releases/latest) 选择系统和架构对应的包。Windows 提供中文 EXE、MSI 和便携 ZIP，macOS 提供 DMG 和 ZIP，Linux 提供 AppImage、DEB、RPM 和 tar.gz。Web ZIP 为开发者提供 WebAssembly 库。Windows 包未签名，macOS 采用临时签名且未经公证。可用 SHA256SUMS.txt 核对文件。
 
+Windows 安装版支持在桌面或文件夹空白处右键选择 **新建 → Markdown 文档**。若系统已有打开方式或新建模板，Folio 会保留它们，菜单名称和文件内容可能随原设置变化。没有关联时，安装程序会注册 Folio。Windows 若询问打开方式，请选择 Folio。
+
 升级前请保存文稿并退出 Folio。Windows 当前用户版使用 `-setup.exe`，所有用户版使用 `.msi`，两者分别升级。全新安装默认目录为 `Folio`，已有安装保留原目录。再次打开已经安装过的同一份 MSI 会进入维护模式。
 
 ### 从源码运行

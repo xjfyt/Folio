@@ -83,6 +83,8 @@ Run `cargo xtask bench 20 --record target/reference.jsonl` to measure startup, f
 
 Sign in to GitHub and choose your system and architecture on the [Folio release page](https://github.com/xjfyt/Folio/releases/latest). Windows offers EXE, MSI and portable ZIP packages. macOS offers DMG and ZIP files. Linux offers AppImage, DEB, RPM and tar.gz files. The web ZIP contains a WebAssembly library. Windows installers are unsigned and the macOS app is ad hoc signed without notarization. Use SHA256SUMS.txt to check the downloads.
 
+On Windows, right-click the desktop or a folder background and choose **New → Markdown Document**. The installer preserves existing handlers and templates, so the menu label and initial content may vary. It registers Folio for unassociated `.md` files. If Windows asks which app to use, select Folio.
+
 Save and quit Folio before upgrading. Use `-setup.exe` for per-user installations and `.msi` for all users. They upgrade separately. Fresh installs default to a `Folio` folder and upgrades retain the original location. Reopening the same installed MSI starts maintenance mode.
 
 ### Build from source

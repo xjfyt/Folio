@@ -1,3 +1,11 @@
+## 0.1.3 · 2026-12-23
+
+Quit Folio before upgrading on Windows. Match your current architecture and package type. Use `-setup.exe` for a per-user installation or `.msi` for all users. The portable ZIP leaves file associations unchanged. Windows installers are unsigned. The macOS app is ad hoc signed without Apple notarization.
+
+### 🐛 Fixed
+
+- Restored Markdown creation in the modern and classic Windows New menus on the desktop and in folders. Installers register Folio for unassociated `.md` files and preserve existing default apps and templates.
+
 ## 0.1.2 · 2026-12-23
 
 Save your work and quit Folio before upgrading. Match the installed architecture and package type. On Windows, use `-setup.exe` for a per-user installation and `.msi` for all users. Upgrade existing side-by-side installations separately. Windows installers are unsigned. The macOS app is ad hoc signed without Apple notarization. The Web ZIP is a library for integration. This release does not use upstream automatic updates.
