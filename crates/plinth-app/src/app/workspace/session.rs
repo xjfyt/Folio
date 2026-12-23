@@ -609,7 +609,7 @@ impl App {
         let (state, result) = State::update(&path, change);
         self.state = state;
         if let Err(e) = result {
-            eprintln!("plinth: 无法记下最近打开的目录：{e}");
+            eprintln!("Folio: 无法记下最近打开的目录：{e}");
         }
         self.sync_system_recents();
     }

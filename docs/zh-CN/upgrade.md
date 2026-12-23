@@ -1,6 +1,10 @@
-# Plinth 旧版升级与更新签名
+# 升级 Folio
 
-## 用户如何升级
+保存文稿并退出 Folio。从 [Folio 发布页](https://github.com/xjfyt/Folio/releases/latest) 选择与原架构和安装方式一致的包，用同一版本的 `SHA256SUMS.txt` 核对。Windows 当前用户版使用 `-setup.exe`，所有用户版使用 `.msi`。便携版请解压到新目录，备份并保留原有 `data`。重新启动后在「设置 → 关于」确认版本，检查文稿与偏好设置。
+
+## 上游历史签名记录
+
+下文记录 Plinth 的签名迁移。Folio 采用 GitHub 手动下载，未启用这些更新源。
 
 从 0.1.0 正式版起，新安装包只内置 C 作为更新公钥。已安装的旧版仍然只信任各自的密钥。旧版用户在应用内点击「检查更新」也无法切换密钥。请手动安装一次 C 版，之后可在应用内检查更新。
 
@@ -11,8 +15,6 @@
 | 0.1.0-beta.4–7 | B（`current`） | 手动覆盖安装一次，保留原有配置和工作区 |
 | 0.1.0-beta.1 | 未确认 | 只有历史标签，缺少可验证的签名样本，使用手动安装 |
 | 0.1.0 及后续新版本 | C（`unified`） | 只接受 C 签名的更新清单和安装包 |
-
-**手动安装**　先保存文档、退出所有 Plinth 窗口。从[公开发布页](https://github.com/DEEIX-AI/plinth/releases)选择已发布的目标版本，按原有架构和安装方式下载。核对同一版本的 SHA256SUMS 后再安装。保留原有文档、配置和工作区，不要删除用户数据。重启后核对版本、最近工作区、草稿和首选项。
 
 - macOS 用户将新版应用覆盖到原位置。已核验的 0.0.11 与 beta.7 Apple 芯片版均采用临时签名。Sparkle 在解压前验签模式下轮换密钥需要连续的 Developer ID 签名和已公证、附票的磁盘映像。两组均不提供直接自动换钥的 DMG。保留 `SURequireSignedFeed` 和 `SUVerifyUpdateBeforeExtraction`，参见 [Sparkle 的轮换要求](https://sparkle-project.org/documentation/#rotating-signing-keys)。
 - Windows 用户沿用 MSI、NSIS 或便携版。便携版保留原有数据目录。Linux AppImage 用户退出应用后替换原路径的文件并检查执行权限。系统包管理器用户沿用原方式。

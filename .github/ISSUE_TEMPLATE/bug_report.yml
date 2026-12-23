@@ -1,5 +1,5 @@
 name: Bug report
-description: Report a reproducible defect in Plinth.
+description: Report a reproducible defect in Folio.
 title: "[Bug]: "
 labels:
   - bug
@@ -7,12 +7,12 @@ body:
   - type: markdown
     attributes:
       value: |
-        Thanks for reporting a bug. Report vulnerabilities through our [private security channel](https://github.com/DEEIX-AI/plinth/security/policy).
+        Thanks for reporting a bug. Report vulnerabilities through our [private security channel](https://github.com/xjfyt/Folio/security/policy).
   - type: dropdown
     id: area
     attributes:
       label: Area
-      description: The part of Plinth where the problem appears.
+      description: The part of Folio where the problem appears.
       options:
         - Markdown / Live preview
         - Editor
@@ -56,7 +56,7 @@ body:
     id: version
     attributes:
       label: Version
-      description: Shown in Settings → About, or by running `plinth --version`.
+      description: Shown in Settings → About, or by running `Folio --version`.
       placeholder: "0.1.0"
     validations:
       required: true
@@ -64,7 +64,7 @@ body:
     id: package
     attributes:
       label: Package
-      description: How Plinth was installed. Needed for install and update problems.
+      description: How Folio was installed. Needed for install and update problems.
       options:
         - macOS disk image
         - Linux AppImage

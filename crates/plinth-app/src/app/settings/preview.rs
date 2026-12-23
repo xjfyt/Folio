@@ -866,7 +866,7 @@ mod tests {
         assert_eq!(tab.last().unwrap().text, "**Hello** world");
         assert_eq!(
             script(Setting::AutoSpaceCjk).last().unwrap().text,
-            "我用 Plinth 写作"
+            "我用 Folio 写作"
         );
         assert_eq!(script(Setting::CjkShortcuts)[1].text, "# ");
     }

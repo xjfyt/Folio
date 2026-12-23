@@ -6,7 +6,7 @@
 
 ## 报告问题
 
-先搜索[已有 Issue](https://github.com/DEEIX-AI/plinth/issues)。如果同一问题已有人反馈，可以补充能揭示新条件的样本。新问题可以选择[缺陷](https://github.com/DEEIX-AI/plinth/issues/new?template=bug_report.yml)、[文档](https://github.com/DEEIX-AI/plinth/issues/new?template=documentation.yml)或[功能建议](https://github.com/DEEIX-AI/plinth/issues/new?template=feature_request.yml)模板。安全问题按[安全说明](../../.github/SECURITY.md)私下联系维护者。
+先搜索[已有 Issue](https://github.com/xjfyt/Folio/issues)。如果同一问题已有人反馈，可以补充能揭示新条件的样本。新问题可以选择[缺陷](https://github.com/xjfyt/Folio/issues/new?template=bug_report.yml)、[文档](https://github.com/xjfyt/Folio/issues/new?template=documentation.yml)或[功能建议](https://github.com/xjfyt/Folio/issues/new?template=feature_request.yml)模板。安全问题按[安全说明](../../.github/SECURITY.md)私下联系维护者。
 
 请带上 Plinth 版本、操作系统和使用的视图。涉及输入时，补充输入法、换行格式和选区方向。尽量用临时目录和虚构内容复现，避免上传个人笔记。
 
@@ -31,7 +31,7 @@
 | 产品代码与测试素材 | 样本放在所属 crate 的 `testdata/` 下。其他 crate 也会读取的样本按下文登记。 |
 | 主题、插件和品牌 | 在[扩展仓库](https://github.com/DEEIX-AI/plinth-extensions)维护示例与开发指南。主仓库保留 [Schema](../schemas)和[品牌素材](../../.github/assets/brand)。 |
 | 开发工具 | 日常使用 `cargo xtask`。CI 在编译 Rust 前也可以直接调用[辅助脚本](../../xtask/scripts)。 |
-| 打包与分发 | 参见[发布手册](../../release/README.md)、[发布测试](../../release/tests)和 [Scoop 清单](../../bucket/plinth.json)。 |
+| 打包与分发 | 参见[发布手册](../../release/README.md)、[发布测试](../../release/tests)和 [Scoop 清单](../../bucket/folio.json)。 |
 
 ### 源码索引
 

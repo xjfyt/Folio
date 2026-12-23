@@ -1,4 +1,4 @@
-//! plinth 桌面程序的实现：读取配置和状态，打开指定文件或新建 Markdown 文稿，创建窗口和事件循环。
+//! Folio 桌面程序的实现：读取配置和状态，打开指定文件或新建 Markdown 文稿，创建窗口和事件循环。
 //!
 //! 入口是 [`run`]，由可执行文件 `plinth` 调用。`app` 模块放 `App` 的状态与各项功能，`view` 绘制并把
 //! 几何交给 `layout`，`keymap`、`theme`、`icons` 给出快捷键、配色和尺寸，`field` 是单行输入框，
@@ -71,9 +71,9 @@ use app::App;
 use bench::Bench;
 use plinth::{Envelope, Plinth};
 
-/// 运行 plinth：打开指定文件或新建 Markdown 文稿，创建窗口并运行事件循环，直到全部窗口关闭。
+/// 运行 Folio：打开指定文件或新建 Markdown 文稿，创建窗口并运行事件循环，直到全部窗口关闭。
 ///
-/// 无需窗口的情形（输出用法或版本、把目标交给已在运行的 plinth、参数有误）直接返回或退出进程。
+/// 无需窗口的情形（输出用法或版本、把目标交给已在运行的 Folio、参数有误）直接返回或退出进程。
 pub fn run() {
     shell_command::enter_real_path();
     crash::install();
@@ -94,7 +94,7 @@ pub fn run() {
         return;
     }
     if args.version {
-        println!("plinth {}", plinth_version::VERSION);
+        println!("Folio {}", plinth_version::VERSION);
         return;
     }
 
@@ -114,7 +114,7 @@ pub fn run() {
     set_locale(config.language.unwrap_or_default().resolve());
     problems.extend(keymap::install_from(&config));
     for problem in &problems {
-        eprintln!("plinth: {problem}");
+        eprintln!("Folio: {problem}");
     }
 
     // 非 UTF-8 文件按内容推测编码；内容很短、特征不足时参考用户的语言（简体中文倾向 GBK）。
@@ -133,7 +133,7 @@ pub fn run() {
         .then(plinth_config::files::backups_dir)
         .flatten();
 
-    // 已经有 plinth 在运行：交给它打开并切到前台，本进程不再启动。
+    // 已经有 Folio 在运行：交给它打开并切到前台，本进程不再启动。
     // 临时打开（`--wait`、`-`）要等标签关闭或读标准输入，总是自己打开；测量时、指定了
     // `--new-instance` 时也不交出去。
     // 读不了的目标现在就报告：之后可能交给其他进程，错误不再回到这个终端。
@@ -169,7 +169,7 @@ pub fn run() {
         Ok(event_loop) => event_loop,
         Err(e) => {
             eprintln!(
-                "plinth: {}",
+                "Folio: {}",
                 plinth_i18n::t!("cmd-cli-event-loop-failed", error = e.to_string())
             );
             std::process::exit(1);
@@ -198,7 +198,7 @@ pub fn run() {
     #[cfg(not(target_os = "macos"))]
     open(&mut plinth, args);
     if let Err(e) = event_loop.run_app(&mut plinth) {
-        eprintln!("plinth: {e}");
+        eprintln!("Folio: {e}");
         std::process::exit(1);
     }
     #[cfg(all(not(target_os = "macos"), not(target_arch = "wasm32")))]
@@ -226,13 +226,13 @@ fn open_initial_window(
     let (problems, restored) =
         open_launch_targets(&mut editor, &args, &config, &state, backup_root.as_deref());
     for problem in problems {
-        eprintln!("plinth: {problem}");
+        eprintln!("Folio: {problem}");
     }
     // `--wait` 给的全是打不开的目标（例如目录）时没有标签可等，窗口在命令行目标处理完之后
-    // 不会自行退出，调用 plinth 的程序（如 `git`）会一直等待。此时直接以失败状态退出。
+    // 不会自行退出，调用 Folio 的程序（如 `git`）会一直等待。此时直接以失败状态退出。
     if args.wait && !args.stdin && editor.documents.is_empty() {
         eprintln!(
-            "plinth: {}",
+            "Folio: {}",
             plinth_i18n::t!("cmd-cli-wait-needs-openable-file")
         );
         std::process::exit(1);
@@ -284,7 +284,7 @@ fn open_initial_window(
     }
 
     plinth.add(key, app);
-    // 指定了 `--new-instance` 的进程不接收之后启动的 plinth 交来的目录和文件，这些仍交给原来
+    // 指定了 `--new-instance` 的进程不接收之后启动的 Folio 交来的目录和文件，这些仍交给原来
     // 运行着的 plinth。
     if !args.new_instance {
         plinth.listen_for_launches();

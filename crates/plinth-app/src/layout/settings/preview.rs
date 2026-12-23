@@ -45,7 +45,7 @@ impl Setting {
             Self::Motion(effect) => Motion(Some(effect)),
             Self::MarkdownAutoPair => keys("A ", "*quiet* day", 390),
             Self::MarkdownTabEscape => keys("**Hello**", "\t world", 760),
-            Self::AutoSpaceCjk => keys("我用", "Plinth写作", 450),
+            Self::AutoSpaceCjk => keys("我用", "Folio写作", 450),
             Self::CjkShortcuts => keys("＃", t!("settings-demo-heading-word"), 710),
             Self::MarkdownSmartQuotes => keys("Say ", "\"hello\"", 490),
             Self::MarkdownSmartDashes => keys("Wait", "---what?", 530),

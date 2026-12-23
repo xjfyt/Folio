@@ -63,7 +63,7 @@ impl GithubApiStore {
                 "Accept".to_owned(),
                 "application/vnd.github+json".to_owned(),
             ),
-            ("User-Agent".to_owned(), "Plinth".to_owned()),
+            ("User-Agent".to_owned(), "Folio".to_owned()),
             ("X-GitHub-Api-Version".to_owned(), "2022-11-28".to_owned()),
         ]
     }

@@ -570,7 +570,7 @@ impl App {
                 .unwrap_or("Untitled")
                 .to_owned();
             let target = std::env::temp_dir().join(format!(
-                "plinth-print-{}-{}.pdf",
+                "Folio-print-{}-{}.pdf",
                 std::process::id(),
                 doc.id.0
             ));

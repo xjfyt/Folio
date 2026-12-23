@@ -146,7 +146,7 @@ impl ApplicationHandler<UserEvent> for App {
             let window = match event_loop.create_window(attributes) {
                 Ok(window) => Arc::new(window),
                 Err(e) => {
-                    eprintln!("plinth: 无法创建窗口：{e}");
+                    eprintln!("Folio: 无法创建窗口：{e}");
                     self.give_up_window(event_loop);
                     return;
                 }
@@ -267,7 +267,7 @@ impl ApplicationHandler<UserEvent> for App {
             let renderer = match renderer {
                 Ok(renderer) => renderer,
                 Err(e) => {
-                    eprintln!("plinth: 无法初始化渲染：{e}");
+                    eprintln!("Folio: 无法初始化渲染：{e}");
                     self.give_up_window(event_loop);
                     return;
                 }
@@ -333,7 +333,7 @@ impl ApplicationHandler<UserEvent> for App {
                     }
                     None => plinth_i18n::t!("workspace-font-missing", fonts = fonts),
                 };
-                eprintln!("plinth: {message}");
+                eprintln!("Folio: {message}");
                 self.notify(NoticeKind::Warning, message);
             }
 

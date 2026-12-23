@@ -3,6 +3,15 @@
 use super::*;
 
 #[test]
+fn bundled_history_only_links_to_folio_releases() {
+    for locale in [Locale::ZhCn, Locale::EnUs] {
+        let notes = load(locale, &Scope::All, "").unwrap();
+        assert!(notes.contains("## 0.1.1 · "));
+        assert!(!notes.contains("DEEIX-AI/plinth/releases"));
+    }
+}
+
+#[test]
 fn images_and_html_are_made_inert_outside_code() {
     let made = |text: &str| inert(text);
     assert_eq!(

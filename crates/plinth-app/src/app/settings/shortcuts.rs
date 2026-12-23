@@ -106,12 +106,12 @@ impl App {
         if let Some(layer) = self.active_extension_keymap_layer() {
             let (custom, problems) = Custom::from_config(&self.config.shortcuts);
             for problem in problems {
-                eprintln!("plinth: {problem}");
+                eprintln!("Folio: {problem}");
             }
             keymap::install_with_layer(Some(&layer), &custom);
         } else {
             for problem in keymap::install_from(&self.config) {
-                eprintln!("plinth: {problem}");
+                eprintln!("Folio: {problem}");
             }
         }
         self.keymap_changed();

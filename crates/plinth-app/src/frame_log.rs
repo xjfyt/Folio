@@ -304,7 +304,7 @@ impl FrameLog {
         let mut out = String::new();
         let _ = writeln!(
             out,
-            "plinth diagnostics (local-only, no document content)\n\
+            "Folio diagnostics (local-only, no document content)\n\
              frames={} slow_frames={} slow_phases=parse:{},layout:{},draw:{},present:{} \
              skipped_frames={} reclaimed_surfaces={}",
             self.total_frames,
@@ -431,7 +431,7 @@ impl FrameLog {
         };
         let (queries, query_time) = self.queries.take();
         eprintln!(
-            "plinth frame-log: frames={} draw_p50_ms={:.2} draw_p95_ms={:.2} draw_max_ms={:.2} \
+            "Folio frame-log: frames={} draw_p50_ms={:.2} draw_p95_ms={:.2} draw_max_ms={:.2} \
              parse_p95_ms={:.2} layout_p95_ms={:.2} paint_p95_ms={:.2} present_p95_ms={:.2} \
              slow_frames={} slow_phases=parse:{},layout:{},draw:{},present:{} \
              refresh_ms={:.2} size={}x{} pointer_moves={} \

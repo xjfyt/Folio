@@ -6,7 +6,7 @@ Plinth is a Markdown editor. Some of its most useful regression tests start as t
 
 ## Report a problem
 
-Search [existing issues](https://github.com/DEEIX-AI/plinth/issues) first. If you find the same problem, add the smallest example that shows something new. Otherwise choose a [bug](https://github.com/DEEIX-AI/plinth/issues/new?template=bug_report.yml), [documentation](https://github.com/DEEIX-AI/plinth/issues/new?template=documentation.yml) or [feature](https://github.com/DEEIX-AI/plinth/issues/new?template=feature_request.yml) form. Follow [SECURITY.md](SECURITY.md) for private reports.
+Search [existing issues](https://github.com/xjfyt/Folio/issues) first. If you find the same problem, add the smallest example that shows something new. Otherwise choose a [bug](https://github.com/xjfyt/Folio/issues/new?template=bug_report.yml), [documentation](https://github.com/xjfyt/Folio/issues/new?template=documentation.yml) or [feature](https://github.com/xjfyt/Folio/issues/new?template=feature_request.yml) form. Follow [SECURITY.md](SECURITY.md) for private reports.
 
 Include the Plinth version, OS and editor view. Replace personal notes with a small test folder. For text input, mention the input method, line endings and selection direction if they matter.
 
@@ -31,7 +31,7 @@ For a new feature or substantial interaction change, open an issue and discuss t
 | Product code and test data | Put fixtures in the owning crate’s `testdata/` directory. Register readers in other crates as described below. |
 | Themes, plugins and branding | Maintain examples and author guides in [plinth-extensions](https://github.com/DEEIX-AI/plinth-extensions). See [schemas](../docs/schemas) and [brand assets](assets/brand). |
 | Development commands | Use `cargo xtask`. [Helper scripts](../xtask/scripts) also run directly in CI before Rust is built. |
-| Packaging and distribution | [Release guide](../release/README.md), [release tests](../release/tests) and [Scoop manifest](../bucket/plinth.json). |
+| Packaging and distribution | [Release guide](../release/README.md), [release tests](../release/tests) and [Scoop manifest](../bucket/folio.json). |
 
 ### Source map
 

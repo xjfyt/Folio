@@ -1,15 +1,16 @@
-Plinth
+Folio
+Based on Plinth (https://github.com/DEEIX-AI/plinth)
 Copyright 2026 Loosand and Plinth contributors
 
-This edition of Plinth is free software. You may redistribute it and/or
+This edition of Folio is free software. You may redistribute it and/or
 modify it under the terms of the GNU General Public License as published
 by the Free Software Foundation, either version 3 of the License, or
 (at your option) any later version (GPL-3.0-or-later).
 
-Plinth is distributed without any warranty, including the implied
+Folio is distributed without any warranty, including the implied
 warranties of merchantability or fitness for a particular purpose.
 See LICENSE for the full terms. Source code and build scripts for each
-new release are linked from https://github.com/DEEIX-AI/plinth/releases.
+new release are linked from https://github.com/xjfyt/Folio/releases.
 
 Previous distributions retain their original terms. In particular, the
 v0.0.8 source remains available under Apache-2.0. The original notices

@@ -6,9 +6,9 @@ use super::*;
 fn applications_folders_include_the_user_one_and_subfolders() {
     let home = Path::new("/Users/me");
     for inside in [
-        "/Applications/plinth.app",
-        "/Applications/Utilities/plinth.app",
-        "/Users/me/Applications/plinth.app",
+        "/Applications/Folio.app",
+        "/Applications/Utilities/Folio.app",
+        "/Users/me/Applications/Folio.app",
     ] {
         assert!(
             inside_applications(Path::new(inside), Some(home)),
@@ -16,10 +16,10 @@ fn applications_folders_include_the_user_one_and_subfolders() {
         );
     }
     for outside in [
-        "/Users/me/Downloads/plinth.app",
-        "/Volumes/plinth/plinth.app",
-        "/ApplicationsOld/plinth.app",
-        "/Users/other/Applications/plinth.app",
+        "/Users/me/Downloads/Folio.app",
+        "/Volumes/Folio/Folio.app",
+        "/ApplicationsOld/Folio.app",
+        "/Users/other/Applications/Folio.app",
     ] {
         assert!(
             !inside_applications(Path::new(outside), Some(home)),

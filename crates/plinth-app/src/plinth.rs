@@ -1213,7 +1213,7 @@ impl Plinth {
                 .collect();
         });
         if let Err(e) = result {
-            eprintln!("plinth: 无法记下开着的窗口：{e}");
+            eprintln!("Folio: 无法记下开着的窗口：{e}");
         }
     }
 

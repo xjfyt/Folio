@@ -11,7 +11,7 @@ use plinth_i18n::Locale;
 mod tests;
 
 /// GitHub 上的完整发行记录与安装包。
-pub(crate) const RELEASES: &str = "https://github.com/DEEIX-AI/plinth/releases";
+pub(crate) const RELEASES: &str = concat!(env!("CARGO_PKG_REPOSITORY"), "/releases");
 
 /// 更新日志的长度上限（字节），1 MiB。
 ///
@@ -35,7 +35,9 @@ pub(crate) fn load(locale: Locale, scope: &Scope, missing: &str) -> Option<Strin
         Locale::ZhCn => include_str!("../../../docs/changelog/zh-CN.md"),
         Locale::EnUs => include_str!("../../../docs/changelog/en.md"),
     };
-    select(text, scope, plinth_version::VERSION, missing)
+    // Folio's first release is 0.1.1. Keep earlier downloads in the source archive only.
+    let folio = text.split("\n## 0.1.0 · ").next().unwrap_or(text);
+    select(folio, scope, plinth_version::VERSION, missing)
 }
 
 /// 返回更新日志 `text` 中 `scope` 范围内各版的 Markdown，`current` 是当前版本。

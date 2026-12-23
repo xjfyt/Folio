@@ -70,6 +70,26 @@ pub fn set_locale(locale: Locale) {
     LOCALE_REV.fetch_add(1, Ordering::AcqRel);
 }
 
+fn folio_literals(text: &str) -> String {
+    let mut result = String::with_capacity(text.len());
+    let mut command = false;
+    for line in text.split_inclusive('\n') {
+        if !line.starts_with(char::is_whitespace) {
+            command = line.starts_with("cmd-cli-") && !line.starts_with("cmd-cli-bad-link")
+                || line.contains("shell-command");
+        }
+        let line = line
+            .replace("Plinth", "Folio")
+            .replace("scoop update plinth", "scoop update folio");
+        if command {
+            result.push_str(&line.replace("plinth", "Folio"));
+        } else {
+            result.push_str(&line);
+        }
+    }
+    result
+}
+
 /// 启用外部 Fluent 语言包覆盖；缺失或无法格式化的消息优先回退至英文 [`Locale::FALLBACK`]。
 ///
 /// # Errors
@@ -77,7 +97,17 @@ pub fn set_locale(locale: Locale) {
 /// 当 `tag` 不是合法的 BCP 47 语言标签，或消息语法、键或参数未通过语言包检查时返回错误，
 /// 并且不会破坏当前正在使用的语言状态。
 pub fn set_external_locale(tag: &str, sources: &[(&str, &str)]) -> Result<(), String> {
-    let (bundle, _) = language_pack::checked_bundle(tag, sources)?;
+    // Adapt translated literals before Fluent substitutes user-provided paths and arguments.
+    // Keep signed pack files, message IDs and protocol names intact.
+    let localized: Vec<_> = sources
+        .iter()
+        .map(|&(file, text)| (file, folio_literals(text)))
+        .collect();
+    let sources: Vec<_> = localized
+        .iter()
+        .map(|(file, text)| (*file, text.as_str()))
+        .collect();
+    let (bundle, _) = language_pack::checked_bundle(tag, &sources)?;
     let overlay = Arc::new(ExternalOverlay {
         tag: tag.to_owned(),
         bundle,

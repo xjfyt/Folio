@@ -223,12 +223,12 @@ cmd-terminal-8 = 终端：聚焦第 8 个标签页
 cmd-terminal-9 = 终端：聚焦第 9 个标签页
 cmd-find-in-terminal = 终端：查找
 cmd-toggle-terminal-position = 终端：切换面板位置
-cmd-install-shell-command = Shell 命令：安装 plinth 命令
-cmd-uninstall-shell-command = Shell 命令：卸载 plinth 命令
-shell-command-installed = 已安装 plinth 命令：{ $path }
-shell-command-installed-hint = 已安装 plinth 命令：{ $path }。终端找不到该命令时，请将 { $dir } 加入 PATH。
-shell-command-uninstalled = 已卸载 plinth 命令
-shell-command-not-installed = 尚未安装 plinth 命令
+cmd-install-shell-command = Shell 命令：安装 Folio 命令
+cmd-uninstall-shell-command = Shell 命令：卸载 Folio 命令
+shell-command-installed = 已安装 Folio 命令：{ $path }
+shell-command-installed-hint = 已安装 Folio 命令：{ $path }。终端找不到该命令时，请将 { $dir } 加入 PATH。
+shell-command-uninstalled = 已卸载 Folio 命令
+shell-command-not-installed = 尚未安装 Folio 命令
 shell-command-occupied = { $path } 已被其他程序占用，未做修改
 shell-command-failed = 无法修改 { $path }：{ $error }
 cmd-maximize-terminal = 终端：最大化面板
@@ -258,25 +258,25 @@ cmd-one-off-no-new-window = 临时窗口无法新建窗口
 ## 命令行：用法说明和错误输出
 
 cmd-cli-usage =
-    用法：plinth [选项] [文件或目录 ...]
+    用法：Folio [选项] [文件或目录 ...]
 
-      plinth                  新建 Markdown 文稿
-      plinth .                在侧栏浏览当前目录
-      plinth 文件:行[:列]     打开文件并转到指定行
-      plinth open PATH[:LINE[:COL]]           打开文件并定位，或打开目录
-      plinth mv [--dry-run] SRC DST           移动文件并更新当前目录内的链接
-      plinth config path                      显示用户配置路径
-      plinth -- PATH                          把与命令同名的参数作为路径打开
-      plinth ssh://主机/目录 [ssh://主机/文件:行[:列]]
+      Folio                  新建 Markdown 文稿
+      Folio .                在侧栏浏览当前目录
+      Folio 文件:行[:列]     打开文件并转到指定行
+      Folio open PATH[:LINE[:COL]]           打开文件并定位，或打开目录
+      Folio mv [--dry-run] SRC DST           移动文件并更新当前目录内的链接
+      Folio config path                      显示用户配置路径
+      Folio -- PATH                          把与命令同名的参数作为路径打开
+      Folio ssh://主机/目录 [ssh://主机/文件:行[:列]]
                             打开远端主机上的目录和其中的文件（需要启用远程模块）
-      plinth -                读取标准输入（例如 cargo build 2>&1 | plinth -）
-      -w, --wait            文件的标签页全部关闭后再退出（例如 git config core.editor "plinth -w"）
+      Folio -                读取标准输入（例如 cargo build 2>&1 | Folio -）
+      -w, --wait            文件的标签页全部关闭后再退出（例如 git config core.editor "Folio -w"）
       -n, --new-instance    不复用正在运行的 Folio，启动新进程（例如在 Folio 的终端中运行开发版本）
       -h, --help            显示帮助
       -v, --version         显示版本号
 cmd-cli-no-config = 无法确定用户配置目录
 cmd-cli-missing-path = 文件或目录不可用：{ $path }
-cmd-cli-workspace-unknown = 已移除「{ $key }」命令，请使用 plinth open 路径 打开文稿。
+cmd-cli-workspace-unknown = 已移除「{ $key }」命令，请使用 Folio open 路径 打开文稿。
 cmd-cli-invalid-path = 请提供当前目录内不经过符号链接的本地路径：{ $path }
 cmd-cli-moved-partial = 文件已移动，部分链接未能更新。
 cmd-cli-unknown-option = 无法识别的选项「{ $flag }」

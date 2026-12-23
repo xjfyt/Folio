@@ -9,14 +9,10 @@
   <a href="../../README.md">English</a> · 简体中文
 </p>
 
-**Folio** 由 xjfyt 基于 [DEEIX-AI/plinth](https://github.com/DEEIX-AI/plinth) 开发。请从 [Folio 发布页](https://github.com/xjfyt/Folio/releases/latest) 下载各平台版本。上游官网和发行页仅提供原版。文稿列表和目录树截图来自 Folio，其余示例沿用上游截图。
-
 <p align="center">
-  <a href="https://plinthwrite.com/zh">上游官网</a> ·
-  <a href="https://docs.plinthwrite.com/zh/docs">使用文档</a> ·
-  <a href="https://github.com/DEEIX-AI/plinth/releases/latest">上游版本</a> ·
-  <a href="https://x.com/Loosand12345">X</a> ·
-  <a href="mailto:contact@plinthwrite.com">联系上游</a>
+  <a href="https://github.com/xjfyt/Folio">项目主页</a> ·
+  <a href="https://github.com/xjfyt/Folio/releases/latest">下载最新版</a> ·
+  <a href="https://github.com/xjfyt/Folio/issues">问题反馈</a>
 </p>
 
 <p align="center">
@@ -81,11 +77,11 @@
 
 ## 快速开始
 
-登录 GitHub，从 [Folio 发布页](https://github.com/xjfyt/Folio/releases/latest) 选择系统和架构对应的包。Windows 提供中文 EXE、MSI 和便携 ZIP，macOS 提供 DMG 和 ZIP，Linux 提供 AppImage、DEB、RPM 和 tar.gz。Web ZIP 为开发者提供 WebAssembly 库。Windows 包未签名，macOS 采用临时签名且未经公证。可用 SHA256SUMS.txt 核对文件。
+登录 GitHub，从 [Folio 发布页](https://github.com/xjfyt/Folio/releases/latest) 选择系统和架构对应的包。Windows 提供中文 EXE、MSI 和便携 ZIP，macOS 提供 DMG 和 ZIP，Linux 提供 AppImage、DEB、RPM 和 tar.gz。Web ZIP 提供 WebAssembly 库，入口为 `folio_web.js`。Windows 包未签名，macOS 采用临时签名且未经公证。可用 SHA256SUMS.txt 核对文件。
 
 Windows 安装版支持在桌面或文件夹空白处右键选择 **新建 → Markdown 文档**。若系统已有打开方式或新建模板，Folio 会保留它们，菜单名称和文件内容可能随原设置变化。没有关联时，安装程序会注册 Folio。Windows 若询问打开方式，请选择 Folio。
 
-升级前请保存文稿并退出 Folio。Windows 当前用户版使用 `-setup.exe`，所有用户版使用 `.msi`，两者分别升级。全新安装默认目录为 `Folio`，已有安装保留原目录。再次打开已经安装过的同一份 MSI 会进入维护模式。
+升级前请保存文稿并退出 Folio。Windows 当前用户版使用 `-setup.exe`，所有用户版使用 `.msi`，两者分别升级。默认安装在 `Folio` 目录，保留自定义安装路径。主程序为 `Folio.exe`，终端助手为 `Folio-pty.exe`。若任务栏仍保留失效的旧图标，请从开始菜单重新固定 Folio。再次打开已经安装过的同一份 MSI 会进入维护模式。
 
 ### 从源码运行
 
@@ -99,25 +95,25 @@ cargo run --locked -p plinth -- --new-instance crates/plinth-web/assets/zh-CN
 
 ### 命令行
 
-使用 `plinth --help` 查看命令。macOS 可在「设置 → 通用」中安装启动命令。源码构建后可用 `target/debug/plinth`。让其他编辑器或 AI 助手直接打开同一个文件夹即可。外部工具修改文件前先保存当前笔记，遇到冲突时核对双方的改动。
+使用 `Folio --help` 查看命令。macOS 可在「设置 → 通用」中安装启动命令。源码构建后可用 `target/debug/plinth`。让其他编辑器或 AI 助手直接打开同一个文件夹即可。外部工具修改文件前先保存当前笔记，遇到冲突时核对双方的改动。
 
 ```sh
-plinth
-plinth open notes/draft.md:12:3
-plinth open "My Notes"
-plinth config path
-plinth mv --dry-run notes/Old.md archive/New.md
-plinth mv notes/Old.md archive/New.md
+Folio
+Folio open notes/draft.md:12:3
+Folio open "My Notes"
+Folio config path
+Folio mv --dry-run notes/Old.md archive/New.md
+Folio mv notes/Old.md archive/New.md
 ```
 
-行列从 1 开始。移动前保存笔记，在包含源文件和目标路径的目录中预演，核对将改写的链接。移动不会覆盖目标。被忽略的笔记、指向不明确的双链和扫描后发生变化的文件会跳过改写。重试前先检查移动是否已完成。用 `plinth -- mv` 打开名为 `mv` 的文件。
+行列从 1 开始。移动前保存笔记，在包含源文件和目标路径的目录中预演，核对将改写的链接。移动不会覆盖目标。被忽略的笔记、指向不明确的双链和扫描后发生变化的文件会跳过改写。重试前先检查移动是否已完成。用 `Folio -- mv` 打开名为 `mv` 的文件。
 
 ### 参与开发
 
-欢迎提交 [Issue](https://github.com/DEEIX-AI/plinth/issues/new/choose) 和 Pull Request。报告编辑问题时，附上最小示例、起始光标位置和按键顺序。请用虚构内容替代私人笔记。安全问题请走[私密报告渠道](../../.github/SECURITY.md)。
+欢迎提交 [Issue](https://github.com/xjfyt/Folio/issues/new/choose) 和 Pull Request。报告编辑问题时，附上最小示例、起始光标位置和按键顺序。请用虚构内容替代私人笔记。安全问题请走[私密报告渠道](../../.github/SECURITY.md)。
 
 [贡献指南](CONTRIBUTING.md) · [界面组件](cpui.md) · [构建与发布](../../release/README.md) · [隐私说明](privacy.md) · [旧版升级](upgrade.md) · [更新日志](../changelog/zh-CN.md)
 
 ## 许可证与致谢
 
-Folio 采用 [GNU GPL 第 3 版或后续版本](../../LICENSE)（`GPL-3.0-or-later`）。历史发行版沿用各自随附的许可，包括 [v0.0.8 的 Apache-2.0](https://github.com/DEEIX-AI/plinth/blob/v0.0.8/LICENSE)。Plinth 最初基于 [Winc](https://github.com/DEEIX-AI/Winc) 开发，上游和第三方声明见 [NOTICE](../../NOTICE)。
+Folio 采用 [GNU GPL 第 3 版或后续版本](../../LICENSE)（`GPL-3.0-or-later`）。历史发行版沿用各自随附的许可，包括 [v0.0.8 的 Apache-2.0](https://github.com/DEEIX-AI/plinth/blob/v0.0.8/LICENSE)。Folio 基于 [Plinth](https://github.com/DEEIX-AI/plinth)，后者最初基于 [Winc](https://github.com/DEEIX-AI/Winc) 开发，上游和第三方声明见 [NOTICE](../../NOTICE)。

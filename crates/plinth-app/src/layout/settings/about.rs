@@ -9,23 +9,27 @@ use plinth_render::Rect;
 /// 链接文字与其后外链箭头之间的距离，加上箭头的宽度（逻辑像素）。
 pub const LINK_ICON_W: f32 = 6.0 + 9.0;
 
-/// UI display name. Storage, platform IDs and the CLI retain their existing identifiers.
+/// UI display name. Storage and platform IDs retain their existing identifiers.
 pub fn product_name() -> &'static str {
     t!("product-name")
 }
 
 /// 让桌面菜单与设置页使用同一语言的官网入口。
 pub fn website_url() -> &'static str {
-    match plinth_i18n::locale() {
-        plinth_i18n::Locale::ZhCn => concat!(env!("CARGO_PKG_HOMEPAGE"), "/zh"),
-        plinth_i18n::Locale::EnUs => env!("CARGO_PKG_HOMEPAGE"),
-    }
+    env!("CARGO_PKG_HOMEPAGE")
 }
 
 pub fn documentation_url() -> &'static str {
-    match plinth_i18n::locale() {
-        plinth_i18n::Locale::ZhCn => "https://docs.plinthwrite.com/zh/docs",
-        plinth_i18n::Locale::EnUs => "https://docs.plinthwrite.com/docs",
+    guide_for(plinth_i18n::locale())
+}
+
+fn guide_for(locale: plinth_i18n::Locale) -> &'static str {
+    match locale {
+        plinth_i18n::Locale::ZhCn => concat!(
+            env!("CARGO_PKG_REPOSITORY"),
+            "/blob/HEAD/docs/zh-CN/README.md"
+        ),
+        plinth_i18n::Locale::EnUs => concat!(env!("CARGO_PKG_REPOSITORY"), "/blob/HEAD/README.md"),
     }
 }
 
@@ -33,7 +37,7 @@ pub fn about_value(setting: Setting) -> Option<String> {
     let text = match setting {
         Setting::Version => return Some(display_version(plinth_version::VERSION)),
         Setting::ReleaseNotes => t!("settings-release-notes-view"),
-        Setting::Website => env!("CARGO_PKG_HOMEPAGE").trim_start_matches("https://"),
+        Setting::Website => website_url().trim_start_matches("https://"),
         Setting::Documentation => t!("settings-documentation-open"),
         _ => return None,
     };
@@ -93,6 +97,26 @@ pub fn version_label() -> String {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn folio_project_links() {
+        assert_eq!(
+            about_value(Setting::Website).as_deref(),
+            Some("github.com/xjfyt/Folio")
+        );
+        assert_eq!(
+            guide_for(plinth_i18n::Locale::ZhCn),
+            "https://github.com/xjfyt/Folio/blob/HEAD/docs/zh-CN/README.md"
+        );
+        assert_eq!(
+            guide_for(plinth_i18n::Locale::EnUs),
+            "https://github.com/xjfyt/Folio/blob/HEAD/README.md"
+        );
+        assert_eq!(
+            crate::release_notes::RELEASES,
+            "https://github.com/xjfyt/Folio/releases"
+        );
+    }
 
     #[test]
     fn display_labels_distinguish_builds_without_changing_release_ids() {

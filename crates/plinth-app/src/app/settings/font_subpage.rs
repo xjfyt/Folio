@@ -151,13 +151,13 @@ impl FontSubpageState {
     pub fn default_sample(&self) -> &'static str {
         use FontFilter::*;
         match self.filters.selected(FontFacet::Language) {
-            Some(Latin) => "Plinth. A place for your thoughts.",
-            Some(Simplified) => "Plinth · 简简单单，写下今天。",
-            Some(Traditional) => "Plinth · 隨手記下，留給明天的自己。",
-            Some(Japanese) => "Plinth · 今日のひらめきを、明日の自分へ。",
-            Some(Korean) => "Plinth · 오늘의 생각을 내일의 나에게.",
-            Some(Greek) => "Plinth · Γράψε ό,τι σκέφτεσαι.",
-            Some(Cyrillic) => "Plinth · Запиши свои мысли.",
+            Some(Latin) => "Folio. A place for your thoughts.",
+            Some(Simplified) => "Folio · 简简单单，写下今天。",
+            Some(Traditional) => "Folio · 隨手記下，留給明天的自己。",
+            Some(Japanese) => "Folio · 今日のひらめきを、明日の自分へ。",
+            Some(Korean) => "Folio · 오늘의 생각을 내일의 나에게.",
+            Some(Greek) => "Folio · Γράψε ό,τι σκέφτεσαι.",
+            Some(Cyrillic) => "Folio · Запиши свои мысли.",
             _ => t!("settings-font-sample-default"),
         }
     }

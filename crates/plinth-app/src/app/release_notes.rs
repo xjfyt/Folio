@@ -180,7 +180,7 @@ const MARKDOWN_REFERENCE_EN: &str = r#"# Markdown Reference
 ````markdown
 ```rust
 fn main() {
-    println!("Hello, Plinth!");
+    println!("Hello, Folio!");
 }
 ```
 ````
@@ -251,7 +251,7 @@ const MARKDOWN_REFERENCE_ZH: &str = r#"# Markdown 语法参考
 ````markdown
 ```rust
 fn main() {
-    println!("Hello, Plinth!");
+    println!("Hello, Folio!");
 }
 ```
 ````

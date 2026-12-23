@@ -39,15 +39,13 @@ fn about_shows_build_and_product_links_and_keeps_diagnostics_searchable() {
         assert!(
             Setting::found("外观 动效", app.settings_modules()).contains(&Setting::UiAnimations)
         );
-        assert!(
-            crate::layout::about_link(Setting::Website)
-                .unwrap()
-                .starts_with("https://plinthwrite.com")
+        assert_eq!(
+            crate::layout::about_link(Setting::Website).as_deref(),
+            Some("https://github.com/xjfyt/Folio")
         );
-        assert!(
-            crate::layout::about_link(Setting::Documentation)
-                .unwrap()
-                .starts_with("https://docs.plinthwrite.com/")
+        assert_eq!(
+            crate::layout::about_link(Setting::Documentation).as_deref(),
+            Some("https://github.com/xjfyt/Folio/blob/HEAD/docs/zh-CN/README.md")
         );
         shoot(&mut app, if dark { "about-dark" } else { "about-light" });
         if !dark {

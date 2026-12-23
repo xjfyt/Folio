@@ -4,17 +4,36 @@ use std::sync::atomic::{AtomicUsize, Ordering};
 
 use super::*;
 
+#[cfg(target_os = "macos")]
+#[test]
+fn macos_command_links_to_the_bundled_executable() {
+    let exe = std::path::Path::new("/Applications/Folio.app/Contents/MacOS/Folio");
+    let placement = macos_placement(exe).unwrap();
+    assert_eq!(placement.link, std::path::Path::new("/usr/local/bin/Folio"));
+    assert_eq!(placement.target, exe);
+}
+
+#[cfg(target_os = "linux")]
+#[test]
+fn appimage_command_uses_the_same_name_as_the_package() {
+    use std::path::Path;
+    let image = Path::new("/home/me/Folio.AppImage");
+    let placement = appimage_placement(image, Path::new("/home/me")).unwrap();
+    assert_eq!(placement.link, Path::new("/home/me/.local/bin/Folio"));
+    assert_eq!(placement.target, image);
+}
+
 /// 新建测试目录，返回目录和其中的链接位置。
 fn sandbox() -> (std::path::PathBuf, Placement) {
     static NEXT: AtomicUsize = AtomicUsize::new(0);
     let serial = NEXT.fetch_add(1, Ordering::Relaxed);
-    let dir = std::env::temp_dir().join(format!("plinth-shell-{}-{serial}", std::process::id()));
+    let dir = std::env::temp_dir().join(format!("Folio-shell-{}-{serial}", std::process::id()));
     std::fs::create_dir_all(&dir).unwrap();
-    let target = dir.join("Plinth.app/Contents/MacOS/plinth");
+    let target = dir.join("Folio.app/Contents/MacOS/Folio");
     std::fs::create_dir_all(target.parent().unwrap()).unwrap();
     std::fs::write(&target, "").unwrap();
     let placement = Placement {
-        link: dir.join("bin/plinth"),
+        link: dir.join("bin/Folio"),
         target,
     };
     (dir, placement)
@@ -28,13 +47,13 @@ fn install_creates_the_directory_and_replaces_its_own_link() {
         std::fs::read_link(&placement.link).unwrap(),
         placement.target
     );
-    assert!(!placement.link.with_file_name(".plinth.tmp").exists());
+    assert!(!placement.link.with_file_name(".Folio.tmp").exists());
 
-    let unrelated = placement.link.with_file_name(".plinth.tmp");
+    let unrelated = placement.link.with_file_name(".Folio.tmp");
     std::fs::write(&unrelated, "other").unwrap();
     // 应用移动后再次安装：指向旧位置的链接被替换。
     std::fs::remove_file(&placement.link).unwrap();
-    let old = dir.join("Old.app/Contents/MacOS/plinth");
+    let old = dir.join("Old.app/Contents/MacOS/Folio");
     std::os::unix::fs::symlink(&old, &placement.link).unwrap();
     assert_eq!(install(&placement), Outcome::Installed);
     assert_eq!(
@@ -70,18 +89,18 @@ fn another_program_at_the_link_is_left_alone() {
 #[test]
 fn the_authorized_script_quotes_paths() {
     let placement = Placement {
-        link: "/usr/local/bin/plinth".into(),
-        target: "/Applications/Bob's \"Apps\"/plinth.app/Contents/MacOS/plinth".into(),
+        link: "/usr/local/bin/Folio".into(),
+        target: "/Applications/Bob's \"Apps\"/Folio.app/Contents/MacOS/Folio".into(),
     };
     let command = authorized_command(&placement, true);
     assert_eq!(
         command,
         "/bin/mkdir -p /usr/local/bin && /bin/ln -sfn \
-         '/Applications/Bob'\\''s \"Apps\"/plinth.app/Contents/MacOS/plinth' /usr/local/bin/plinth"
+         '/Applications/Bob'\\''s \"Apps\"/Folio.app/Contents/MacOS/Folio' /usr/local/bin/Folio"
     );
     assert_eq!(
         authorized_command(&placement, false),
-        "/bin/rm -f /usr/local/bin/plinth"
+        "/bin/rm -f /usr/local/bin/Folio"
     );
     // AppleScript 字符串内的反斜杠和双引号要转义。
     assert_eq!(

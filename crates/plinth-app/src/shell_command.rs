@@ -1,6 +1,6 @@
-//! 命令行入口：让 `plinth .` 在终端里可用。
+//! 命令行入口：让 `Folio .` 在终端里可用。
 //!
-//! Windows 安装包和 deb 包已经把 `plinth` 加入 `PATH`。macOS 的程序位于 `.app` 内，AppImage 没有固定
+//! Windows 安装包和 deb 包已经把 `Folio` 加入 `PATH`。macOS 的程序位于 `.app` 内，AppImage 没有固定
 //! 路径，由用户执行命令后创建符号链接（[`placement`]）。启动时不自动安装：写入系统目录必须由用户
 //! 发起。
 //!
@@ -70,13 +70,13 @@ pub(crate) fn placement() -> Option<Placement> {
     }
 }
 
-/// macOS：程序位于 `.app` 内时链接到 `/usr/local/bin/plinth`，该目录在系统默认的 `PATH`
+/// macOS：程序位于 `.app` 内时链接到 `/usr/local/bin/Folio`，该目录在系统默认的 `PATH`
 /// （`/etc/paths`）中。
 #[cfg(target_os = "macos")]
 fn macos_placement(exe: &std::path::Path) -> Option<Placement> {
     bundle_of(exe)?;
     Some(Placement {
-        link: "/usr/local/bin/plinth".into(),
+        link: "/usr/local/bin/Folio".into(),
         target: exe.to_path_buf(),
     })
 }
@@ -93,7 +93,7 @@ fn bundle_of(exe: &std::path::Path) -> Option<&std::path::Path> {
 /// 返回运行中的 AppImage 文件。
 ///
 /// 只有程序位于 `APPDIR`（AppImage 运行时挂载的目录）内才算：这两个变量会被子进程继承，在 AppImage
-/// 版的内置终端里运行其他安装方式的 `plinth` 时同样存在。
+/// 版的内置终端里运行其他安装方式的 `Folio` 时同样存在。
 #[cfg(target_os = "linux")]
 fn appimage_of(
     exe: &std::path::Path,
@@ -111,22 +111,22 @@ fn current_appimage() -> Option<std::path::PathBuf> {
     appimage_of(&exe, appdir.as_deref(), appimage.as_deref())
 }
 
-/// AppImage：链接到用户目录的 `~/.local/bin/plinth`（XDG 约定的用户可执行文件目录），不需要授权。
+/// AppImage：链接到用户目录的 `~/.local/bin/Folio`（XDG 约定的用户可执行文件目录），不需要授权。
 #[cfg(target_os = "linux")]
 fn appimage_placement(appimage: &std::path::Path, home: &std::path::Path) -> Option<Placement> {
     (appimage.is_absolute() && home.is_absolute()).then(|| Placement {
-        link: home.join(".local/bin/plinth"),
+        link: home.join(".local/bin/Folio"),
         target: appimage.to_path_buf(),
     })
 }
 
-/// 链接指向的 `found` 是否由 plinth 创建；只有这种链接可以替换或移除。
+/// 链接指向的 `found` 是否由 Folio 创建；只有这种链接可以替换或移除。
 ///
-/// plinth 创建的链接都指向绝对路径，相对路径的链接一定属于其他程序。目标已不存在的绝对路径链接同样
+/// Folio 创建的链接都指向绝对路径，相对路径的链接一定属于其他程序。目标已不存在的绝对路径链接同样
 /// 视为可替换，这类链接是应用移动后的遗留。
 #[cfg(unix)]
 fn is_ours(placement: &Placement, found: &std::path::Path) -> bool {
-    let bundled = found.ends_with("Contents/MacOS/plinth");
+    let bundled = found.ends_with("Contents/MacOS/Folio");
     let appimage = found.extension().is_some_and(|e| e == "AppImage");
     found.is_absolute() && (found == placement.target || bundled || appimage || !found.exists())
 }
@@ -155,7 +155,7 @@ pub(crate) fn is_installed(placement: &Placement) -> bool {
     }
 }
 
-/// 创建链接；已有 plinth 创建的链接时替换。独占创建新链接，更新失败时尝试恢复旧链接。
+/// 创建链接；已有 Folio 创建的链接时替换。独占创建新链接，更新失败时尝试恢复旧链接。
 #[cfg(unix)]
 pub(crate) fn install(placement: &Placement) -> Outcome {
     let link = &placement.link;
@@ -173,7 +173,7 @@ pub(crate) fn install(placement: &Placement) -> Outcome {
         let Some(old) = old else {
             return std::os::unix::fs::symlink(&placement.target, link);
         };
-        let backup = link.with_file_name(format!(".plinth-{}.previous", std::process::id()));
+        let backup = link.with_file_name(format!(".Folio-{}.previous", std::process::id()));
         plinth_backend::fs::rename_no_replace(link, &backup)?;
         let result = if std::fs::read_link(&backup).is_ok_and(|target| target == old) {
             std::os::unix::fs::symlink(&placement.target, link)
@@ -198,7 +198,7 @@ pub(crate) fn install(placement: &Placement) -> Outcome {
     }
 }
 
-/// 移除链接；只移除 plinth 创建的链接。
+/// 移除链接；只移除 Folio 创建的链接。
 #[cfg(unix)]
 pub(crate) fn uninstall(placement: &Placement) -> Outcome {
     let link = &placement.link;
@@ -325,7 +325,7 @@ pub(crate) fn report_unreadable(args: &mut Args) -> bool {
             Some(error) => {
                 let path = target.path.display().to_string();
                 let message = plinth_i18n::t!("cmd-cli-open-failed", path = path, error = error);
-                eprintln!("plinth: {message}");
+                eprintln!("Folio: {message}");
                 false
             }
             None => true,

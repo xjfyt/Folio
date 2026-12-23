@@ -61,7 +61,7 @@ pub(crate) fn dispatch(args: impl IntoIterator<Item = OsString>) -> Result<Optio
                 return Err(usage());
             }
             move_note(Path::new(from), Path::new(to), dry_run)
-                .map_err(|e| format!("plinth mv: {e}"))?;
+                .map_err(|e| format!("Folio mv: {e}"))?;
             Ok(None)
         }
         Some("config") if !rest.is_empty() => Err(usage()),

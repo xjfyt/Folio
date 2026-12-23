@@ -159,21 +159,30 @@ pub(crate) enum IcloudFolderKind {
     /// Apple Developer ID + iCloud Entitlements 专属图标容器 (`iCloud.<bundle-id>/Documents`)。
     #[cfg(target_os = "macos")]
     UbiquityContainer,
-    /// 无签名 / ad-hoc 构建下的标准 iCloud 云盘 `Plinth` 目录。
+    /// 无签名 / ad-hoc 构建下的标准 iCloud 云盘 `Folio` 目录。
     StandardDrive,
 }
 
-/// 优先探测 macOS 专属 iCloud Ubiquity Container；未签名或无容器权限时平滑回退至标准 iCloud Drive `Plinth`。
+/// 优先探测 macOS 专属 iCloud Ubiquity Container；未签名或无容器权限时平滑回退至标准 iCloud Drive `Folio`。
 #[cfg_attr(target_arch = "wasm32", allow(dead_code))]
 pub(crate) fn resolve_icloud_folder() -> Option<(PathBuf, IcloudFolderKind)> {
     #[cfg(all(target_os = "macos", not(test)))]
     if let Some(container_docs) = crate::macos::ubiquity_documents_dir() {
         return Some((container_docs, IcloudFolderKind::UbiquityContainer));
     }
-    icloud_drive_root().map(|root| (root.join("Plinth"), IcloudFolderKind::StandardDrive))
+    icloud_drive_root().map(|root| {
+        let current = root.join("Folio");
+        let legacy = root.join("Plinth");
+        let folder = if !current.exists() && legacy.is_dir() {
+            legacy
+        } else {
+            current
+        };
+        (folder, IcloudFolderKind::StandardDrive)
+    })
 }
 
-/// 返回本机一键创建或接入的标准 iCloud `Plinth` 工作区路径（专属容器可用时自动升级）。
+/// 返回本机一键创建或接入的标准 iCloud `Folio` 工作区路径（专属容器可用时自动升级）。
 #[cfg_attr(target_arch = "wasm32", allow(dead_code))]
 pub(crate) fn default_icloud_folder() -> Option<PathBuf> {
     resolve_icloud_folder().map(|(path, _)| path)
@@ -356,7 +365,7 @@ pub fn reveal_in_file_manager(path: &Path) -> io::Result<()> {
                     if show_items(&path).is_err() {
                         let folder = path.parent().unwrap_or(&path);
                         if let Err(e) = spawn(Command::new("xdg-open").arg(folder)) {
-                            eprintln!("plinth: 无法打开文件管理器：{e}");
+                            eprintln!("Folio: 无法打开文件管理器：{e}");
                         }
                     }
                 });

@@ -4,8 +4,8 @@
 
 Please do not report security vulnerabilities in public issues, pull requests, or discussions.
 
-Use **Report a vulnerability** on the [public repository's Security page](https://github.com/DEEIX-AI/plinth/security) when available.
-If the button is missing, use the [project contact](mailto:contact@plinthwrite.com) to request a private reporting channel.
+Use **Report a vulnerability** on the [Folio Security page](https://github.com/xjfyt/Folio/security) when available.
+If the button is missing, ask the repository owner for a private reporting channel.
 Keep exploit details, credentials and personal files out of that initial message.
 
 In your private report, include the following details.
@@ -21,7 +21,7 @@ disclosing the problem publicly.
 
 ## Scope
 
-Reports are in scope when they affect Plinth itself, for example:
+Reports are in scope when they affect Folio itself, for example:
 
 - the in-app updater: signature verification, the update manifests, or how updates are installed
 - opening files or folders: parsing, previews, and anything that can execute code without the user
@@ -32,11 +32,11 @@ Reports are in scope when they affect Plinth itself, for example:
 Out of scope:
 
 - problems that require an attacker to already control the user's account or machine
-- vulnerabilities in third-party tools that Plinth runs on the user's behalf, such as Git or code
-  formatters, unless Plinth invokes them unsafely
+- vulnerabilities in third-party tools that Folio runs on the user's behalf, such as Git or code
+  formatters, unless Folio invokes them unsafely
 - denial of service by opening a deliberately huge or malformed file, unless it leads to more than
   a crash
 
 ## Supported Versions
 
-Security fixes go into the latest release. Install the newest version from [Plinth releases](https://github.com/DEEIX-AI/plinth/releases).
+Security fixes go into the latest release. Install the newest version from [Folio releases](https://github.com/xjfyt/Folio/releases/latest).

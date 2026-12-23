@@ -280,13 +280,15 @@ fn external_locale_overlay_overrides_falls_back_and_restores_fast_path() {
 
     let sources = [(
         "ui.ftl",
-        "common-cancel = Annuler\nsettings-theme-removed = Thème { $id } supprimé\n",
+        "common-cancel = Annuler\nsettings-theme-removed = Thème { $id } supprimé\nproduct-name = Plinth\nsettings-shell-command = Commande plinth\n",
     )];
     set_external_locale("fr", &sources).unwrap();
     let rev1 = locale_rev();
     assert!(rev1 > rev0);
     assert_eq!(external_locale().as_deref(), Some("fr"));
     assert_eq!(slot.get("common-cancel"), "Annuler");
+    assert_eq!(Slot::new().get("product-name"), "Folio");
+    assert_eq!(Slot::new().get("settings-shell-command"), "Commande Folio");
 
     let mut args = FluentArgs::new();
     args.set("id", "plinth.ash");

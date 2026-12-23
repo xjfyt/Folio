@@ -223,12 +223,12 @@ cmd-terminal-8 = Terminal: Focus Tab 8
 cmd-terminal-9 = Terminal: Focus Tab 9
 cmd-find-in-terminal = Terminal: Find
 cmd-toggle-terminal-position = Terminal: Toggle Panel Position
-cmd-install-shell-command = Shell Command: Install plinth Command
-cmd-uninstall-shell-command = Shell Command: Uninstall plinth Command
-shell-command-installed = Installed the plinth command: { $path }
-shell-command-installed-hint = Installed the plinth command: { $path }. If your terminal can’t find it, add { $dir } to PATH.
-shell-command-uninstalled = Uninstalled the plinth command
-shell-command-not-installed = The plinth command isn’t installed
+cmd-install-shell-command = Shell Command: Install Folio Command
+cmd-uninstall-shell-command = Shell Command: Uninstall Folio Command
+shell-command-installed = Installed the Folio command: { $path }
+shell-command-installed-hint = Installed the Folio command: { $path }. If your terminal can’t find it, add { $dir } to PATH.
+shell-command-uninstalled = Uninstalled the Folio command
+shell-command-not-installed = The Folio command isn’t installed
 shell-command-occupied = { $path } belongs to another program and wasn’t changed
 shell-command-failed = Couldn’t change { $path }: { $error }
 cmd-maximize-terminal = Terminal: Maximize Panel
@@ -258,25 +258,25 @@ cmd-one-off-no-new-window = Can’t open a new window from a temporary window
 ## Command line: usage and error output
 
 cmd-cli-usage =
-    Usage: plinth [options] [files or folders ...]
+    Usage: Folio [options] [files or folders ...]
 
-      plinth                  Start a new Markdown document
-      plinth .                Browse the current folder in the sidebar
-      plinth file:line[:col]  Open a file and go to that line
-      plinth open PATH[:LINE[:COL]]           Open a file at a line or open a folder
-      plinth mv [--dry-run] SRC DST           Move a file and update links in the current folder
-      plinth config path                      Print the user configuration path
-      plinth -- PATH                          Treat a command name as a path
-      plinth ssh://host/folder [ssh://host/file:line[:col]]
+      Folio                  Start a new Markdown document
+      Folio .                Browse the current folder in the sidebar
+      Folio file:line[:col]  Open a file and go to that line
+      Folio open PATH[:LINE[:COL]]           Open a file at a line or open a folder
+      Folio mv [--dry-run] SRC DST           Move a file and update links in the current folder
+      Folio config path                      Print the user configuration path
+      Folio -- PATH                          Treat a command name as a path
+      Folio ssh://host/folder [ssh://host/file:line[:col]]
                             Open a folder on a remote host and files in it (needs the Remote module)
-      plinth -                Read standard input (e.g. cargo build 2>&1 | plinth -)
-      -w, --wait            Exit after all of the files’ tabs are closed (e.g. git config core.editor "plinth -w")
+      Folio -                Read standard input (e.g. cargo build 2>&1 | Folio -)
+      -w, --wait            Exit after all of the files’ tabs are closed (e.g. git config core.editor "Folio -w")
       -n, --new-instance    Start a separate process instead of handing off to the running Folio
       -h, --help            Show this help
       -v, --version         Show the version
 cmd-cli-no-config = Cannot determine the user configuration directory
 cmd-cli-missing-path = File or folder unavailable: { $path }
-cmd-cli-workspace-unknown = The “{ $key }” command is no longer available. Open a document with plinth open PATH.
+cmd-cli-workspace-unknown = The “{ $key }” command is no longer available. Open a document with Folio open PATH.
 cmd-cli-invalid-path = Expected a local path inside the working folder without symlinks: { $path }
 cmd-cli-moved-partial = File moved. Some links could not be updated.
 cmd-cli-unknown-option = Unrecognized option “{ $flag }”

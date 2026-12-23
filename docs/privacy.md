@@ -2,12 +2,12 @@
 
 [简体中文](zh-CN/privacy.md)
 
-Plinth opens your existing folders. Your notes remain ordinary Markdown files on disk. The app also
-keeps settings, recent files, recovery copies and crash logs locally. Plinth includes no built-in telemetry,
+Folio opens your existing folders. Your notes remain ordinary Markdown files on disk. The app also
+keeps settings, recent files, recovery copies and crash logs locally. Folio includes no built-in telemetry,
 usage analytics, or automatic crash reporting; diagnostic details are only shared when you choose to
 include them in a feedback report.
 
-## When Plinth connects to the network
+## When Folio connects to the network
 
 - Installed builds with an update source check it for releases. You can turn automatic checks off in Settings, or set `"update": {"autoCheck": false}` in your user configuration.
 - Markdown previews load remote images by default. The image host receives a request when the image is downloaded. Set `"markdown": {"remoteImages": false}` in your user configuration to disable these downloads.
@@ -17,7 +17,7 @@ include them in a feedback report.
 
 Merge these keys into your existing `config.json` so your other settings are preserved. Its usual
 location is `~/Library/Application Support/Plinth` on macOS, `%APPDATA%\Plinth` on Windows, or
-`~/.config/plinth` on Linux (`$XDG_CONFIG_HOME/plinth` if set). On a case-sensitive Mac, Plinth continues to use the old lowercase folder if it is the only one present.
+`~/.config/plinth` on Linux (`$XDG_CONFIG_HOME/plinth` if set). On a case-sensitive Mac, Folio continues to use the old lowercase folder if it is the only one present.
 
 ## Local storage
 
@@ -29,14 +29,14 @@ location is `~/Library/Application Support/Plinth` on macOS, `%APPDATA%\Plinth` 
 
 Linux defaults to `~/.local/state` and `~/.cache`. The Windows portable ZIP keeps these files beside the executable under `data`. New portable settings go in `data\config`. Existing flat installations keep their settings and recovery copies directly under `data`.
 
-On Linux, downloaded and imported fonts and custom tags live in `$XDG_DATA_HOME/plinth/fonts` (by default `~/.local/share/plinth/fonts`). If only the older `$XDG_STATE_HOME/plinth/fonts` directory exists, Plinth continues to use it.
+On Linux, downloaded and imported fonts and custom tags live in `$XDG_DATA_HOME/plinth/fonts` (by default `~/.local/share/plinth/fonts`). If only the older `$XDG_STATE_HOME/plinth/fonts` directory exists, Folio continues to use it.
 
 Recovery copies, discarded drafts and local history can contain note text. Workspace locks use the system runtime or temporary directory by default. Upgrading leaves old files in place. See the [test isolation guide](../.github/CONTRIBUTING.md#test-isolation) for directory overrides.
 
 ## Reporting a problem
 
-Use [GitHub Issues](https://github.com/DEEIX-AI/plinth/issues/new/choose) for public feedback. Include the
-Plinth version from Settings → About, operating system, installer type and steps that reproduce the
+Use [GitHub Issues](https://github.com/xjfyt/Folio/issues/new/choose) for public feedback. Include the
+Folio version from Settings → About, operating system, installer type and steps that reproduce the
 problem. Use a small synthetic example when possible. Before attaching screenshots or excerpts,
 remove usernames, paths, hostnames, credentials, document contents and terminal output that reveals
 private information. A crash log is local and may contain details from the error message.

@@ -9,14 +9,10 @@
   English · <a href="./docs/zh-CN/README.md">简体中文</a>
 </p>
 
-**Folio** is xjfyt’s fork of [DEEIX-AI/plinth](https://github.com/DEEIX-AI/plinth). Download this fork’s builds from [Folio releases](https://github.com/xjfyt/Folio/releases/latest). The upstream website and release page distribute the original edition only. The document list and folder tree screenshots show Folio. Other examples show the upstream project.
-
 <p align="center">
-  <a href="https://plinthwrite.com">Upstream website</a> ·
-  <a href="https://docs.plinthwrite.com/docs">Docs</a> ·
-  <a href="https://github.com/DEEIX-AI/plinth/releases/latest">Upstream releases</a> ·
-  <a href="https://x.com/Loosand12345">X</a> ·
-  <a href="mailto:contact@plinthwrite.com">Contact upstream</a>
+  <a href="https://github.com/xjfyt/Folio">Project home</a> ·
+  <a href="https://github.com/xjfyt/Folio/releases/latest">Download Folio</a> ·
+  <a href="https://github.com/xjfyt/Folio/issues">Issues</a>
 </p>
 
 <p align="center">
@@ -81,11 +77,11 @@ Run `cargo xtask bench 20 --record target/reference.jsonl` to measure startup, f
 
 ## Get Started
 
-Sign in to GitHub and choose your system and architecture on the [Folio release page](https://github.com/xjfyt/Folio/releases/latest). Windows offers EXE, MSI and portable ZIP packages. macOS offers DMG and ZIP files. Linux offers AppImage, DEB, RPM and tar.gz files. The web ZIP contains a WebAssembly library. Windows installers are unsigned and the macOS app is ad hoc signed without notarization. Use SHA256SUMS.txt to check the downloads.
+Sign in to GitHub and choose your system and architecture on the [Folio release page](https://github.com/xjfyt/Folio/releases/latest). Windows offers EXE, MSI and portable ZIP packages. macOS offers DMG and ZIP files. Linux offers AppImage, DEB, RPM and tar.gz files. The web ZIP contains a WebAssembly library with the entry point `folio_web.js`. Windows installers are unsigned and the macOS app is ad hoc signed without notarization. Use SHA256SUMS.txt to check the downloads.
 
 On Windows, right-click the desktop or a folder background and choose **New → Markdown Document**. The installer preserves existing handlers and templates, so the menu label and initial content may vary. It registers Folio for unassociated `.md` files. If Windows asks which app to use, select Folio.
 
-Save and quit Folio before upgrading. Use `-setup.exe` for per-user installations and `.msi` for all users. They upgrade separately. Fresh installs default to a `Folio` folder and upgrades retain the original location. Reopening the same installed MSI starts maintenance mode.
+Save and quit Folio before upgrading. Use `-setup.exe` for per-user installations and `.msi` for all users. They upgrade separately. The default folder is `Folio`. Upgrades preserve custom locations. Windows uses `Folio.exe` and `Folio-pty.exe`. If an old taskbar pin stops working, pin Folio again from Start. Reopening the same installed MSI starts maintenance mode.
 
 ### Build from source
 
@@ -99,25 +95,25 @@ cargo run --locked -p plinth -- --new-instance crates/plinth-web/assets/en
 
 ### Command line
 
-Run `plinth --help` to see the available commands. On macOS, install **Launcher Command (plinth)** in **Settings → General**. For a source build, use `target/debug/plinth`. Other editors and AI assistants can open the same folder directly. Save pending edits before an external tool changes a note and review any conflicts in Folio.
+Run `Folio --help` to see the available commands. On macOS, install **Launcher Command (Folio)** in **Settings → General**. For a source build, use `target/debug/plinth`. Other editors and AI assistants can open the same folder directly. Save pending edits before an external tool changes a note and review any conflicts in Folio.
 
 ```sh
-plinth
-plinth open notes/draft.md:12:3
-plinth open "My Notes"
-plinth config path
-plinth mv --dry-run notes/Old.md archive/New.md
-plinth mv notes/Old.md archive/New.md
+Folio
+Folio open notes/draft.md:12:3
+Folio open "My Notes"
+Folio config path
+Folio mv --dry-run notes/Old.md archive/New.md
+Folio mv notes/Old.md archive/New.md
 ```
 
-Line and column numbers start at 1. Save your notes and preview the move from a folder containing both paths before updating links. Moves preserve existing destinations. Rewrites skip ignored notes, ambiguous wiki links and files changed since the scan. Check whether the move completed before retrying. Use `plinth -- mv` to open a file named `mv`.
+Line and column numbers start at 1. Save your notes and preview the move from a folder containing both paths before updating links. Moves preserve existing destinations. Rewrites skip ignored notes, ambiguous wiki links and files changed since the scan. Check whether the move completed before retrying. Use `Folio -- mv` to open a file named `mv`.
 
 ### Contribute
 
-[Issues](https://github.com/DEEIX-AI/plinth/issues/new/choose) and pull requests are welcome. For editing bugs, include a short example, the starting caret position and the keystrokes. Replace personal notes with synthetic text. Report security issues [privately](.github/SECURITY.md).
+[Issues](https://github.com/xjfyt/Folio/issues/new/choose) and pull requests are welcome. For editing bugs, include a short example, the starting caret position and the keystrokes. Replace personal notes with synthetic text. Report security issues [privately](.github/SECURITY.md).
 
 [Contributing](.github/CONTRIBUTING.md) · [Builds and releases](release/README.md) · [Privacy](docs/privacy.md) · [Changelog](docs/changelog/en.md)
 
 ## License & Attribution
 
-Folio is licensed under the [GNU GPL version 3 or later](LICENSE) (`GPL-3.0-or-later`). Earlier releases retain their original terms, including [Apache-2.0 for v0.0.8](https://github.com/DEEIX-AI/plinth/blob/v0.0.8/LICENSE). Plinth began as a derivative of [Winc](https://github.com/DEEIX-AI/Winc). See [NOTICE](NOTICE) for upstream and third-party credits.
+Folio is licensed under the [GNU GPL version 3 or later](LICENSE) (`GPL-3.0-or-later`). Earlier releases retain their original terms, including [Apache-2.0 for v0.0.8](https://github.com/DEEIX-AI/plinth/blob/v0.0.8/LICENSE). Folio is based on [Plinth](https://github.com/DEEIX-AI/plinth), which began as a derivative of [Winc](https://github.com/DEEIX-AI/Winc). See [NOTICE](NOTICE) for upstream and third-party credits.

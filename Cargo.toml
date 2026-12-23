@@ -8,8 +8,8 @@ edition = "2024"
 rust-version = "1.89"
 publish = false
 license = "GPL-3.0-or-later"
-repository = "https://github.com/DEEIX-AI/plinth"
-homepage = "https://plinthwrite.com"
+repository = "https://github.com/xjfyt/Folio"
+homepage = "https://github.com/xjfyt/Folio"
 
 [workspace.dependencies]
 rustix = { version = "1", features = ["fs"] }

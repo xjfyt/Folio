@@ -3,7 +3,7 @@
 //! 不带参数时按「启动选项」设置恢复上次的现场或新建草稿；给出目录或文件时打开它们，多个文件以第一个文件所在的目录作为项目。
 //! 命令行上的 `文件:行[:列]` 跳到指定位置，行号和列号从 1 起。`-w`、`--wait` 在给出的文件的标签
 //! 全部关闭后退出，供 `git` 等程序作为编辑器调用；`-` 读取标准输入；`-n`、`--new-instance` 不交给
-//! 正在运行的 plinth，由当前进程新建实例。
+//! 正在运行的 Folio，由当前进程新建实例。
 
 use std::ffi::OsString;
 use std::path::{Path, PathBuf};
@@ -37,10 +37,10 @@ pub struct Args {
     pub help: bool,
     /// 是否只显示版本号（`-v`、`--version`）。
     pub version: bool,
-    /// `-n`、`--new-instance`：不交给正在运行的 plinth，由当前进程新建实例；也不接收之后启动的
-    /// plinth 交来的目录和文件。
+    /// `-n`、`--new-instance`：不交给正在运行的 Folio，由当前进程新建实例；也不接收之后启动的
+    /// Folio 交来的目录和文件。
     pub new_instance: bool,
-    /// 由命令行启动脚本（`bin/plinth`、`bin/plinth.cmd`）启动：窗口进程需要转到后台，命令才能立即返回
+    /// 由命令行启动脚本（`bin/Folio`、`bin/Folio.cmd`）启动：窗口进程需要转到后台，命令才能立即返回
     /// （见 [`crate::shell_command::detach`]）。
     pub launcher: bool,
 }
@@ -170,7 +170,7 @@ pub fn link(url: &str) -> Option<Target> {
     target.path.is_absolute().then_some(target)
 }
 
-/// 返回把 `target` 交给另一个 plinth 进程时的参数：绝对路径，有行号时加上 `:行[:列]`（从 1 起）。
+/// 返回把 `target` 交给另一个 Folio 进程时的参数：绝对路径，有行号时加上 `:行[:列]`（从 1 起）。
 #[cfg_attr(not(target_os = "macos"), allow(dead_code))]
 pub fn argument(target: &Target) -> OsString {
     let mut arg = OsString::from(absolute(&target.path));
@@ -186,7 +186,7 @@ pub fn argument(target: &Target) -> OsString {
 /// 返回 `path` 的规范绝对路径。
 ///
 /// 交给另一个进程前需要先解析相对路径、`.` 与符号链接，才能与对方已打开目录的规范路径对应。
-/// 路径不存在时（例如 `plinth 新目录/新文件.txt`）解析最近一个存在的上级目录，再拼上其余部分；
+/// 路径不存在时（例如 `Folio 新目录/新文件.txt`）解析最近一个存在的上级目录，再拼上其余部分；
 /// 只解析文件所在的那一层不够：该层也可能不存在，而当前目录本身可能经由符号链接进入。
 pub fn absolute(path: &Path) -> PathBuf {
     if let Ok(path) = plinth_config::files::canonicalize(path) {
