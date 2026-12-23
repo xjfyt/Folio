@@ -3,6 +3,41 @@
 use super::*;
 
 #[test]
+fn markdown_first_block_keeps_compact_top_padding_across_tabs_and_modes() {
+    let mut app = blank_app(false);
+    app.panels.sidebar.legacy_chrome = false;
+    app.config.ui_tab_bar_mode = Some(plinth_config::TabBarMode::MultiOnly);
+    let check = |app: &App| {
+        let md = &app.preview.markdown;
+        let laid = md.session.layout.as_ref().unwrap();
+        let bottom = app.markdown_column(md.area).padding_bottom;
+        assert_eq!(md.scroll(), 0.0);
+        assert_eq!(
+            laid.origin_y(md.area.y, 0.0) - md.area.y,
+            (bottom / 3.0).round()
+        );
+        assert_eq!(laid.height(), laid.body_bottom() + bottom);
+    };
+
+    app.new_file();
+    settle(&mut app);
+    assert!(!app.tab_strip_shown());
+    check(&app);
+    app.run(plinth_editor::Command::Insert("# Title\n\nBody".into()));
+    settle(&mut app);
+    check(&app);
+    app.set_preview_mode(PreviewMode::Split);
+    settle(&mut app);
+    check(&app);
+    app.set_preview_mode(PreviewMode::Preview);
+    settle(&mut app);
+    app.new_file();
+    settle(&mut app);
+    assert!(app.tab_strip_shown());
+    check(&app);
+}
+
+#[test]
 fn switching_modes_keeps_the_place() {
     let text: String = (0..60)
         .map(|i| format!("## 第 {i} 节\n\n第 {i} 节的正文。\n\n"))
@@ -11,7 +46,7 @@ fn switching_modes_keeps_the_place() {
     // 预览滚动到第 30 节：切换为源代码后文字顶部是第 30 节的标题（第 120 行）。
     let y = app.preview.markdown.anchor_top("第-30-节").unwrap();
     // anchor_top 相对正文原点，视口滚动量还包括页首留白。
-    let padding = app.markdown_column(app.preview.markdown.area).padding_y;
+    let padding = app.markdown_column(app.preview.markdown.area).padding_top;
     app.scroll_markdown_to(y + padding);
     paint(&mut app);
     app.set_preview_mode(PreviewMode::Source);

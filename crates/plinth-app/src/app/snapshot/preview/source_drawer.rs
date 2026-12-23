@@ -238,7 +238,7 @@ fn source_below_preview_scrolls_only_to_the_caret_and_closes_from_the_drawer() {
     let top = laid.top(laid.block_at_source(prefix.len() + 3).unwrap());
     // 保留公式顶部 23px 在视口内，确保悬停点可见且下方源码需要滚动。
     let area = app.preview.markdown.area;
-    let padding = app.markdown_column(area).padding_y;
+    let padding = app.markdown_column(area).padding_top;
     app.scroll_markdown_to(top + padding - area.h + 23.0);
     settle(&mut app);
     let before = app.preview.markdown.scroll();

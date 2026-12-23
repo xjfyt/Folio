@@ -887,7 +887,7 @@ impl App {
         }
 
         let scroll_y = crate::layout::drawn_scroll(md.scroll().min(md.max_scroll()));
-        let pad = self.markdown_column(area).padding_y;
+        let pad = self.markdown_column(area).padding_top;
         let near = crate::app::preview::markdown::laid::Near {
             rows: (scroll_y - pad - area.h, scroll_y - pad + area.h * 2.0),
             blocks: Vec::new(),

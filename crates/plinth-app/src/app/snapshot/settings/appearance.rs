@@ -1986,10 +1986,9 @@ templates = "templates"
         Some("acme.example:ink")
     );
     let note = IconTarget::File("dir/README.md");
-    assert!(matches!(
-        settings.file_icons().resolve(note),
-        FileIcon::Bitmap(_)
-    ));
+    let FileIcon::Bitmap(custom) = settings.file_icons().resolve(note) else {
+        panic!("missing plugin icon");
+    };
     assert!(matches!(
         settings.file_icons().resolve(IconTarget::File("note.rs")),
         FileIcon::Glyph(..)
@@ -1999,7 +1998,7 @@ templates = "templates"
     assert_eq!(settings.icon_pack_count(), 0);
     assert!(matches!(
         settings.file_icons().resolve(note),
-        FileIcon::Glyph(..)
+        FileIcon::Bitmap(p) if !std::rc::Rc::ptr_eq(&p, &custom)
     ));
     settings.choose_file_icons(1);
     assert_eq!(Config::load_from(&path).0.ui_file_icon_theme, None);

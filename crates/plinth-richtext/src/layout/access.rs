@@ -281,7 +281,7 @@ impl Laid {
                 points.push((line, y));
             }
         }
-        let end = (total.max(1) as f32, self.height + self.pad * 2.0);
+        let end = (total.max(1) as f32, self.height());
         if points.last().is_some_and(|&(l, y)| end.0 > l && end.1 >= y) {
             points.push(end);
         }
@@ -307,7 +307,7 @@ impl Laid {
     ///
     /// 分栏对齐滚动时判断排版变了没有。
     pub fn height(&self) -> f32 {
-        self.height + self.pad * 2.0
+        self.body_bottom() + self.pad_bottom
     }
 
     /// 窗口横坐标 `x` 是否落在预览的内容一栏内（左右各放宽 `CONTENT_SLACK`）。

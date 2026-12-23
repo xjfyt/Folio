@@ -12,7 +12,8 @@ pub(crate) struct ReadingColumn {
     pub(crate) left: f32,
     pub(crate) width: f32,
     pub(crate) padding_x: f32,
-    pub(crate) padding_y: f32,
+    pub(crate) padding_top: f32,
+    pub(crate) padding_bottom: f32,
 }
 
 impl ReadingColumn {
@@ -53,7 +54,9 @@ impl ReadingColumn {
             left,
             width,
             padding_x,
-            padding_y,
+            // 文首紧接标题栏或菜单栏，页尾仍为最后一行保留完整的滚动空间。
+            padding_top: (padding_y / 3.0).round(),
+            padding_bottom: padding_y,
         }
     }
 }
@@ -61,28 +64,39 @@ impl ReadingColumn {
 #[test]
 fn reading_column_respects_breakpoints_and_caps_theme_padding() {
     let column = |w, pad| ReadingColumn::compute(Rect::new(50.0, 0.0, w, 800.0), 720.0, pad);
-    for (width, x, y) in [
-        (539.0, 24.0, 40.0),
-        (540.0, 30.0, 40.0),
-        (600.0, 30.0, 50.0),
-        (720.0, 30.0, 50.0),
+    for (width, x, top, bottom) in [
+        (539.0, 24.0, 13.0, 40.0),
+        (540.0, 30.0, 13.0, 40.0),
+        (600.0, 30.0, 17.0, 50.0),
+        (720.0, 30.0, 17.0, 50.0),
     ] {
         let c = column(width, None);
-        assert_eq!((c.padding_x, c.padding_y), (x, y));
+        assert_eq!(
+            (c.padding_x, c.padding_top, c.padding_bottom),
+            (x, top, bottom)
+        );
     }
     let centered = ReadingColumn::compute(Rect::new(50.0, 0.0, 1000.0, 800.0), 800.0, None);
     assert_eq!((centered.left, centered.width), (150.0, 800.0));
     assert_eq!(centered.padding_x, plinth_richtext::PAD_X);
     let themed = column(650.0, Some(48));
-    assert_eq!((themed.padding_x, themed.padding_y), (36.0, 48.0));
+    assert_eq!(
+        (themed.padding_x, themed.padding_top, themed.padding_bottom),
+        (36.0, 16.0, 48.0)
+    );
     let narrow = column(250.0, Some(96));
     assert_eq!(
-        (narrow.left, narrow.width, narrow.padding_y),
-        (74.0, 202.0, 30.0)
+        (
+            narrow.left,
+            narrow.width,
+            narrow.padding_top,
+            narrow.padding_bottom
+        ),
+        (74.0, 202.0, 10.0, 30.0)
     );
     let wide = column(1200.0, Some(96));
     assert_eq!(
-        (wide.left, wide.width, wide.padding_y),
-        (290.0, 720.0, 96.0)
+        (wide.left, wide.width, wide.padding_top, wide.padding_bottom),
+        (290.0, 720.0, 32.0, 96.0)
     );
 }

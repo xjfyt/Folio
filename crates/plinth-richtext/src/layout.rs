@@ -67,8 +67,10 @@ pub struct Laid {
     pub height: f32,
     /// 上一次画的时候内容的左边缘（窗口坐标，逻辑像素），鼠标定位用。
     left: f32,
-    /// 上一次画的时候内容四周的留白（逻辑像素），鼠标定位用。
+    /// 上一次画的时候内容顶部的留白（逻辑像素），鼠标定位用。
     pad: f32,
+    /// 内容底部的留白，用于滚动范围和分栏对齐。
+    pad_bottom: f32,
     /// 超宽表格可横向滚动展开到的可视左右边界（内容坐标，相对于 `self.left`）。
     bleed_left: f32,
     bleed_right: f32,
@@ -202,11 +204,23 @@ impl Laid {
 
     /// 写入本帧的排版位置与折行归属；留白或归属变化时清除缓存的光标坐标。
     pub fn place(&mut self, left: f32, pad: f32, upstream: Option<usize>) {
+        self.place_with_padding(left, pad, pad, upstream);
+    }
+
+    /// 分别指定文首和文末的留白，正文坐标和光标仅受文首留白影响。
+    pub fn place_with_padding(
+        &mut self,
+        left: f32,
+        pad: f32,
+        pad_bottom: f32,
+        upstream: Option<usize>,
+    ) {
         if self.drawn_upstream != upstream || (self.pad - pad).abs() >= 0.01 {
             self.caret.set(None);
         }
         self.left = left;
         self.pad = pad;
+        self.pad_bottom = pad_bottom;
         self.drawn_upstream = upstream;
     }
 

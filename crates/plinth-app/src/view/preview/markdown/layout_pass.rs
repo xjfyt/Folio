@@ -21,8 +21,7 @@ pub(super) struct LayoutOutcome {
     pub(super) still: Option<(usize, f32)>,
     pub(super) before: Option<(Before, bool)>,
     pub(super) key: Key,
-    pub(super) pad: f32,
-    pub(super) left: f32,
+    pub(super) column: crate::layout::ReadingColumn,
     pub(super) blank: bool,
 }
 
@@ -124,12 +123,14 @@ pub(super) fn resolve_layout(
     block_selected: bool,
 ) -> LayoutOutcome {
     let p = &app.palette.clone();
+    let column = app.markdown_column(area);
     let crate::layout::ReadingColumn {
         left,
         width,
         padding_x: pad_x,
-        padding_y: pad,
-    } = app.markdown_column(area);
+        padding_top: pad,
+        padding_bottom,
+    } = column;
     let _ = super::line_numbers::number_room(app, frame);
     let base = app.markdown_base_size();
     let style = app.theme_variant().style;
@@ -486,7 +487,7 @@ pub(super) fn resolve_layout(
         app.preview.markdown.source_drawer = None;
     }
     time_layout(|| {
-        laid.place(left, pad, app.live_upstream());
+        laid.place_with_padding(left, pad, padding_bottom, app.live_upstream());
         laid.set_viewport((area.x + pad_x) - left, (area.right() - pad_x) - left);
     });
     let floating_clearance = if app.status_bar_mode() == plinth_config::StatusBarMode::Floating {
@@ -494,10 +495,14 @@ pub(super) fn resolve_layout(
     } else {
         0.0
     };
-    app.preview.markdown.height = laid.height + pad * 2.0 + floating_clearance;
+    app.preview.markdown.height = laid.height() + floating_clearance;
     if app.markdown_live() && app.virtual_tail_active() {
         let (_, tail_y, tail_h) = App::virtual_tail_caret_point(&laid);
-        app.preview.markdown.height = app.preview.markdown.height.max(tail_y + tail_h + pad);
+        app.preview.markdown.height = app
+            .preview
+            .markdown
+            .height
+            .max(tail_y + tail_h + padding_bottom);
     }
     // 可编辑的预览与编辑区相同：内容高于一屏时，最后一行下方可以滚出一段空白。
     if app.markdown_live() && app.preview.markdown.height > area.h {
@@ -508,8 +513,7 @@ pub(super) fn resolve_layout(
         still,
         before,
         key,
-        pad,
-        left,
+        column,
         blank,
     }
 }

@@ -108,10 +108,10 @@ pub(in crate::view) fn draw(app: &mut App, frame: &mut Frame<'_>, area: Rect) {
         still,
         before,
         key,
-        pad,
-        left,
+        column,
         blank,
     } = layout_pass::resolve_layout(app, frame, area, &parsed, prev_scroll, block_selected);
+    let left = column.left;
 
     let suppress_scroll = std::mem::take(&mut app.preview.markdown.suppress_caret_scroll_once);
     if !suppress_scroll {
@@ -288,7 +288,7 @@ pub(in crate::view) fn draw(app: &mut App, frame: &mut Frame<'_>, area: Rect) {
         &parsed,
         motion.as_ref(),
         live_caret,
-        (key.base, pad, blank, virtual_tail),
+        (key.base, column.padding_top, blank, virtual_tail),
         preedit_cursor,
     );
     let visible_missing: std::collections::HashSet<_> =
@@ -349,7 +349,7 @@ pub(in crate::view) fn draw(app: &mut App, frame: &mut Frame<'_>, area: Rect) {
         area,
         laid,
         motion,
-        (left, origin_y, scroll, pad),
+        (left, origin_y, scroll, column.padding_x),
         key,
         live,
         caret,
