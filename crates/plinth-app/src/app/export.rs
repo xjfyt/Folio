@@ -142,12 +142,6 @@ pub(in crate::app) struct ExportSnapshot {
     pub(super) code_font_stack: String,
 }
 
-/// 返回 PDF 导出保存面板或前置确认框使用的光栅渲染提示；其他导出格式返回 `None`。
-#[cfg(not(target_arch = "wasm32"))]
-pub(in crate::app) fn pdf_export_dialog_message(format: ExportFormat) -> Option<&'static str> {
-    (format == ExportFormat::Pdf).then(|| t!("export-pdf-raster-notice"))
-}
-
 #[cfg(not(target_arch = "wasm32"))]
 pub(in crate::app) fn run_export_job(snapshot: ExportSnapshot) -> ExportOutcome {
     let target = snapshot.target.clone();
@@ -318,7 +312,7 @@ impl App {
         self.tasks.last_export_format = Some(format);
         let doc_id = doc.id;
         #[cfg(not(target_arch = "wasm32"))]
-        self.begin_export_pick(format, Pick::Export(format, doc_id));
+        self.pick(Pick::Export(format, doc_id));
         #[cfg(target_arch = "wasm32")]
         {
             let _ = (format, doc_id);
@@ -335,31 +329,12 @@ impl App {
         }
         self.tasks.last_export_format = Some(format);
         #[cfg(not(target_arch = "wasm32"))]
-        self.begin_export_pick(format, Pick::ExportPath(format, source_path));
+        self.pick(Pick::ExportPath(format, source_path));
         #[cfg(target_arch = "wasm32")]
         {
             let _ = (format, source_path);
             self.notify(NoticeKind::Warning, t!("export-web-unsupported"));
         }
-    }
-
-    #[cfg(not(target_arch = "wasm32"))]
-    fn begin_export_pick(&mut self, format: ExportFormat, pick: Pick) {
-        // macOS 在 NSSavePanel 内直接展示光栅渲染提示；Windows / Linux 保存面板无说明区，
-        // 先弹确认框明确提示后再进入保存对话框，避免静默导出。
-        #[cfg(not(target_os = "macos"))]
-        if let Some(detail) = pdf_export_dialog_message(format)
-            && self.window.handle.is_some()
-        {
-            let title = t!("export-pdf-raster-title");
-            let button = t!("export-pdf-raster-continue");
-            self.show_confirm(title, detail, button, move |ok| {
-                ok.then(|| UserEvent::ConfirmExportPdf(pick.clone()))
-            });
-            return;
-        }
-        let _ = format;
-        self.pick(pick);
     }
 
     /// 使用最近一次使用的导出格式与当前设置重新触发导出。
@@ -897,12 +872,11 @@ mod tests {
     use super::*;
 
     #[test]
-    fn pdf_export_dialog_message_only_applies_to_pdf() {
-        let msg = pdf_export_dialog_message(ExportFormat::Pdf).expect("PDF should show notice");
-        assert!(!msg.trim().is_empty());
-        assert_eq!(pdf_export_dialog_message(ExportFormat::Html), None);
-        assert_eq!(pdf_export_dialog_message(ExportFormat::Png), None);
-        assert_eq!(pdf_export_dialog_message(ExportFormat::Markdown), None);
-        assert_eq!(pdf_export_dialog_message(ExportFormat::Docx), None);
+    fn pdf_save_panel_suggests_the_document_name() {
+        assert_eq!(
+            ExportFormat::Pdf.default_filename(Some(Path::new("文稿.md"))),
+            "文稿.pdf"
+        );
+        assert_eq!(ExportFormat::Pdf.default_filename(None), "Untitled.pdf");
     }
 }

@@ -250,9 +250,6 @@ pub enum UserEvent {
     /// 打开官方发布页以手动下载安装包。
     #[cfg_attr(not(target_os = "macos"), allow(dead_code))]
     OpenUpdateReleases,
-    /// 非 macOS 平台在弹出系统保存面板前确认光栅 PDF 导出提示。
-    #[cfg(all(not(target_os = "macos"), not(target_arch = "wasm32")))]
-    ConfirmExportPdf(workspace::files::Pick),
     /// 重命名确认框中确认了跨笔记内部链接改写计划。
     ApplyLinkRewrites(Box<crate::app::workspace::link_rewrite::LinkRewritePlan>),
     /// 「要保存修改吗」提示框中的一个按钮被点击。
