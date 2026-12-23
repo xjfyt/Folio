@@ -273,7 +273,9 @@ pub(super) fn draw_quick_sections(app: &App, frame: &mut Frame<'_>) {
                 .file_name()
                 .and_then(|name| name.to_str())
                 .unwrap_or_default();
-            if app.file_icons().prefers_icons() {
+            if app.file_icons().prefers_icons()
+                || (!*is_dir && plinth_preview::markdown::is_markdown(path))
+            {
                 let kind = if *is_dir {
                     EntryKind::Dir
                 } else {
@@ -587,7 +589,18 @@ pub(super) fn draw_document_sidebar(app: &mut App, frame: &mut Frame<'_>) {
             let selected = app.editor.active == Some(index);
             document_row(app, frame, row, tree, selected);
             let y = center(row).1;
-            icons::ui(frame, UiIcon::FileText, (row.x + 23.0, y), 16.0, muted, row);
+            let icon = tab_names::tab_icon_name(doc);
+            if plinth_preview::markdown::is_markdown(std::path::Path::new(&icon)) {
+                draw_file_icon(
+                    frame,
+                    app,
+                    (row.x + 23.0 - icons::FILE_WIDTH * 0.5, y),
+                    &icon,
+                    row,
+                );
+            } else {
+                icons::ui(frame, UiIcon::FileText, (row.x + 23.0, y), 16.0, muted, row);
+            }
             let mut name = tab_names::document_title(doc);
             if let Some(folder) = tab_names::tab_folder(tabs, index) {
                 name.push_str("  ·  ");
@@ -670,6 +683,8 @@ pub(super) fn draw_document_sidebar(app: &mut App, frame: &mut Frame<'_>) {
             };
             icons::chevron(frame, (x - 14.0, y), 6.0, direction, muted, clip);
             icons::folder(frame, (x - 7.5, y - 6.0), entry.expanded, muted, clip);
+        } else if plinth_preview::markdown::is_markdown(&entry.path) {
+            draw_file_icon(frame, app, (x - icons::FILE_WIDTH * 0.5, y), &name, clip);
         } else {
             icons::ui(frame, UiIcon::FileText, (x, y), 15.0, muted, clip);
         }

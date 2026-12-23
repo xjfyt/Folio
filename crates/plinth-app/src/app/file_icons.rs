@@ -12,6 +12,7 @@ use super::App;
 use crate::icons::FileGlyph;
 use crate::theme::Palette;
 
+mod markdown;
 #[cfg(any(target_os = "macos", test))]
 mod system;
 #[cfg(target_os = "macos")]
@@ -112,6 +113,11 @@ impl Resolver<'_> {
         }
         match target {
             IconTarget::File(name) => {
+                if plinth_preview::markdown::is_markdown(std::path::Path::new(name))
+                    && let Some(icon) = markdown::icon()
+                {
+                    return FileIcon::Bitmap(icon);
+                }
                 let (glyph, color) = self.palette.file_icon(name);
                 FileIcon::Glyph(glyph, color)
             }
@@ -240,15 +246,15 @@ mod tests {
         assert!(icons.prefers_icons());
         let readme = IconTarget::File("/notes/README.md");
         assert!(matches!(icons.resolve(readme), FileIcon::Bitmap(p) if Rc::ptr_eq(&p, &pack.0)));
-        assert!(matches!(
-            icons.resolve(IconTarget::File("other.md")),
-            FileIcon::Glyph(..)
-        ));
+        let FileIcon::Bitmap(default) = icons.resolve(IconTarget::File("other.md")) else {
+            panic!("missing Markdown document icon");
+        };
+        assert!(!Rc::ptr_eq(&default, &pack.0));
         let light = Resolver {
             palette: Palette::for_dark(false),
             ..icons
         };
-        assert!(matches!(light.resolve(readme), FileIcon::Glyph(..)));
+        assert!(matches!(light.resolve(readme), FileIcon::Bitmap(p) if Rc::ptr_eq(&p, &default)));
         let folder = |expanded| IconTarget::entry(EntryKind::Dir, r"project\src", expanded);
         assert!(matches!(light.resolve(folder(true)), FileIcon::Bitmap(_)));
         assert!(matches!(
@@ -257,6 +263,48 @@ mod tests {
                 expanded: false,
                 ..
             }
+        ));
+    }
+
+    #[test]
+    fn markdown_tabs_and_tree_share_the_icon_without_changing_other_file_types() {
+        let icons = Resolver {
+            palette: Palette::for_dark(false),
+            provider: None,
+        };
+        let mut doc = plinth_editor::Document::from_text(plinth_editor::DocumentId(1), "");
+        let plain = crate::app::workspace::tab_names::tab_icon_name(&doc);
+        assert!(matches!(
+            icons.resolve(IconTarget::File(&plain)),
+            FileIcon::Glyph(..)
+        ));
+        doc.set_language("untitled.md");
+        let draft = crate::app::workspace::tab_names::tab_icon_name(&doc);
+        let FileIcon::Bitmap(icon) = icons.resolve(IconTarget::File(&draft)) else {
+            panic!("missing Markdown draft icon");
+        };
+        for name in [
+            "dir/README.MD",
+            "笔记.markdown",
+            "a.mdown",
+            "a.mkd",
+            "a.mkdn",
+        ] {
+            assert!(matches!(
+                icons.resolve(IconTarget::File(name)),
+                FileIcon::Bitmap(p) if Rc::ptr_eq(&p, &icon)
+            ));
+        }
+        doc.path = Some("目录/需求 · 版本一.MD".into());
+        let saved = crate::app::workspace::tab_names::tab_icon_name(&doc);
+        assert_eq!(saved, "需求 · 版本一.MD");
+        assert!(matches!(
+            icons.resolve(IconTarget::entry(EntryKind::Dir, "notes.md", false)),
+            FileIcon::Folder { .. }
+        ));
+        assert!(matches!(
+            icons.resolve(IconTarget::File("notes.md.txt")),
+            FileIcon::Glyph(..)
         ));
     }
 

@@ -2,9 +2,13 @@
 
 use std::path::Path;
 
+fn untitled(doc: &plinth_editor::Document) -> bool {
+    doc.path.is_none() && doc.title.is_none() && doc.reading.is_none() && doc.diff.is_none()
+}
+
 /// 文稿标题保留文件扩展名和特殊页面名称，只翻译尚未保存的新文稿。
 pub(crate) fn document_title(doc: &plinth_editor::Document) -> String {
-    if doc.path.is_none() && doc.title.is_none() && doc.reading.is_none() && doc.diff.is_none() {
+    if untitled(doc) {
         plinth_i18n::t!("document-untitled").to_owned()
     } else {
         doc.name().into_owned()
@@ -51,6 +55,16 @@ pub(crate) fn tab_folder(docs: &[plinth_editor::Document], index: usize) -> Opti
 /// 差异标签取所比较的文件名；其余标签的标题可能带有「· 差异」「· 提交号」等后缀，
 /// 按完整标题无法识别类型，因此取「·」之前的部分。
 pub(crate) fn tab_icon_name(doc: &plinth_editor::Document) -> String {
+    // 未命名文稿使用 Markdown 文件图标，虚拟名称只用于图标匹配。
+    if untitled(doc) && doc.preview_kind() == Some(plinth_editor::PreviewKind::Markdown) {
+        return "untitled.md".to_owned();
+    }
+    if let Some(name) = doc.path.as_deref().and_then(Path::file_name)
+        && doc.diff.is_none()
+        && doc.title.is_none()
+    {
+        return name.to_string_lossy().into_owned();
+    }
     doc.diff
         .as_deref()
         .and_then(plinth_editor::diff_view::DiffView::file_path)
