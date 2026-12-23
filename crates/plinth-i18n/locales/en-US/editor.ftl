@@ -183,7 +183,9 @@ editor-paste-cut-items = { $count ->
     }
 editor-paste-copy-failed = Couldn’t copy “{ $name }”: { $error }
 editor-paste-failed = Couldn’t paste “{ $name }”: { $error }
-editor-paste-image-save-first = Save this file first; the image will be saved in its folder
+editor-paste-image-draft-unavailable = The draft image folder is unavailable
+editor-paste-image-draft-changed = A draft image is missing or has changed. Paste it again
+editor-paste-image-draft-folder = The image folder is outside the workspace or contains a link. Check the image folder setting
 editor-paste-image-markdown-only = Images can only be pasted into Markdown files or the file tree
 editor-paste-image-save-failed = Couldn’t save the image: { $error }
 editor-paste-clipboard-empty = The clipboard is empty

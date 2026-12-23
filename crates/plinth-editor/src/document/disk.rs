@@ -266,6 +266,11 @@ impl Document {
             self.check_overwrite();
         }
         let (written, revision) = result?;
+        self.accept_write(written, revision);
+        Ok(())
+    }
+
+    fn accept_write(&mut self, written: Metadata, revision: Option<FileRevision>) {
         self.disk_revision = revision;
         self.reviewed = None;
         self.history.mark_saved();
@@ -278,6 +283,43 @@ impl Document {
         };
         self.conflict = false;
         self.disk_deleted = false;
+    }
+
+    /// 首次保存带附件的草稿。先在正文副本上改链，发布成功才更新路径和撤销栈。
+    /// `prepare` 在取得目标文件版本后复制附件，返回按字符偏移从后往前排列的改动。
+    ///
+    /// # Errors
+    ///
+    /// 附件无法写入、改动与原文不符、正文在写入前被替换或无法保存时保留原文。
+    pub fn save_draft_as(
+        &mut self,
+        path: PathBuf,
+        prepare: impl FnOnce() -> io::Result<Vec<plinth_core::Change>>,
+    ) -> io::Result<()> {
+        if let Some(reason) = self.readonly_reason() {
+            return Err(io::Error::new(io::ErrorKind::PermissionDenied, reason));
+        }
+        let mut staged = self.text.rope().ok_or_else(version::changed)?.clone();
+        let destination = SaveDestination::read(&path)?;
+        let changes = prepare()?;
+        let mut limit = staged.len_chars();
+        for change in &changes {
+            let end = change.start.saturating_add(change.removed.chars().count());
+            if end > limit || staged.slice(change.start..end) != change.removed.as_str() {
+                return Err(version::changed());
+            }
+            limit = change.start;
+        }
+        let (all, primary) = self.selections();
+        let transaction = self.save_transaction(changes, &all, primary);
+        transaction.apply(&mut staged);
+        destination.check(&path)?;
+        let validate = |target: &Path| destination.check(target);
+        let (written, revision) = write_rope(&path, &staged, self.encoding, Some(&validate))?;
+        self.apply(transaction);
+        self.set_path(path);
+        self.accept_write(written, Some(revision));
+        self.show_markdown_after_path_change();
         Ok(())
     }
 

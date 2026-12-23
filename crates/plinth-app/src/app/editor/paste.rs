@@ -12,6 +12,7 @@ use plinth_editor::paste::{self, CopyError, Snippet};
 use plinth_editor::{DocumentId, Workspace, display_name};
 use plinth_i18n::t;
 
+mod draft_images;
 #[cfg(not(target_arch = "wasm32"))]
 mod localize;
 
@@ -402,12 +403,21 @@ impl App {
 
     /// 把剪贴板中的图片 `png` 存入图片目录，在当前文档中插入 `![主名](…)` 并选中替代文字。
     ///
-    /// 其他文档、尚未保存的 Markdown 文档中不能粘贴图片，提示原因。
+    /// 尚未保存时先把图片放到草稿区，首次保存时按新文档路径整理附件。
     pub(in crate::app) fn paste_image(&mut self, png: &[u8]) {
+        if !self.can_paste_into_document() {
+            return;
+        }
         let dir = match self.markdown_dir() {
             Some(Some(dir)) => dir,
             Some(None) => {
-                self.flash(t!("editor-paste-image-save-first"));
+                match draft_images::stage(png) {
+                    Ok(snippet) => self.insert_snippet(snippet),
+                    Err(error) => self.notify(
+                        NoticeKind::Error,
+                        t!("editor-paste-image-save-failed", error = error.to_string()),
+                    ),
+                }
                 return;
             }
             None => {
@@ -415,10 +425,6 @@ impl App {
                 return;
             }
         };
-        if !self.can_paste_into_document() {
-            return;
-        }
-
         let Some(doc) = self.editor.active().and_then(|d| d.path.clone()) else {
             return;
         };

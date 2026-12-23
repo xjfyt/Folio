@@ -92,6 +92,128 @@ fn an_image_pasted_into_markdown_is_saved_beside_the_document() {
 }
 
 #[test]
+fn draft_images_are_recoverable_until_the_first_successful_save() {
+    let dir = sample_folder("draft-images");
+    let mut app = blank_app(false);
+    app.new_file();
+    let id = app.editor.active().unwrap().id;
+    app.clipboard.copied_image = Some(b"first".to_vec());
+    app.paste();
+    let draft = text(&app);
+    assert_eq!(selected(&app), "image");
+    let url = draft
+        .strip_prefix("![image](")
+        .unwrap()
+        .strip_suffix(')')
+        .unwrap();
+    let source = plinth_preview::links::local_target(None, url).unwrap();
+    assert_eq!(source.parent(), App::draft_images_dir().as_deref());
+    assert_eq!(std::fs::read(&source).unwrap(), b"first");
+    app.on_picked(Pick::SaveAs(id), None);
+    assert_eq!(text(&app), draft);
+
+    // 丢失、被替换的临时文件不能导致写出坏链或复制无关内容。
+    let target = dir.join("随笔.md");
+    std::fs::write(&source, b"other").unwrap();
+    assert!(!app.save_document(id, Some(target.clone())));
+    assert_eq!(text(&app), draft);
+    assert!(!target.exists() && !dir.join("image.png").exists());
+    std::fs::write(&source, b"first").unwrap();
+
+    // 图片写出成功但正文发布失败，不能改变未命名标签和撤销历史。
+    let blocked = dir.join("blocked.md");
+    std::fs::create_dir(&blocked).unwrap();
+    assert!(!app.save_document(id, Some(blocked)));
+    assert!(app.editor.active().unwrap().path.is_none());
+    assert_eq!(text(&app), draft);
+    app.run(Command::Undo);
+    assert_eq!(text(&app), "");
+    app.run(Command::Redo);
+    assert_eq!(text(&app), draft);
+
+    // 选择位置后，另一进程在复制图片期间抢先创建了文稿。不能覆盖它。
+    let late = dir.join("late.md");
+    let result = app
+        .editor
+        .active_mut()
+        .unwrap()
+        .save_draft_as(late.clone(), || {
+            std::fs::write(&late, "其他进程")?;
+            Ok(vec![plinth_core::Change {
+                start: 9,
+                removed: url.to_owned(),
+                inserted: "image.png".into(),
+            }])
+        });
+    assert!(result.is_err());
+    assert_eq!(std::fs::read_to_string(late).unwrap(), "其他进程");
+    assert!(app.editor.active().unwrap().path.is_none());
+    assert_eq!(text(&app), draft);
+
+    // 重启后只靠恢复的正文就能找回临时图片。同图只复制一次，保留用户编辑的替代文字。
+    let mut recovered = blank_app(false);
+    recovered.new_file();
+    let id = recovered.editor.active().unwrap().id;
+    let original = format!("图示：![示例]({url})\n\n{draft}\n\n`{draft}`");
+    recovered.run(Command::Insert(original.clone()));
+    recovered.config.markdown_image_folder = Some("${filename}.assets".into());
+    recovered.config.markdown_image_name = Some("${filename}-shot".into());
+    let assets = dir.join("随笔.assets");
+    std::fs::create_dir(&assets).unwrap();
+    std::fs::write(assets.join("随笔-shot.png"), b"existing").unwrap();
+    assert!(recovered.save_document(id, Some(target.clone())));
+    let link = "随笔.assets/随笔-shot-1.png";
+    let saved = format!("图示：![示例]({link})\n\n![image]({link})\n\n`{draft}`");
+    assert_eq!(std::fs::read_to_string(&target).unwrap(), saved);
+    assert_eq!(
+        std::fs::read(assets.join("随笔-shot.png")).unwrap(),
+        b"existing"
+    );
+    assert_eq!(std::fs::read(dir.join(link)).unwrap(), b"first");
+    assert_eq!(std::fs::read_dir(assets).unwrap().count(), 2);
+    assert_eq!(text(&recovered), saved);
+    assert!(!recovered.editor.active().unwrap().is_dirty());
+    recovered.run(Command::Undo);
+    assert_eq!(text(&recovered), original);
+    assert_eq!(std::fs::read(source).unwrap(), b"first");
+    recovered.run(Command::Redo);
+    assert_eq!(text(&recovered), saved);
+    assert!(!recovered.editor.active().unwrap().is_dirty());
+    let _ = std::fs::remove_dir_all(dir);
+}
+
+#[test]
+fn draft_images_respect_workspace_locks_and_reject_escaping_settings() {
+    let dir = sample_folder("draft-images-locked");
+    let mut app = app_with(&dir, false);
+    app.editor.new_untitled_note();
+    let id = app.editor.active().unwrap().id;
+    app.paste_image(b"draft");
+    let original = text(&app);
+    let path = dir.join("note.md");
+    let lock = plinth_config::WorkspaceLayout::new(app.editor.root().unwrap())
+        .try_acquire_lock()
+        .unwrap()
+        .unwrap();
+    app.panels.project_image_folder = Some("images".into());
+    assert!(!app.save_document(id, Some(path.clone())));
+    assert!(!dir.join("images").exists());
+    drop(lock);
+    app.panels.project_image_folder = Some("../outside".into());
+    assert!(!app.save_document(id, Some(path.clone())));
+    assert!(!path.exists());
+    assert_eq!(text(&app), original);
+    app.panels.project_image_folder = Some("images".into());
+    assert!(app.save_document(id, Some(path)));
+    assert_eq!(text(&app), "![image](images/image.png)");
+    assert_eq!(
+        std::fs::read(dir.join("images/image.png")).unwrap(),
+        b"draft"
+    );
+    let _ = std::fs::remove_dir_all(dir);
+}
+
+#[test]
 fn the_tree_copies_files_and_pastes_text_and_images_as_new_files() {
     let folder = search_folder("paste-tree");
     let mut app = app_with(&folder, false);

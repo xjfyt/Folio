@@ -1456,8 +1456,11 @@ impl App {
             }
         }
         let result = match to {
-            Some(path) => doc.save_as(path),
+            Some(path) => self.save_as_with_draft_images(id, path),
             None => doc.save(),
+        };
+        let Some(doc) = self.editor.document(id) else {
+            return false;
         };
         let name = doc.name().into_owned();
 

@@ -1415,6 +1415,16 @@ impl Document {
 
         // 每个选区都按修改映射过去，撤销时也回到原来的各个选区，多光标不会因保存而丢失。
         let changes = diff::line_changes(&old, &new);
+        self.apply(self.save_transaction(changes, &all, primary));
+        true
+    }
+
+    fn save_transaction(
+        &self,
+        changes: Vec<plinth_core::Change>,
+        all: &[Selection],
+        primary: usize,
+    ) -> Transaction {
         let ends: Vec<usize> = all.iter().flat_map(|s| [s.anchor, s.head]).collect();
         let mapped = diff::map_positions(&changes, &ends)
             .as_chunks::<2>()
@@ -1425,10 +1435,9 @@ impl Document {
         let (mapped, after) = merge(mapped, primary);
         let mut transaction =
             Transaction::new(changes, all[primary], mapped[after], EditKind::Other);
-        transaction.extra_before = others(&all, primary);
+        transaction.extra_before = others(all, primary);
         transaction.extra_after = others(&mapped, after);
-        self.apply(transaction);
-        true
+        transaction
     }
 }
 

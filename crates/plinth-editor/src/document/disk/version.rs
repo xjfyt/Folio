@@ -43,7 +43,8 @@ impl FileRevision {
         Ok(Self(hasher.finalize().into()))
     }
 
-    pub(crate) fn hex(self) -> String {
+    /// Lowercase SHA-256 for content-addressed files.
+    pub fn hex(self) -> String {
         plinth_config::sync::e2ee::hex_encode(&self.0)
     }
 }

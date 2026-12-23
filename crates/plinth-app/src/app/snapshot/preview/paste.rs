@@ -3,6 +3,27 @@
 use super::*;
 
 #[test]
+fn draft_images_render_before_and_after_the_first_save() {
+    let dir = sample_folder("md-live-draft-image");
+    let mut app = blank_app(false);
+    app.new_file();
+    settle(&mut app);
+    let id = app.editor.active().unwrap().id;
+    let png = plinth_editor::paste::encode_png(80, 40, &[90; 80 * 40 * 4]).unwrap();
+    app.clipboard.copied_image = Some(png.clone());
+    app.paste();
+    settle(&mut app);
+    assert!(app.editor.active().unwrap().path.is_none());
+    assert_eq!(app.hits.markdown_images.len(), 1, "{}", doc_text(&app));
+    assert!(app.save_document(id, Some(dir.join("note.md"))));
+    settle(&mut app);
+    assert_eq!(doc_text(&app), "![image](image.png)");
+    assert_eq!(app.hits.markdown_images.len(), 1);
+    assert_eq!(std::fs::read(dir.join("image.png")).unwrap(), png);
+    let _ = std::fs::remove_dir_all(dir);
+}
+
+#[test]
 fn pasting_urls_and_spreadsheet_cells_rewrites_them() {
     let (mut app, dir) = live_doc("md-paste-link", "见文档。\n\n`代码`\n\n```\n块\n```\n");
     let select = |app: &mut App, needle: &str| {
