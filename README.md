@@ -67,6 +67,8 @@ Move the pointer to the bottom of the sidebar and choose **Open Folder…**, or 
 
 ### Keep reference material beside your notes
 
+Paste images directly into a new Markdown draft. On the first save, Folio copies the images and updates links according to your preferences. Choose **File → Export → Export as Word (.docx)** to create an editable document without Pandoc. The exporter skips remote downloads and uses alt text for images it cannot embed.
+
 Open the [studio notebook](crates/plinth-web/assets/en) and explore the [JSON routing graph](crates/plinth-web/assets/en/studio-rig-routing.json). You can also preview images, SVG, CSV, XLSX, DOCX and PDF files. Format support varies by platform.
 
 <p align="center">
@@ -80,6 +82,8 @@ Run `cargo xtask bench 20 --record target/reference.jsonl` to measure startup, f
 ## Get Started
 
 Sign in to GitHub and choose your system and architecture on the [Folio release page](https://github.com/xjfyt/Folio/releases/latest). Windows offers EXE, MSI and portable ZIP packages. macOS offers DMG and ZIP files. Linux offers AppImage, DEB, RPM and tar.gz files. The web ZIP contains a WebAssembly library. Windows installers are unsigned and the macOS app is ad hoc signed without notarization. Use SHA256SUMS.txt to check the downloads.
+
+Save and quit Folio before upgrading. Use `-setup.exe` for per-user installations and `.msi` for all users. They upgrade separately. Fresh installs default to a `Folio` folder and upgrades retain the original location. Reopening the same installed MSI starts maintenance mode.
 
 ### Build from source
 

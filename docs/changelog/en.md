@@ -1,3 +1,22 @@
+## 0.1.2 · 2026-12-23
+
+Save your work and quit Folio before upgrading. Match the installed architecture and package type. On Windows, use `-setup.exe` for a per-user installation and `.msi` for all users. Upgrade existing side-by-side installations separately. Windows installers are unsigned. The macOS app is ad hoc signed without Apple notarization. The Web ZIP is a library for integration. This release does not use upstream automatic updates.
+
+### ✨ Feature
+
+- Desktop builds export editable Word documents (.docx) without Pandoc. Common formatting, tables, lists and local images are supported. Unavailable images use alt text and formulas retain source notation.
+- Windows installers register New → Markdown Document while preserving existing defaults and templates.
+
+### ⚡ Optimization
+
+- Markdown documents keep about a third of the previous top margin. New and open Markdown files share an icon, using the local Typora icon on Windows when available.
+- PDF export opens the save dialog directly. Output remains rasterized.
+
+### 🐛 Fixed
+
+- Paste images into unsaved drafts. The first save copies the images according to your settings and rewrites the links. Cached originals remain available for undo and recovery.
+- New Windows installations default to a Folio directory. Upgrades retain the previous location. Installers guard against accidentally adding a second installation type.
+
 ## 0.1.1 · 2026-12-22
 
 Choose x64 or ARM64 for Windows and Linux, or Intel or Apple silicon for macOS. The web ZIP contains a WebAssembly library and JavaScript bindings. Save, quit and install the same package type and architecture to upgrade manually. The Windows installers are unsigned. The macOS app is ad hoc signed and has no Apple notarization. This build does not use upstream automatic updates.
