@@ -3,7 +3,7 @@ import { execFileSync } from "node:child_process";
 import { readFileSync } from "node:fs";
 import { pathToFileURL } from "node:url";
 import { parseArgs } from "node:util";
-import { githubOnly, MIRROR_BASE } from "../common/config.mjs";
+import { githubOnly, MIRROR_BASE, requireUpstreamWorkflow } from "../common/config.mjs";
 import { checkBytes, download, forAssets, withPublished } from "./published.mjs";
 import { workspaceVersion } from "../common/version.mjs";
 import { join } from "node:path";
@@ -88,6 +88,7 @@ async function main() {
   const { values: { tag, dir } } = parseArgs({ options: { tag: { type: "string" }, dir: { type: "string" } } });
   if (!tag || !dir) throw new Error("Usage: node release/distribution/sync-r2.mjs --tag <tag> --dir <dir>");
   if (githubOnly(tag.slice(1))) throw new Error("GitHub-only releases cannot be mirrored");
+  requireUpstreamWorkflow();
   const token = process.env.CLOUDFLARE_API_TOKEN?.trim();
   if (!token) {
     console.log("CLOUDFLARE_API_TOKEN is not set; skipping Cloudflare R2 release sync.");

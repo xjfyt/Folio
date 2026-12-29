@@ -38,6 +38,24 @@ export function isPrerelease(version) {
   return parseSemver(version).prerelease.length > 0;
 }
 
+export function releaseVersion(version) {
+  const parsed = parseSemver(version);
+  if (parsed.build) throw new Error("Release tags and update channels do not support build metadata");
+  return parsed;
+}
+
+export function msiVersion(version) {
+  const { major, minor, patch, prerelease } = releaseVersion(version);
+  if (major > 255 || minor > 255 || patch > 65535) throw new Error(`${version} exceeds the MSI limits (255.255.65535)`);
+  const core = `${major}.${minor}.${patch}`;
+  if (!prerelease.length) return core;
+  const revision = prerelease.findLast(part => typeof part === "number") ?? 0;
+  if (revision > 65535) throw new Error(`${version}: prerelease number exceeds 65535`);
+  return `${core}.${revision}`;
+}
+
+export const channelOf = (version) => isPrerelease(version) ? "beta" : "stable";
+
 export function compareSemver(a, b) {
   const left = typeof a === "string" ? parseSemver(a) : a;
   const right = typeof b === "string" ? parseSemver(b) : b;

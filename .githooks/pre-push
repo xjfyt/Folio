@@ -7,23 +7,24 @@ remote_url="$(printf '%s' "$destination" | tr '[:upper:]' '[:lower:]')"
 check_commits="$(dirname "$0")/check-commits.sh"
 zero=0000000000000000000000000000000000000000
 
-# During migration the secondary remote is read-only, including when addressed
-# through a URL or an alias. A fresh public clone uses the normal origin remote.
-official=false
-if [[ "${remote_url%/}" =~ (^|[@/])(ssh\.)?github\.com(:[0-9]+)?[:/]deeix-ai/plinth(\.git)?$ ]]; then
-    official=true
+# Never send Folio work to the upstream project or to the historical public remote.
+if [[ "$remote_name" == public || "${remote_url%/}" =~ (^|[@/])(ssh\.)?github\.com(:[0-9]+)?[:/]deeix-ai/plinth(\.git)?$ ]]; then
+    echo "The upstream project and the public remote are read-only." >&2
+    exit 1
 fi
-# An SSH alias may hide the host name. Compare the actual configured push URLs too.
-migration_target=false
+# A configured public push URL can use an SSH host alias.
 if git config --get remote.public.url >/dev/null; then
     while IFS= read -r url; do
-        if [[ "${url%/}" == "${destination%/}" ]]; then migration_target=true; break; fi
+        if [[ "${url%/}" == "${destination%/}" ]]; then
+            echo "This destination is the read-only public remote." >&2
+            exit 1
+        fi
     done < <(git remote get-url --push --all public)
-    if "$official"; then migration_target=true; fi
 fi
-if [[ "$remote_name" == public ]] || "$migration_target"; then
-    echo "The public migration remote is read-only in this checkout." >&2
-    exit 1
+
+official=false
+if [[ "${remote_url%/}" =~ (^|[@/])(ssh\.)?github\.com(:[0-9]+)?[:/]xjfyt/folio(\.git)?$ ]]; then
+    official=true
 fi
 
 # Check what Git will actually send. HEAD can be unrelated to an explicit refspec.
@@ -33,7 +34,7 @@ while read -r local_ref local_sha remote_ref remote_sha; do
             refs/tags/*|refs/heads/update-channels|refs/heads/update-channels-c|refs/heads/release-stub)
                 echo "Use the release workflow for distribution refs: $remote_ref" >&2
                 exit 1 ;;
-            refs/heads/main|refs/heads/dev)
+            refs/heads/main)
                 if [[ "$local_sha" == "$zero" ]] || { [[ "$remote_sha" != "$zero" ]] && ! git merge-base --is-ancestor "$remote_sha" "$local_sha"; }; then
                     echo "Refusing deletion or non-fast-forward update of $remote_ref" >&2
                     exit 1
@@ -43,7 +44,7 @@ while read -r local_ref local_sha remote_ref remote_sha; do
     [[ "$remote_ref" == refs/heads/* && "$local_sha" != "$zero" ]] || continue
     base="$remote_sha"
     if [[ "$base" == "$zero" ]]; then
-        base="$(git rev-parse --verify --quiet refs/remotes/origin/dev || git rev-parse --verify --quiet refs/remotes/origin/main || true)"
+        base="$(git rev-parse --verify --quiet refs/remotes/origin/main || true)"
     fi
     if [[ -n "$base" ]]; then
         bash "$check_commits" "$base" "$local_sha"

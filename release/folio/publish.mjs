@@ -57,7 +57,8 @@ export function verifyAssets(assets, files) {
 
 function publish(version) {
   const sha = process.env.GITHUB_SHA;
-  if (process.env.GITHUB_REPOSITORY !== repo || !/^[a-f0-9]{40}$/.test(sha)) {
+  if (process.env.GITHUB_REPOSITORY !== repo || process.env.GITHUB_REF !== "refs/heads/main" ||
+      process.env.EXPECTED_SHA !== sha || !/^[a-f0-9]{40}$/.test(sha)) {
     throw new Error("Unexpected repository or commit");
   }
   const gh = (...args) => execFileSync("gh", args, { encoding: "utf8" }).trim();
@@ -78,6 +79,7 @@ function publish(version) {
   gh("release", "upload", tag, "-R", repo, ...files.map(file => join("dist", file)));
   const path = "releases/" + draft.id;
   const ready = api(path);
+  if (api("git/ref/heads/main").object.sha !== sha) throw new Error("Branch moved");
   if (!ready.draft || ready.tag_name !== tag || api("git/ref/tags/" + tag).object.sha !== sha) {
     throw new Error("Draft or tag changed");
   }

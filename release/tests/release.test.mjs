@@ -617,7 +617,7 @@ test("Linux glibc baseline is pinned to 2.28 for x86_64 and aarch64", () => {
   const debScript = readFileSync(join(root, "release/linux/package.sh"), "utf8");
   assert.match(debScript, /libc6 \(>= \$GLIBC_FLOOR\)/);
 
-  const linuxWorkflow = readFileSync(join(root, ".github/workflows/release-linux.yml"), "utf8");
+  const linuxWorkflow = readFileSync(join(root, "release/upstream/workflows/release-linux.yml"), "utf8");
   assert.match(linuxWorkflow, /cache-key:\s*\$\{\{\s*env\.TARGET\s*\}\}-\$\{\{\s*hashFiles\('release\/linux\/baseline\.env'\)\s*\}\}/);
 });
 
@@ -775,12 +775,12 @@ test("all platform release workflows and packagers bundle Folio-pty helper", () 
   assert.match(xtaskDmg, /MacOS\/Folio-pty/);
   assert.match(xtaskDmg, /\.arg\(&helper\)/);
 
-  const macosWorkflow = readFileSync(join(root, ".github/workflows/release-macos.yml"), "utf8");
+  const macosWorkflow = readFileSync(join(root, "release/upstream/workflows/release-macos.yml"), "utf8");
   const macosVerify = readFileSync(join(root, "release/macos/verify.sh"), "utf8");
   assert.match(macosWorkflow, /bash release\/build\.sh --target "\$TARGET" -p folio -p folio-pty/);
   assert.match(macosVerify, /Contents\/MacOS\/Folio-pty/);
 
-  const linuxWorkflow = readFileSync(join(root, ".github/workflows/release-linux.yml"), "utf8");
+  const linuxWorkflow = readFileSync(join(root, "release/upstream/workflows/release-linux.yml"), "utf8");
   const linuxPackage = readFileSync(join(root, "release/linux/package.sh"), "utf8");
   const archPkgbuild = readFileSync(join(root, "release/linux/arch/PKGBUILD"), "utf8");
   const archPackage = readFileSync(join(root, "release/linux/arch/package.sh"), "utf8");
@@ -799,7 +799,7 @@ test("all platform release workflows and packagers bundle Folio-pty helper", () 
   assert.match(rpmSpec, /^%\{_bindir\}\/Folio$/m);
   assert.match(rpmSpec, /%\{_bindir\}\/Folio-pty/);
 
-  const windowsWorkflow = readFileSync(join(root, ".github/workflows/release-windows.yml"), "utf8");
+  const windowsWorkflow = readFileSync(join(root, "release/upstream/workflows/release-windows.yml"), "utf8");
   const windowsConpty = readFileSync(join(root, "release/windows/conpty.ps1"), "utf8");
   const windowsPackage = readFileSync(join(root, "release/windows/package.ps1"), "utf8");
   const windowsSign = readFileSync(join(root, "release/windows/sign.ps1"), "utf8");

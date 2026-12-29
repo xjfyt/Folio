@@ -1,11 +1,10 @@
 // Validate release version, MSI mapping, prerelease convention, and bilingual changelogs.
-import { readFileSync } from "node:fs";
+import { readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { parseArgs } from "node:util";
 import { pathToFileURL } from "node:url";
 
-import { channelBase, channelOf, msiVersion } from "./config.mjs";
-import { isPrerelease, root, workspaceVersion } from "./version.mjs";
+import { channelOf, isPrerelease, msiVersion, root, workspaceVersion } from "./version.mjs";
 
 const PRERELEASE_PATTERN = /^\d+\.\d+\.\d+-(alpha|beta|rc)\.\d+$/;
 export const CHANGELOG = { en: "docs/changelog/en.md", zh: "docs/changelog/zh-CN.md" };
@@ -102,17 +101,19 @@ export function checkRelease({ directory = root, version, requireChangelog = tru
     version: resolved,
     channel: channelOf(resolved),
     msiVersion: msi,
-    updateBase: channelBase(resolved),
   };
 }
 
 if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {
   try {
-    const { values } = parseArgs({ options: { "skip-changelog": { type: "boolean" } } });
-    const result = checkRelease({ requireChangelog: !values["skip-changelog"] });
-    console.log(
-      `Release check passed: version=${result.version} channel=${result.channel} msi=${result.msiVersion} updateBase=${result.updateBase}`,
-    );
+    const { values } = parseArgs({ options: {
+      "skip-changelog": { type: "boolean" }, "windows-config": { type: "string" },
+    } });
+    const { version, channel, msiVersion } = checkRelease({ requireChangelog: !values["skip-changelog"] });
+    if (values["windows-config"]) {
+      writeFileSync(values["windows-config"], JSON.stringify({ version, msiVersion }) + "\n", { flag: "wx" });
+    }
+    console.log(`Release check passed: version=${version} channel=${channel} msi=${msiVersion}`);
   } catch (error) {
     console.error(error.message);
     process.exitCode = 1;

@@ -1,8 +1,9 @@
-// Release build inputs: update channel and public key, signing thumbprint, and MSI version.
+// Plinth signed release history. Folio builds read only version.mjs and check-release.mjs.
 import { appendFileSync, readFileSync, writeFileSync } from "node:fs";
 import { pathToFileURL } from "node:url";
 import { parseArgs } from "node:util";
-import { isPrerelease, parseSemver, workspaceVersion } from "./version.mjs";
+import { channelOf, isPrerelease, msiVersion, releaseVersion, workspaceVersion } from "./version.mjs";
+export { channelOf, msiVersion };
 
 // A and B describe archived releases. Only C is available to new builds.
 export const pinnedKeys = Object.freeze({
@@ -10,12 +11,6 @@ export const pinnedKeys = Object.freeze({
   current: "PNSBtPPEuRhGgfXBl75FPBbFoCgkQ5vDm1utBoujopI=",
   unified: "3ZWAp++Np9Qj5apzpxY0nh2DL6SgGGo65rxg5t5tJeg=",
 });
-
-function releaseVersion(version) {
-  const parsed = parseSemver(version);
-  if (parsed.build) throw new Error("Release tags and update channels do not support build metadata");
-  return parsed;
-}
 
 export function signingGroup(version) {
   releaseVersion(version);
@@ -35,17 +30,14 @@ export function githubOnly(version) {
   return version === "0.1.0-rc.1";
 }
 
-export function msiVersion(version) {
-  const { major, minor, patch, prerelease } = releaseVersion(version);
-  if (major > 255 || minor > 255 || patch > 65535) throw new Error(`${version} exceeds the MSI limits (255.255.65535)`);
-  const core = `${major}.${minor}.${patch}`;
-  if (!prerelease.length) return core;
-  const revision = prerelease.findLast(part => typeof part === "number") ?? 0;
-  if (revision > 65535) throw new Error(`${version}: prerelease number exceeds 65535`);
-  return `${core}.${revision}`;
+export const PUBLIC_REPOSITORY = "DEEIX-AI/plinth";
+// Archived commands must never use a Folio maintainer's credentials or remote.
+export function requireUpstreamWorkflow() {
+  if (process.env.GITHUB_ACTIONS !== "true" || process.env.GITHUB_REPOSITORY !== PUBLIC_REPOSITORY) {
+    throw new Error("Requires the upstream release workflow. Folio uses release/folio/publish.mjs.");
+  }
 }
 
-export const PUBLIC_REPOSITORY = "DEEIX-AI/plinth";
 export const MIRROR_BASE = "https://dl.plinthwrite.com";
 const releases = `https://github.com/${PUBLIC_REPOSITORY}/releases`;
 
@@ -60,7 +52,6 @@ const stableBase = version => /^0\.0\.[1-5]$/.test(version)
 export const betaBase = version => ["0.0.8", "0.1.0-beta.2"].includes(version)
   ? `${releases}/download/beta` : `https://raw.githubusercontent.com/${PUBLIC_REPOSITORY}/${betaBranch(version)}/beta`;
 export const BETA_CHANNEL_BASE = `https://raw.githubusercontent.com/${PUBLIC_REPOSITORY}/${UPDATE_CHANNELS_BRANCH}/beta`;
-export const channelOf = (version) => isPrerelease(version) ? "beta" : "stable";
 export const channelBase = (version) => isPrerelease(version) ? betaBase(version) : stableBase(version);
 
 export function updateChannels(version) {
@@ -127,7 +118,7 @@ function main() {
   const config = releaseConfig({ version, thumbprint });
   if (output) writeFileSync(output, `${JSON.stringify(config)}\n`);
   else process.stdout.write(`${JSON.stringify(config)}\n`);
-  if (process.env.GITHUB_ENV) {
+  if (process.env.GITHUB_ENV && process.env.GITHUB_REPOSITORY === PUBLIC_REPOSITORY) {
     appendFileSync(process.env.GITHUB_ENV,
       `PLINTH_UPDATE_CHANNELS=${config.updateChannels}\nPLINTH_UPDATE_PUBLIC_KEY=${config.updatePublicKey}\n`);
   }

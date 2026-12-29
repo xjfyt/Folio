@@ -5,7 +5,7 @@ import { join } from "node:path";
 import { pathToFileURL } from "node:url";
 import { parseArgs } from "node:util";
 
-import { pinnedKeys, requireUnified, betaBase, betaBranch, githubOnly, PUBLIC_REPOSITORY, STABLE_CHANNEL_BASE } from "../common/config.mjs";
+import { pinnedKeys, requireUnified, requireUpstreamWorkflow, betaBase, betaBranch, githubOnly, PUBLIC_REPOSITORY, STABLE_CHANNEL_BASE } from "../common/config.mjs";
 import { betaBranchHead, shouldMarkLatest, shouldSyncBetaChannel, syncBetaChannel } from "../common/publish.mjs";
 import { checkActiveRelease, checkBytes, download, latestStable, publicReleases, withPublished } from "./published.mjs";
 import { createMissing, verifyMirror } from "./sync-r2.mjs";
@@ -107,6 +107,7 @@ if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) 
     const { values } = parseArgs({ options: {
       tag: { type: "string" }, sha: { type: "string" }, repair: { type: "string" }, "skip-r2": { type: "boolean" }, dir: { type: "string" },
     } });
+    if (values.repair) requireUpstreamWorkflow();
     await verifyPublished({
       tag: values.tag, expectedSha: values.sha, repair: values.repair, skipR2: values["skip-r2"], expectedDirectory: values.dir,
     });

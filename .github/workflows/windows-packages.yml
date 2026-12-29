@@ -12,6 +12,10 @@ on:
     paths:
       - 'crates/**'
       - 'release/windows/**'
+      - 'release/build.sh'
+      - 'release/common/check-release.mjs'
+      - 'release/common/version.mjs'
+      - '.github/workflows/windows-packages.yml'
       - 'Cargo.*'
       - 'VERSION'
 
@@ -45,8 +49,7 @@ jobs:
       - name: Build editor and terminal helper
         shell: bash
         run: |
-          # Only use the version metadata. Personal builds do not poll upstream feeds.
-          env -u GITHUB_ENV node release/common/config.mjs --output "$RUNNER_TEMP/build-config.json"
+          node release/common/check-release.mjs --skip-changelog --windows-config "$RUNNER_TEMP/build-config.json"
           bash release/build.sh --target "$TARGET" -p folio -p folio-pty
           cargo xtask icons "target/$TARGET/release/bundle/icons"
       - name: Install packaging tools and stage console host

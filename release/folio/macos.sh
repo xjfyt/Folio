@@ -11,7 +11,7 @@ case "$target" in
 esac
 [[ "$(uname -s)" == Darwin ]] || { echo "Requires macOS" >&2; exit 2; }
 
-unset PLINTH_UPDATE_CHANNELS PLINTH_UPDATE_PUBLIC_KEY PLINTH_UPDATE_PRIVATE_KEY
+unset PLINTH_UPDATE_CHANNELS PLINTH_UPDATE_PUBLIC_KEY PLINTH_UPDATE_PRIVATE_KEY PLINTH_UNIFIED_UPDATE_PRIVATE_KEY
 version="$(node release/common/version.mjs)"
 stem="Folio-$version-macos-$label"
 mkdir -p dist

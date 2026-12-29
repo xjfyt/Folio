@@ -185,7 +185,7 @@ def run_self_test() -> None:
     assert compute_test_args(members, ["Cargo.toml"]) == "--workspace"
     assert compute_test_args(members, [".github/workflows/ci.yml"]) == "--workspace"
     assert compute_test_args(members, ["crates/folio/src/main.rs", "README.md"]) == "-p folio"
-    for file in ["LICENSE", "NOTICE", ".github/workflows/release-sync-website.yml", "bucket/folio.json"]:
+    for file in ["LICENSE", "NOTICE", ".github/workflows/folio-release.yml", "bucket/folio.json"]:
         assert compute_test_args(members, ["crates/folio/src/main.rs", file]) == "--workspace", file
     assert compute_test_args(members, ["README.md"]) == "--workspace"
     assert compute_test_args(members, ["xtask/src/sparkle.rs"], doc_only=True) == ""

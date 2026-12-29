@@ -7,11 +7,11 @@ import test from "node:test";
 import { root } from "../common/version.mjs";
 
 test("CI, composite actions and release workflows reference existing local scripts", () => {
-  const github = join(root, ".github");
+  const folders = [".github", "release/upstream/workflows"];
   const script = /(?:^|[\s"'=(])(?:\.\/)?((?:\.githooks|release|xtask\/scripts|scripts)\/[\w./-]+\.(?:sh|py|ps1|mjs|env))\b/gm;
-  for (const file of readdirSync(github, { recursive: true })) {
+  for (const file of folders.flatMap(folder => readdirSync(join(root, folder), { recursive: true }).map(file => join(folder, file)))) {
     if (!/\.ya?ml$/.test(file)) continue;
-    const source = readFileSync(join(github, file), "utf8");
+    const source = readFileSync(join(root, file), "utf8");
     for (const [, path] of source.matchAll(script)) {
       // These two files are read from the original v0.1.0 tag, exercised in build-plan.test.mjs.
       if (file.endsWith("release-sync-website.yml") &&
@@ -22,7 +22,7 @@ test("CI, composite actions and release workflows reference existing local scrip
 });
 
 // Only feed the hook local ref updates. No remote is contacted.
-test("pre-push separates the migration checkout from ordinary public clones", { skip: process.platform === "win32" }, t => {
+test("pre-push protects Folio distribution refs and keeps the upstream read-only", { skip: process.platform === "win32" }, t => {
   const cwd = mkdtempSync(join(tmpdir(), "plinth-hook-"));
   t.after(() => rmSync(cwd, { recursive: true, force: true }));
   const env = { PATH: process.env.PATH, HOME: cwd, GIT_CONFIG_NOSYSTEM: "1", ALLOW_PUBLIC_PUSH: "1" };
@@ -38,7 +38,8 @@ test("pre-push separates the migration checkout from ordinary public clones", { 
   const good = commit("fix: preserve a note");
   const bad = commit("invalid");
   const zero = "0".repeat(40);
-  const official = "https://github.com/DEEIX-AI/plinth.git";
+  const official = "https://github.com/xjfyt/Folio.git";
+  const upstream = "https://github.com/DEEIX-AI/plinth.git";
   const update = (ref, local = good, remote = base) => `refs/heads/main ${local} refs/${ref} ${remote}\n`;
   const check = (input, name = "origin", url = official) => spawnSync("bash",
     [join(root, ".githooks/pre-push"), name, url], { cwd, env, input, encoding: "utf8" });
@@ -51,16 +52,19 @@ test("pre-push separates the migration checkout from ordinary public clones", { 
   for (const ref of ["heads/update-channels", "heads/update-channels-c", "heads/release-stub", "tags/v0.0.11", "tags/v0.1.789"]) {
     assert.notEqual(check(update("heads/main") + update(ref, good, zero)).status, 0, ref);
   }
-  assert.notEqual(check(update("heads/dev", zero)).status, 0);
+  assert.notEqual(check(update("heads/main", zero)).status, 0);
+  assert.equal(check(update("heads/topic", zero)).status, 0);
   assert.notEqual(check(update("heads/main", base, good)).status, 0);
-  for (const url of ["ssh://git@ssh.github.com:443/DEEIX-AI/plinth.git", "https://github.com:443/DEEIX-AI/plinth/"]) {
+  for (const url of ["ssh://git@ssh.github.com:443/xjfyt/FOLIO.git", "https://github.com:443/xjfyt/Folio/", "git@github.com:xjfyt/Folio.git"]) {
     assert.notEqual(check(update("tags/v1.0.0", good, zero), "origin", url).status, 0);
   }
-  git("remote", "set-url", "origin", "https://github.com/example/private");
-  git("remote", "add", "public", official);
+  for (const url of [upstream, "git@github.com:deeix-ai/PLINTH.git", "ssh://git@ssh.github.com:443/DEEIX-AI/plinth/"]) {
+    assert.notEqual(check(update("heads/main"), "origin", url).status, 0);
+  }
+  git("remote", "add", "public", upstream);
   assert.notEqual(check(update("heads/main"), "public").status, 0);
   assert.notEqual(check(update("heads/main"), "other", "git@github.com:deeix-ai/PLINTH.git").status, 0);
-  assert.notEqual(check(update("heads/main"), "origin").status, 0);
+  assert.equal(check(update("heads/main"), "origin").status, 0);
   git("remote", "set-url", "--push", "public", "git@work-git:DEEIX-AI/plinth.git");
   assert.notEqual(check(update("heads/main"), "alias", "git@work-git:DEEIX-AI/plinth.git").status, 0);
   assert.equal(check(update("heads/topic"), "origin", "https://github.com/example/private").status, 0);
@@ -72,12 +76,15 @@ test("release builds remap source directories without losing flags or splitting 
   const flags = join(home, "flags");
   const args = join(home, "args");
   writeFileSync(join(home, "cargo"), `#!/bin/bash
+test -z "\${PLINTH_UPDATE_CHANNELS-}\${PLINTH_UPDATE_PUBLIC_KEY-}\${PLINTH_UPDATE_PRIVATE_KEY-}" || exit 1
 printf '%s' "$CARGO_ENCODED_RUSTFLAGS" > "$HOME/flags"
 printf '%s\\n' "$@" > "$HOME/args"
 `, { mode: 0o700 });
   for (const encoded of [undefined, "-C\x1flink-arg=with spaces"]) {
     const env = { HOME: home, PATH: home + ":/usr/bin:/bin", RUSTFLAGS: "-D warnings",
-      CARGO_HOME: join(home, "other cargo"), CARGO_ENCODED_RUSTFLAGS: encoded };
+      CARGO_HOME: join(home, "other cargo"), CARGO_ENCODED_RUSTFLAGS: encoded,
+      PLINTH_UPDATE_CHANNELS: "stable=https://example.invalid", PLINTH_UPDATE_PUBLIC_KEY: "fixture",
+      PLINTH_UPDATE_PRIVATE_KEY: "fixture" };
     execFileSync("/bin/bash", [join(root, "release/build.sh"), "-p", "folio"], { env });
     const original = encoded ? encoded.split("\x1f") : ["-D", "warnings"];
     assert.deepEqual(readFileSync(flags, "utf8").split("\x1f"), [

@@ -103,7 +103,7 @@ jobs:
           key: folio-web
       - name: Build and verify browser library
         run: |
-          version=$(node release/web/sync.mjs --wasm-bindgen-version --lockfile Cargo.lock)
+          version=$(node release/web/bindgen-version.mjs)
           cargo install --locked wasm-bindgen-cli --version "=$version" --root "$RUNNER_TEMP/wasm-tools"
           export PATH="$RUNNER_TEMP/wasm-tools/bin:$PATH"
           FOLIO_WASM_OUT_NAME=folio_web bash release/web/build.sh
@@ -122,11 +122,9 @@ jobs:
           if-no-files-found: error
           compression-level: 0
 
-  publish:
+  verify:
     needs: [windows, desktop, browser]
     runs-on: ubuntu-24.04
-    permissions:
-      contents: write
     steps:
       - uses: actions/checkout@v6
         with:
@@ -142,8 +140,31 @@ jobs:
           name: Checksums
           path: dist/SHA256SUMS.txt
           if-no-files-found: error
+
+  publish:
+    needs: verify
+    if: inputs.publish && inputs.expected_sha == github.sha && github.repository == 'xjfyt/Folio' && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+      - uses: actions/download-artifact@v6
+        with:
+          pattern: Folio-*
+          path: packages
+      - uses: actions/download-artifact@v6
+        with:
+          name: Checksums
+          path: verified
+      - name: Compare packages with the read-only verification job
+        run: |
+          node release/folio/publish.mjs
+          cmp verified/SHA256SUMS.txt dist/SHA256SUMS.txt
       - name: Publish the verified draft
-        if: inputs.publish && inputs.expected_sha == github.sha && github.repository == 'xjfyt/Folio'
         env:
           GH_TOKEN: ${{ github.token }}
+          EXPECTED_SHA: ${{ inputs.expected_sha }}
         run: node release/folio/publish.mjs --publish

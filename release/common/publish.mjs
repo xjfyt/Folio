@@ -9,7 +9,7 @@ import { pathToFileURL } from "node:url";
 
 import { CHANGELOG, extractChangelogSection } from "./check-release.mjs";
 import { allReleaseAssets, frozenAssets, frozenFile, releaseAssets, releasePlatforms, requireFile } from "./collect-assets.mjs";
-import { betaBranch, githubOnly, pinnedKeys, PUBLIC_REPOSITORY, releaseAssetUrl, requireUnified, signingGroup } from "./config.mjs";
+import { betaBranch, githubOnly, pinnedKeys, PUBLIC_REPOSITORY, releaseAssetUrl, requireUnified, requireUpstreamWorkflow, signingGroup } from "./config.mjs";
 import { requireReleaseCI } from "./main-release.mjs";
 import { verificationKey, verifyFeed, verifyStagedUpdates } from "./sign-updates.mjs";
 import { compareSemver, isPrerelease, parseSemver, workspaceVersion } from "./version.mjs";
@@ -344,6 +344,10 @@ async function main() {
   const { tag, sha, dir: directory, draft: keepDraft = false } = values;
   if (!/^[0-9a-f]{40}$/.test(sha)) throw new Error("--sha must be an immutable Git commit");
   const releaseRepo = process.env.GH_REPO;
+  if (!values["dry-run"]) {
+    requireUpstreamWorkflow();
+    if (releaseRepo !== PUBLIC_REPOSITORY) throw new Error("Unexpected upstream release repository");
+  }
   const version = workspaceVersion(process.cwd());
   const files = await assembleRelease({ version, tag, directory });
   // A dry run exercises manifest/checksum generation without a GitHub write.

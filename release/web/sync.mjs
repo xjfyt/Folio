@@ -10,6 +10,8 @@ import { githubOnly, MIRROR_BASE } from "../common/config.mjs";
 import { checkActiveRelease, forAssets, githubFallback, latestStable, publicJSON, publicReleases, publishedRelease } from "../distribution/published.mjs";
 import { CHECKSUMS_FILE, shouldSyncBetaChannel, sourceArchive } from "../common/publish.mjs";
 import { compareSemver, root } from "../common/version.mjs";
+import { wasmBindgenVersion } from "./bindgen-version.mjs";
+export { wasmBindgenVersion };
 
 // Only the website's display keys differ from the native release plan.
 const displayNames = { nsis: "exe", portable: "zip" };
@@ -121,16 +123,6 @@ export async function prepareWebsite({ site, bundle, tag, expectedSha, request =
   const writes = [...files].map(([file, bytes]) => [websiteFile(site, file), bytes]);
   for (const [path, bytes] of writes) writeFileSync(path, bytes);
   return [...files.keys()];
-}
-
-export function wasmBindgenVersion(lockfileText) {
-  const normalized = lockfileText.replace(/\r\n/g, "\n");
-  for (const block of normalized.split("\n[[package]]\n")) {
-    if (!/^name\s*=\s*"wasm-bindgen"$/m.test(block)) continue;
-    const match = /^version\s*=\s*"([^"]+)"$/m.exec(block);
-    if (match?.[1]) return match[1];
-  }
-  throw new Error('Could not find package "wasm-bindgen" version in Cargo.lock');
 }
 
 export function extractAssetSizes(assets, version) {

@@ -5,6 +5,10 @@ set -euo pipefail
 root="$(cd "$(dirname "$0")/.." && pwd -P)"
 cd "$root"
 
+# Folio uses manual downloads. A maintainer's shell may still carry signing or feed
+# variables from another build. Keep those values out of every packaged binary.
+unset PLINTH_UPDATE_CHANNELS PLINTH_UPDATE_PUBLIC_KEY PLINTH_UPDATE_PRIVATE_KEY PLINTH_UNIFIED_UPDATE_PRIVATE_KEY
+
 # Cargo uses ASCII unit separators for arguments containing spaces. Preserve the
 # caller's existing flag order and Cargo's precedence over plain RUSTFLAGS.
 if [[ -z "${CARGO_ENCODED_RUSTFLAGS+x}" ]]; then

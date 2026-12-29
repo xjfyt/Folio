@@ -8,6 +8,10 @@ case "$mode" in
   check|create) ;;
   *) echo "unsupported tag operation: $mode" >&2; exit 2 ;;
 esac
+if [[ "$mode" == create && ( "${GITHUB_ACTIONS:-}" != true || "${GITHUB_REPOSITORY:-}" != DEEIX-AI/plinth ) ]]; then
+  echo "Requires the upstream release workflow. Folio uses release/folio/publish.mjs." >&2
+  exit 1
+fi
 [[ "$tag" == v[0-9]* ]]
 ref="refs/tags/$tag"
 git check-ref-format "$ref"

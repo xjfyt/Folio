@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
-import { execFileSync } from "node:child_process";
+import { execFileSync, spawnSync } from "node:child_process";
 import { createHash } from "node:crypto";
-import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import test from "node:test";
@@ -94,4 +94,58 @@ test("Folio requires every desktop architecture and the web library", t => {
   assert.throws(() => collect(version, tmp, join(tmp, "bad")), /Checksum mismatch/);
   assert.throws(() => verifyAssets([], [...files.keys()]), /Missing/);
   assert.throws(() => verifyAssets([{ name: "extra" }], [...files.keys()]), /Unverified/);
+});
+
+test("Folio workflows build independently of upstream signing, feeds and website deployment", () => {
+  const workflows = join(root, ".github/workflows");
+  const files = readdirSync(workflows).filter(name => /\.ya?ml$/.test(name));
+  assert.ok(files.includes("folio-release.yml"));
+  for (const name of files) {
+    const source = readFileSync(join(workflows, name), "utf8");
+    assert.doesNotMatch(source, /DEEIX-AI\/plinth|release\/common\/config\.mjs|release\/web\/sync\.mjs|secrets\.PLINTH_|update-channels/, name);
+  }
+  const workflow = readFileSync(join(workflows, "folio-release.yml"), "utf8");
+  assert.match(workflow, /\n  verify:\n    needs: \[windows, desktop, browser\]/);
+  assert.match(workflow, /\n  publish:\n    needs: verify\n    if: inputs\.publish .*github\.ref == 'refs\/heads\/main'/);
+  assert.equal(workflow.match(/contents: write/g)?.length, 1);
+  assert.match(workflow, /node release\/web\/bindgen-version\.mjs/);
+  const version = execFileSync(process.execPath, [join(root, "release/web/bindgen-version.mjs")], { encoding: "utf8" });
+  assert.match(version.trim(), /^\d+\.\d+\.\d+$/);
+});
+
+test("Windows installer metadata includes only the Folio release and MSI versions", t => {
+  const dir = mkdtempSync(join(tmpdir(), "folio-metadata-"));
+  t.after(() => rmSync(dir, { recursive: true, force: true }));
+  const output = join(dir, "build-config.json");
+  const envFile = join(dir, "env");
+  writeFileSync(envFile, "original\n");
+  const result = execFileSync(process.execPath, [join(root, "release/common/check-release.mjs"), "--windows-config", output], {
+    env: { ...process.env, GITHUB_ENV: envFile }, encoding: "utf8",
+  });
+  const config = JSON.parse(readFileSync(output, "utf8"));
+  assert.deepEqual(Object.keys(config).sort(), ["msiVersion", "version"]);
+  assert.equal(config.version, readFileSync(join(root, "VERSION"), "utf8").trim());
+  assert.match(config.msiVersion, /^\d+\.\d+\.\d+(\.\d+)?$/);
+  assert.doesNotMatch(result, /updateBase|DEEIX-AI|plinthwrite/);
+  assert.equal(readFileSync(envFile, "utf8"), "original\n");
+});
+
+test("legacy publication commands reject a Folio checkout before accessing a remote", t => {
+  const dir = mkdtempSync(join(tmpdir(), "folio-upstream-"));
+  t.after(() => rmSync(dir, { recursive: true, force: true }));
+  const sha = "1".repeat(40);
+  const env = { GITHUB_REPOSITORY: "xjfyt/Folio", GH_REPO: "DEEIX-AI/plinth", PATH: dir };
+  const commands = [
+    ["common/publish.mjs", "--tag", "v1.0.0", "--sha", sha, "--dir", "dist"],
+    ["distribution/sync-r2.mjs", "--tag", "v1.0.0", "--dir", "dist"],
+    ["distribution/verify-published.mjs", "--tag", "v1.0.0", "--repair", "beta"],
+    ["distribution/verify-published.mjs", "--tag", "v1.0.0", "--repair", "r2"],
+  ];
+  if (process.platform !== "win32") commands.push(["common/main-release-tag.sh", "create", "v1.0.0", sha]);
+  for (const [file, ...args] of commands) {
+    const executable = file.endsWith(".sh") ? "/bin/bash" : process.execPath;
+    const result = spawnSync(executable, [join(root, "release", file), ...args], { cwd: dir, env, encoding: "utf8" });
+    assert.equal(result.status, 1, file);
+    assert.match(result.stderr, /upstream release workflow/i, file);
+  }
 });

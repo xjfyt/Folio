@@ -105,6 +105,12 @@ jobs:
             crates/folio-app/src/windows.rs \
             crates/folio-app/src/macos/ \
             crates/folio-app/src/windows/ \
+            crates/folio-app/src/app/lifecycle/ \
+            crates/folio-app/src/app/input/mouse/ \
+            crates/folio-app/src/view/ \
+            crates/folio-app/src/layout/ \
+            crates/folio-cpui/ \
+            crates/folio-render/ \
             crates/folio-app/src/update_feed.rs \
             crates/folio-app/src/updates.rs \
             crates/folio-app/src/updates/ \

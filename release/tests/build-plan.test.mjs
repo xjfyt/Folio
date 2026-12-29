@@ -46,13 +46,13 @@ test("the plan rejects unknown targets, staging options", () => {
   assert.match(mixed.stderr, /--plan cannot stage assets/);
 });
 
-// Parse the real workflow steps, not comments or occurrences of a template in the file.
+// Keep the original signed workflow fixtures outside GitHub Actions. The CI checks use live CI.
 // Ruby's standard library is available on the hosted Linux runner. No npm install is needed.
 function workflows(t, full = false) {
   const files = ["release", "release-prepare", "release-macos", "release-linux", "release-windows", "ci", "release-sync-website"];
   const result = spawnSync("ruby", ["--disable-gems", "-rjson", "-ryaml", "-e",
     'puts JSON.generate(ARGV.map { |file| YAML.safe_load(File.read(file)) })',
-    ...files.map(file => join(root, ".github/workflows", file + ".yml"))], { encoding: "utf8" });
+    ...files.map(file => join(root, file === "ci" ? ".github/workflows" : "release/upstream/workflows", file + ".yml"))], { encoding: "utf8" });
   if (result.error?.code === "ENOENT" && !process.env.GITHUB_ACTIONS) {
     t.skip("Ruby is needed to parse the workflow YAML. CI runs this check on Linux.");
     return;
@@ -170,7 +170,9 @@ test("PR checks cover licensing, embedded Markdown and all native update paths",
   git("config", "user.email", "test@example.invalid");
   git("commit", "--allow-empty", "-qm", "chore: initialize");
   const native = [
-    ".github/workflows/release-sync-website.yml", "crates/folio-update/src/lib.rs",
+    ".github/workflows/folio-release.yml", "crates/folio-update/src/lib.rs",
+    "crates/folio-app/src/app/lifecycle/relayout.rs", "crates/folio-app/src/view/workspace/top_bar.rs",
+    "crates/folio-app/src/app/input/mouse/window_hit.rs", "crates/folio-render/src/present/soft.rs",
     "crates/folio-app/src/update_feed.rs", "crates/folio-app/src/updates.rs",
     "crates/folio-app/src/updates/installer.rs", "xtask/src/verify_updates.rs",
   ];

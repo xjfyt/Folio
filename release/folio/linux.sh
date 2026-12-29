@@ -22,9 +22,9 @@ if [[ "${GITHUB_ACTIONS:-}" == true ]]; then
     squashfs-tools patchelf rpm rpm2cpio cpio
 fi
 
-# Personal builds have no upstream updates or signing keys. Use the repository's
+# Folio uses manual downloads. Use the repository's
 # pinned native build image so the glibc requirement in the deb stays accurate.
-unset PLINTH_UPDATE_CHANNELS PLINTH_UPDATE_PUBLIC_KEY
+unset PLINTH_UPDATE_CHANNELS PLINTH_UPDATE_PUBLIC_KEY PLINTH_UPDATE_PRIVATE_KEY PLINTH_UNIFIED_UPDATE_PRIVATE_KEY
 node release/linux/download-tools.mjs || { sleep 5; node release/linux/download-tools.mjs; }
 bash release/linux/baseline.sh env CARGO_PROFILE_RELEASE_LTO=thin CARGO_PROFILE_RELEASE_CODEGEN_UNITS=8 \
   bash release/build.sh --target "$target" -p folio -p folio-pty
