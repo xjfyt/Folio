@@ -13,6 +13,13 @@ fn settle(app: &mut App) {
     }
 }
 
+// 文档改动后推进到大纲刷新时间，避免点击结果取决于离屏绘制耗时。
+fn refresh_outline(app: &mut App) {
+    if let Some(due) = app.sync_outline(Instant::now()) {
+        app.sync_outline(due);
+    }
+}
+
 fn hit_rect(app: &App, target: OutlineTarget) -> Rect {
     app.hits
         .outline
@@ -245,14 +252,9 @@ fn outline_closes_at_one_heading_and_returns_on_undo() {
     app.show_outline();
     assert!(app.panels.outline.popover_forced);
 
-    let refresh = |app: &mut App| {
-        if let Some(due) = app.sync_outline(Instant::now()) {
-            app.sync_outline(due);
-        }
-    };
     app.select(0, 2);
     app.run(Command::Insert(" ".into()));
-    refresh(&mut app);
+    refresh_outline(&mut app);
     assert_eq!(app.panels.outline.items.len(), 1);
     assert_eq!(app.panels.outline.display, OutlineDisplay::Hidden);
     assert!(!app.panels.outline.popover_open);
@@ -262,7 +264,7 @@ fn outline_closes_at_one_heading_and_returns_on_undo() {
     assert!(app.panels.outline.pinned);
 
     app.run(Command::Undo);
-    refresh(&mut app);
+    refresh_outline(&mut app);
     assert!(app.outline_view_available());
     app.show_outline();
     assert_eq!(app.panels.outline.display, OutlineDisplay::Popover);
@@ -570,6 +572,7 @@ fn crossing_the_rail_does_not_capture_a_checkbox_click() {
             .to_string()
             .contains("[x]")
     );
+    refresh_outline(&mut app);
     settle(&mut app);
     app.on_mouse_move(x, y);
     settle_hover(&mut app);
