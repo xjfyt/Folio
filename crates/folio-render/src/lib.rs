@@ -135,6 +135,10 @@ impl Rect {
     ///
     /// 用于裁剪框，避免边缘的一行像素被裁掉；加入极小容差避免浮点舍入在相邻接缝处多扩 1 像素。
     fn to_pixels_outer(self, scale: f32) -> IRect {
+        // 两个裁剪框无交集时，边界可能落在同一个像素内。向两侧取整会凭空画出一行或一列。
+        if self.w <= 0.0 || self.h <= 0.0 {
+            return self.to_pixels(scale);
+        }
         let x0 = (self.x * scale + 1e-4).floor() as i32;
         let y0 = (self.y * scale + 1e-4).floor() as i32;
         let x1 = (self.right() * scale - 1e-4).ceil() as i32;

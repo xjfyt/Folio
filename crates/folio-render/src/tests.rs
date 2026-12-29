@@ -1370,3 +1370,19 @@ fn scaled_region_respects_parent_clip_and_restores_frame_coordinates() {
     });
     assert_eq!(result, renderer.image().unwrap().pixels);
 }
+
+#[test]
+fn empty_clips_stay_empty_when_rounded_outward() {
+    let band = Rect::new(0.0, 0.0, 80.0, 44.0);
+    for scale in [1.0, 1.25, 1.5, 2.0] {
+        for outside in [
+            Rect::new(60.0, 51.24, 64.0, 4.76),
+            Rect::new(84.21, 10.0, 12.0, 12.0),
+        ] {
+            let px = band.intersect(outside).to_pixels_outer(scale);
+            assert!(px.x0 == px.x1 || px.y0 == px.y1, "{scale}: {px:?}");
+        }
+        let hairline = Rect::new(4.1, 5.3, 10.0, 0.1).to_pixels_outer(scale);
+        assert!(hairline.y1 > hairline.y0);
+    }
+}
