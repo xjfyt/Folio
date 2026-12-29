@@ -214,6 +214,9 @@ impl UpdateState {
 #[derive(Debug, Default)]
 pub struct Shared {
     pub(crate) font_library: RefCell<crate::font_library::Library>,
+    /// 桌面门户只订阅一次，新建窗口沿用最近一次收到的值。
+    #[cfg(all(unix, not(target_os = "macos")))]
+    pub(crate) high_contrast: Cell<bool>,
     /// 各窗口打开的目录；每处理完一个事件刷新一次。
     roots: RefCell<Vec<(WindowKey, PathBuf)>>,
     /// 窗口的个数（含关着、等着从程序坞叫回来的窗口）。
@@ -419,6 +422,21 @@ impl Folio {
     /// 窗口用的（没有时不能新建窗口）。
     pub fn new(proxy: Option<EventLoopProxy<Envelope>>, template: Option<Template>) -> Folio {
         let shared = Rc::<Shared>::default();
+        #[cfg(all(unix, not(target_os = "macos")))]
+        if let Some(proxy) = proxy.clone() {
+            if crate::portal::high_contrast_theme() {
+                shared.high_contrast.set(true);
+            } else {
+                crate::portal::watch_contrast(move |high| {
+                    proxy
+                        .send_event(Envelope {
+                            to: Recipient::Active,
+                            event: UserEvent::PortalContrast(high),
+                        })
+                        .is_ok()
+                });
+            }
+        }
         #[cfg(not(target_arch = "wasm32"))]
         if proxy.is_some() {
             shared.font_library.borrow_mut().restore();

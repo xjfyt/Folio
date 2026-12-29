@@ -365,7 +365,7 @@ impl App {
         }
     }
 
-    /// 写作工作区多标签的绘制样式（连体 / 胶囊 / 卡片内），默认连体。
+    /// 用户选择优先，其次沿用明确指定卡片内标签的主题，默认使用单行书签。
     pub(crate) fn effective_tab_style(&self) -> folio_config::TabStyle {
         self.config.ui_tab_style.unwrap_or_else(|| {
             if self.active_theme.layout.tabs_inside == Some(true) {
@@ -663,7 +663,6 @@ pub struct WindowState {
     #[cfg(windows)]
     document_caption: Option<String>,
     /// 由系统辅助功能显示选项通知更新，保留用户原有的毛玻璃偏好。
-    #[cfg(target_os = "macos")]
     pub(in crate::app) reduce_transparency: bool,
     /// 窗口当前挂载的原生材质，供整帧复用。
     #[cfg(target_os = "macos")]
@@ -706,7 +705,6 @@ impl Default for WindowState {
             handle: None,
             #[cfg(windows)]
             document_caption: None,
-            #[cfg(target_os = "macos")]
             reduce_transparency: false,
             #[cfg(target_os = "macos")]
             vibrancy: Default::default(),

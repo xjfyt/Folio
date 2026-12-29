@@ -205,8 +205,11 @@ pub enum UserEvent {
     #[cfg_attr(not(target_os = "macos"), allow(dead_code))]
     TrafficLightsMoved,
     /// 系统辅助功能的显示选项已变化。
-    #[cfg(target_os = "macos")]
+    #[cfg(any(target_os = "macos", windows))]
     AccessibilityDisplayChanged,
+    /// 桌面门户上报的对比度偏好，对所有工作区和设置窗口生效。
+    #[cfg(all(unix, not(target_os = "macos")))]
+    PortalContrast(bool),
     /// 询问是否将应用移到「应用程序」文件夹（见 `crate::macos::install`）；在窗口显示后处理，
     /// 提示框依附于窗口。
     #[cfg_attr(not(target_os = "macos"), allow(dead_code))]

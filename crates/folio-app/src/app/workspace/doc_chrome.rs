@@ -120,6 +120,19 @@ impl App {
         ];
         let mut items = Vec::new();
         if !self.window.standalone_doc {
+            if self.bookmark_bar() && self.layout.history_bar.w == 0.0 {
+                items.extend([
+                    MenuEntry::Item(
+                        MenuCommand::DesktopAction(Action::GoBack),
+                        self.can_step_workspace_path(false),
+                    ),
+                    MenuEntry::Item(
+                        MenuCommand::DesktopAction(Action::GoForward),
+                        self.can_step_workspace_path(true),
+                    ),
+                    MenuEntry::Separator,
+                ]);
+            }
             items.push(MenuEntry::Submenu(
                 t!("menu-layout-preset-group").to_owned(),
                 None,
@@ -211,4 +224,52 @@ impl App {
         }
         items
     }
+}
+
+#[test]
+fn bookmark_more_menu_shares_navigation_when_history_buttons_are_hidden() {
+    use crate::app::input::context_menu::{MenuCommand, MenuEntry, MenuTarget};
+    use crate::app::snapshot::{blank_app, sample_folder};
+    use folio_config::TabStyle;
+
+    let dir = sample_folder("bookmark-history");
+    let mut app = blank_app(false);
+    app.panels.sidebar.legacy_chrome = false;
+    app.config.ui_tab_style = Some(TabStyle::Bookmark);
+    app.open_path(&dir.join("a.txt"));
+    app.open_file_with(&dir.join("short.rs"), false, true);
+    let back = MenuCommand::DesktopAction(Action::GoBack);
+    let forward = MenuCommand::DesktopAction(Action::GoForward);
+    let history = |app: &App| {
+        app.doc_more_menu_entries()
+            .into_iter()
+            .filter(
+                |entry| matches!(entry, MenuEntry::Item(cmd, _) if *cmd == back || *cmd == forward),
+            )
+            .collect::<Vec<_>>()
+    };
+
+    app.layout.history_bar = Rect::default();
+    assert_eq!(
+        history(&app),
+        [MenuEntry::Item(back, true), MenuEntry::Item(forward, false)]
+    );
+    app.open_context_menu(MenuTarget::DocumentMore, (100.0, 40.0));
+    app.run_menu_command(back);
+    assert_eq!(app.editor.active().unwrap().name(), "a.txt");
+
+    app.layout.history_bar = Rect::default();
+    assert_eq!(
+        history(&app),
+        [MenuEntry::Item(back, false), MenuEntry::Item(forward, true)]
+    );
+    app.open_context_menu(MenuTarget::DocumentMore, (100.0, 40.0));
+    app.run_menu_command(forward);
+    assert_eq!(app.editor.active().unwrap().name(), "short.rs");
+
+    app.layout.history_bar = Rect::new(8.0, 0.0, 50.0, 40.0);
+    assert!(history(&app).is_empty());
+    app.layout.history_bar = Rect::default();
+    app.config.ui_tab_style = Some(TabStyle::Joined);
+    assert!(history(&app).is_empty());
 }

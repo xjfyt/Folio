@@ -74,7 +74,9 @@ impl App {
 
     /// 原生窗口过程和应用内鼠标命中必须使用相同边界，避免拖动区域盖住菜单。
     pub(crate) fn caption_height(&self) -> f32 {
-        if self.document_title_bar() {
+        if self.bookmark_bar() {
+            self.bookmark_height()
+        } else if self.document_title_bar() {
             DOCUMENT_TITLE_HEIGHT
         } else {
             TOP_BAR_END
@@ -99,10 +101,17 @@ impl App {
     /// 不由应用绘制标题栏时为空矩形。
     pub(in crate::app) fn place_window_controls(&mut self) {
         let document = self.document_title_bar();
+        let bookmark = self.bookmark_bar();
+        let bookmark_height = self.bookmark_height();
         let writing = self.writing_workspace();
         let l = &mut self.layout;
         l.controls = Rect::default();
         if !self.window.controls {
+            return;
+        }
+        if bookmark {
+            let width = (3.0 * CAPTION_BUTTON_WIDTH).min(l.window.w * 0.5);
+            l.controls = Rect::new(l.window.right() - width, 0.0, width, bookmark_height);
             return;
         }
         if document {
@@ -127,7 +136,9 @@ impl App {
     /// 每个窗口按钮的位置。
     pub(crate) fn window_control_rects(&self) -> [(Rect, WindowControl); 3] {
         let c = self.layout.controls;
-        let (width, step) = if self.document_title_bar() {
+        let (width, step) = if self.bookmark_bar() {
+            (c.w / 3.0, c.w / 3.0)
+        } else if self.document_title_bar() {
             (CAPTION_BUTTON_WIDTH, CAPTION_BUTTON_WIDTH)
         } else {
             (BUTTON, BUTTON + BUTTON_GAP)

@@ -28,6 +28,50 @@ use windows_sys::Win32::UI::WindowsAndMessaging::{
     SPI_GETWHEELSCROLLCHARS, SPI_GETWHEELSCROLLLINES, SystemParametersInfoW,
 };
 
+/// 高对比度或用户在个性化设置中关闭透明效果时，整窗使用实色材质。
+#[allow(unsafe_code)] // SystemParametersInfoW、RegGetValueW
+pub fn reduce_transparency() -> bool {
+    use windows_sys::Win32::Foundation::ERROR_SUCCESS;
+    use windows_sys::Win32::System::Registry::{HKEY_CURRENT_USER, RRF_RT_REG_DWORD, RegGetValueW};
+    use windows_sys::Win32::UI::Accessibility::{HCF_HIGHCONTRASTON, HIGHCONTRASTW};
+    use windows_sys::Win32::UI::WindowsAndMessaging::SPI_GETHIGHCONTRAST;
+    use windows_sys::core::w;
+
+    let mut contrast = HIGHCONTRASTW {
+        cbSize: size_of::<HIGHCONTRASTW>() as u32,
+        dwFlags: 0,
+        lpszDefaultScheme: std::ptr::null_mut(),
+    };
+    // SAFETY: 两处长度均为结构的实际大小，输出指向在此次调用期间有效的结构，不读取配色方案指针。
+    let ok = unsafe {
+        SystemParametersInfoW(
+            SPI_GETHIGHCONTRAST,
+            contrast.cbSize,
+            (&raw mut contrast).cast(),
+            0,
+        )
+    };
+    if ok != 0 && contrast.dwFlags & HCF_HIGHCONTRASTON != 0 {
+        return true;
+    }
+
+    let mut enabled = 1_u32;
+    let mut bytes = size_of::<u32>() as u32;
+    // SAFETY: 只读当前用户的 DWORD，两个名称以 NUL 结束，输出缓冲区大小及生存期覆盖本次调用。
+    let status = unsafe {
+        RegGetValueW(
+            HKEY_CURRENT_USER,
+            w!("Software\\Microsoft\\Windows\\CurrentVersion\\Themes\\Personalize"),
+            w!("EnableTransparency"),
+            RRF_RT_REG_DWORD,
+            std::ptr::null_mut(),
+            (&raw mut enabled).cast(),
+            &raw mut bytes,
+        )
+    };
+    status == ERROR_SUCCESS && bytes == size_of::<u32>() as u32 && enabled == 0
+}
+
 /// 系统设置中鼠标滚轮一格滚动的行数（竖直）和字符数（横向）。
 ///
 /// 行数设置为一次滚动一屏时为 `None`；读取失败时取系统默认值 3。

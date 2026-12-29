@@ -304,13 +304,17 @@ impl App {
             && self.editor.documents.is_empty()
     }
 
-    /// 固定底栏自带侧栏开关，隐藏或悬浮时仍可用顶栏开关。
+    /// 固定底栏自带侧栏开关。书签布局在菜单展开时也能直接从侧栏工具行收起。
     pub(crate) fn sidebar_button_shown(&self) -> bool {
         !self.is_start_home()
             && !self.window.standalone_doc
             && !self.document_title_bar()
-            && !(self.writing_workspace()
-                && self.status_bar_mode() == folio_config::StatusBarMode::Bar)
+            && (!self.writing_workspace()
+                || self.status_bar_mode() != folio_config::StatusBarMode::Bar
+                || (self.bookmark_bar()
+                    && self.window.app_menu
+                    && self.menu_bar_enabled()
+                    && self.panels.sidebar.visible))
     }
 
     /// 将当前窗口标记为默认纯净的独立文档窗口（无工作区目录栏）。

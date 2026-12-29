@@ -845,5 +845,5 @@ fn draw_active_row(app: &App, frame: &mut Frame<'_>, row: Rect, clip: Rect) {
             frame.shadow(rect, style.radius, 4.0, 1.0, shadow, Some(covered));
         });
     }
-    frame.rect_clipped(rect, style.fill, style.radius, clip);
+    glass::sidebar_selection(app, frame, rect, style.radius, style.fill, clip);
 }

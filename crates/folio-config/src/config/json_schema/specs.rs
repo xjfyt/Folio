@@ -318,9 +318,9 @@ pub(super) fn section_specs() -> Vec<(&'static str, &'static str, Vec<Spec>)> {
                 ),
                 e(
                     "tabStyle",
-                    Some(TabStyle::Joined.name()),
+                    Some(TabStyle::default().name()),
                     enum_names(&TabStyle::ALL, TabStyle::name),
-                    "Tab appearance style: joined or pill. 多标签绘制样式：连体或胶囊。",
+                    "Bookmark tabs share the menu row when space allows. Joined and pill tabs are also available. 单行书签在空间足够时与菜单共用一行，也可选择连体或胶囊标签。",
                 ),
                 e(
                     "iconStyle",

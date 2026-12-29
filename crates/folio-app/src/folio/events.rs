@@ -88,6 +88,13 @@ impl ApplicationHandler<Envelope> for Folio {
 
     fn user_event(&mut self, event_loop: &ActiveEventLoop, envelope: Envelope) {
         match envelope.event {
+            #[cfg(all(unix, not(target_os = "macos")))]
+            UserEvent::PortalContrast(high) => {
+                self.shared.high_contrast.set(high);
+                for slot in self.windows.iter_mut().chain(&mut self.settings) {
+                    slot.app.set_reduce_transparency(high);
+                }
+            }
             UserEvent::Launched(launch, answer) => self.launched(event_loop, launch, answer),
             UserEvent::Opened(targets) => self.opened(event_loop, &targets),
             #[cfg(not(target_arch = "wasm32"))]

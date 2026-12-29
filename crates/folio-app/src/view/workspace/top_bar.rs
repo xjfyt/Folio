@@ -45,7 +45,7 @@ fn disabled_input() -> FrameInput<'static, ()> {
 }
 
 /// 绘制后退/前进导航历史按钮，并在前台窗格记录命中区域。
-pub(super) fn draw_history_buttons(
+pub(in crate::view) fn draw_history_buttons(
     app: &mut App,
     frame: &mut Frame<'_>,
     clip: Rect,
@@ -274,7 +274,7 @@ pub(in crate::view) fn draw_window_controls(app: &App, frame: &mut Frame<'_>) {
     let basis = crate::ui::text_basis(app.fonts.ui, app.metrics.ui);
     let window = app.layout.window;
     let maximized = app.window_maximized();
-    let document = app.document_title_bar();
+    let document = app.document_title_bar() || app.bookmark_bar();
     let input: FrameInput<'static, ()> = app.ui_input();
     for (button, control) in app.window_control_rects() {
         let close = control == WindowControl::Close;
@@ -359,6 +359,13 @@ fn tab_labels(app: &App, frame: &mut Frame<'_>) -> Vec<TabLabel> {
     }
 
     let compact = app.writing_workspace();
+    let max_width = if app.bookmark_bar() {
+        // 一个长标题也要能完整露出关闭区。换行、侧栏和窗口缩放都会改变可见宽度。
+        (app.layout.tabs.w - 2.0 * BUTTON - TAB_LIST_GAP - 6.0)
+            .clamp(TAB_CHROME_COMPACT + 12.0, TAB_WIDTH_MAX)
+    } else {
+        TAB_WIDTH_MAX
+    };
     names
         .iter()
         .enumerate()
@@ -382,7 +389,8 @@ fn tab_labels(app: &App, frame: &mut Frame<'_>) -> Vec<TabLabel> {
                 Some((locked, width)) if locked == index => width,
                 _ => ((f64::from(chrome) + f64::from(text)).ceil() as f32)
                     .clamp(TAB_WIDTH_MIN, TAB_WIDTH_MAX),
-            };
+            }
+            .min(max_width);
             let room = width - chrome;
 
             let Some(folder) = folder else {
@@ -444,7 +452,12 @@ fn draw_tabs(app: &mut App, frame: &mut Frame<'_>) {
         && app.layout.top_bar.y >= app.layout.card.y
         && app.layout.top_bar.bottom() <= app.layout.card.bottom();
     let inside_card = top_bar_inside_card && style == folio_config::TabStyle::Pill;
+    let bookmark = style == folio_config::TabStyle::Bookmark;
     let (top, tab_h) = match style {
+        folio_config::TabStyle::Bookmark => {
+            let h = (app.fonts.ui + 14.0).max(32.0).min(area.h);
+            (area.y + (area.h - h) * 0.5, h)
+        }
         folio_config::TabStyle::Joined => {
             let inset = if outer_card {
                 4.0
@@ -477,9 +490,13 @@ fn draw_tabs(app: &mut App, frame: &mut Frame<'_>) {
         crate::view::workspace_sidebar_bg(app)
     };
     // 卡片外的磨砂底色已在 view::draw 中铺好。专注模式仅淡化其上的控件。
-    if inside_card
-        || !card
-        || (!app.sidebar_vibrancy_active() && app.theme_variant().backdrop.is_none())
+    if bookmark && app.layout.top_bar.y >= app.layout.bookmark_strip.bottom() {
+        // 上下分屏时，下方窗格的标签不在共享标题区内。
+        glass::title_bar(app, frame, app.layout.top_bar);
+    } else if !bookmark
+        && (inside_card
+            || !card
+            || (!app.sidebar_vibrancy_active() && app.theme_variant().backdrop.is_none()))
     {
         frame.rect(app.layout.top_bar, strip_bg);
     }
@@ -506,10 +523,17 @@ fn draw_tabs(app: &mut App, frame: &mut Frame<'_>) {
         }))
         .collect();
     let content = offsets[labels.len()];
-    let overflow = content + BUTTON > area.w;
+    let has_list = content + BUTTON > area.w || (bookmark && area.w >= 3.0 * BUTTON);
     // 放不下时最右端显示「⌄」，点击后列出全部标签，使滚出可见范围的标签也能直接切换；
     // 新建按钮位于其左侧。
-    let list = overflow.then(|| Rect::new(area.right() - BUTTON, button_y, BUTTON, BUTTON));
+    let list = has_list.then(|| {
+        Rect::new(
+            (area.right() - BUTTON).max(area.x),
+            button_y,
+            BUTTON.min(area.w),
+            BUTTON,
+        )
+    });
     let view = match list {
         Some(list) => Rect::new(
             area.x,
@@ -519,6 +543,7 @@ fn draw_tabs(app: &mut App, frame: &mut Frame<'_>) {
         ),
         None => area,
     };
+    let overflow = has_list && content > view.w;
     // 新建按钮跟着最后一个标签走：关掉一个标签、右边的还在滑回来时，它和最后一个标签一起滑，
     // 不先跳到终点压在还没滑到的标签上；关掉的是最后一个时，跟着它收窄的右边往回走。
     let trailing = {
@@ -533,13 +558,22 @@ fn draw_tabs(app: &mut App, frame: &mut Frame<'_>) {
         });
         ghosts.fold(last, f32::max).max(0.0)
     };
-    let new_tab = if overflow {
-        Rect::new(view.right() + 6.0, button_y, BUTTON, BUTTON)
+    let new_limit = list.map_or(area.right(), |r| r.x - TAB_LIST_GAP);
+    let new_x = if overflow {
+        view.right() + 6.0
     } else {
-        Rect::new(area.x + content + trailing, button_y, BUTTON, BUTTON)
+        area.x + content + trailing
+    };
+    let new_tab = if new_limit - area.x >= BUTTON {
+        Rect::new(new_x.min(new_limit - BUTTON), button_y, BUTTON, BUTTON)
+    } else {
+        Rect::default()
     };
 
     let tabs = &mut app.tabs;
+    if bookmark && (tabs.view.w - view.w).abs() > 0.5 {
+        tabs.revealed = None;
+    }
     tabs.view = view;
     tabs.new_tab = new_tab;
     tabs.list = list;
@@ -553,7 +587,11 @@ fn draw_tabs(app: &mut App, frame: &mut Frame<'_>) {
         if tabs.revealed != Some(id) {
             let start = offsets[active];
             let end = start + labels[active].width;
-            let margin = if overflow { TAB_FADE } else { 0.0 };
+            let margin = if overflow {
+                TAB_FADE.min(((view.w - labels[active].width) / 2.0).max(0.0))
+            } else {
+                0.0
+            };
 
             if start - margin < tabs.scroll {
                 tabs.scroll = start - margin;
@@ -634,6 +672,9 @@ fn draw_tabs(app: &mut App, frame: &mut Frame<'_>) {
         frame.with_opacity(opacity, |frame| {
             if ghost.active {
                 match style {
+                    folio_config::TabStyle::Bookmark => {
+                        glass::control(app, frame, tab, 8.0, true, clip);
+                    }
                     folio_config::TabStyle::Joined => {
                         let full = Rect::new(tab.x, tab.y, ghost.width, tab.h);
                         draw_connected_tab_fill(
@@ -651,7 +692,11 @@ fn draw_tabs(app: &mut App, frame: &mut Frame<'_>) {
                 }
             }
             let icon = (tab.x + 10.0, icon_center_y(app, tab, app.fonts.ui));
-            let text_x = draw_file_icon(frame, app, icon, &ghost.icon, clip) + 7.0;
+            let text_x = if app.writing_workspace() {
+                tab.x + 12.0
+            } else {
+                draw_file_icon(frame, app, icon, &ghost.icon, clip) + 7.0
+            };
             let color = strip.colors.resolve(ghost.active, false).foreground;
             ui_text(frame, app, text_x, tab, &ghost.name, color, clip);
         });
@@ -740,6 +785,7 @@ fn draw_tabs(app: &mut App, frame: &mut Frame<'_>) {
         let tab = Rect::new(left, top, labels[index].width, tab_h);
         // 连体标签的底边与编辑区相接，拖动时阴影不能越过这条接缝。
         let (lift_radius, shadow_height) = match style {
+            folio_config::TabStyle::Bookmark => (8.0, area.h),
             folio_config::TabStyle::Joined => (7.0, area.h),
             folio_config::TabStyle::Pill => (PILL_TAB_RADIUS, area.h + 10.0),
         };
@@ -1007,6 +1053,17 @@ fn draw_tab(
 
     if active {
         match style {
+            folio_config::TabStyle::Bookmark => {
+                glass::control(app, frame, tab, 8.0, !behind, view);
+                let inset = 10.0_f32.min(tab.w * 0.25);
+                let line = Rect::new(tab.x + inset, view.bottom() - 4.0, tab.w - 2.0 * inset, 3.0);
+                let ink = if app.reduce_transparency() {
+                    p.text
+                } else {
+                    p.accent
+                };
+                frame.rect_clipped(line, if behind { ink.alpha(0.48) } else { ink }, 1.5, view);
+            }
             folio_config::TabStyle::Joined => {
                 let border = if app.layout.card.w > 0.0 && app.layout.card_radius > 0.25 {
                     Color::hex(0).alpha(0.0)
@@ -1024,6 +1081,8 @@ fn draw_tab(
                 frame.rect_clipped(tab, fill, PILL_TAB_RADIUS, view);
             }
         }
+    } else if style == folio_config::TabStyle::Bookmark && (marked || hovered) {
+        glass::control(app, frame, tab, 8.0, marked, view);
     } else if marked {
         frame.rect_clipped(
             soft,
@@ -1178,9 +1237,11 @@ const PILL_TAB_H: f32 = TAB_HEIGHT;
 /// 胶囊样式在 `10 px` 卡片圆角内保持同心感（`6 px` 内边距）的圆角半径（逻辑像素）。
 const PILL_TAB_RADIUS: f32 = 7.0;
 
-/// 当前实际生效的标签样式：只有浮起卡片布局才按设置切换，贴边布局（分屏、传统模式）始终为连体。
+/// 单行书签支持贴边和分屏。传统胶囊只适用于浮起的卡片。
 fn tab_style(app: &App) -> folio_config::TabStyle {
-    if app.layout.card.w > 0.0 {
+    if app.bookmark_bar() {
+        folio_config::TabStyle::Bookmark
+    } else if app.layout.card.w > 0.0 {
         app.effective_tab_style()
     } else {
         folio_config::TabStyle::Joined

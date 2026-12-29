@@ -17,11 +17,27 @@ fn full_redraw_forced() -> bool {
 const BENCH_PREVIEW_STEP: f32 = 60.0;
 
 impl App {
+    /// 标题栏、标签、弹出菜单和原生侧栏共用系统辅助功能偏好。绘制只读窗口缓存。
+    pub(crate) fn reduce_transparency(&self) -> bool {
+        self.window.reduce_transparency
+    }
+
+    /// 系统偏好变化时，丢弃可能含有旧材质的底图。用户设置保持原值。
+    #[cfg(not(target_arch = "wasm32"))]
+    pub(crate) fn set_reduce_transparency(&mut self, reduce: bool) {
+        if self.window.reduce_transparency != reduce {
+            self.window.reduce_transparency = reduce;
+            self.settings.cache = None;
+            self.settings.scroll_base = None;
+            self.request_redraw();
+        }
+    }
+
     /// 系统「降低透明度」优先于应用偏好，全屏等临时状态不改变开关的显示。
     pub(crate) fn sidebar_vibrancy_on(&self) -> bool {
         #[cfg(target_os = "macos")]
         {
-            !self.window.reduce_transparency && self.config.ui_sidebar_vibrancy != Some(false)
+            !self.reduce_transparency() && self.config.ui_sidebar_vibrancy != Some(false)
         }
         #[cfg(not(target_os = "macos"))]
         {
@@ -48,7 +64,7 @@ impl App {
         let exposed = if self.settings.standalone {
             l.window.w > 0.0 && l.window.h > 0.0
         } else if l.card.w > 0.0 && l.card.h > 0.0 {
-            // 侧栏收起后，连体标签仍露出顶部条带，单文档和胶囊标签则贴满窗口。
+            // 侧栏收起后，书签和连体标签仍露出顶部条带，单文档和胶囊标签则贴满窗口。
             l.card != l.window
         } else {
             l.sidebar.right() > 0.0 && !self.panels.sidebar.peek
@@ -62,17 +78,52 @@ impl App {
     }
 
     #[cfg(target_os = "macos")]
+    fn bookmark_glass_region(&self) -> Option<Rect> {
+        if self.settings.standalone
+            || !self.bookmark_bar()
+            || self.panels.sidebar.peek
+            || self.theme_variant().backdrop.is_some()
+            || self.theme_variant().use_sidebar_bg
+            || self.sidebar_card().is_some()
+        {
+            return None;
+        }
+        // 每窗最多一块原生玻璃。侧栏收起时只覆盖确实透出底衬的书签行。
+        let l = &self.layout;
+        let side = l.sidebar.intersect(l.window);
+        let region = if side.w > 0.0 {
+            side
+        } else if l.card.w > 0.0 && l.bookmark_strip.bottom() <= l.card.y {
+            l.bookmark_strip.intersect(l.window)
+        } else {
+            return None;
+        };
+        if region.w <= 0.0 || region.h <= 0.0 || region == l.window {
+            return None;
+        }
+        // AppKit 使用点数，只计入应用缩放，不叠加屏幕像素比。
+        let z = self.zoom();
+        Some(Rect::new(
+            region.x * z,
+            region.y * z,
+            region.w * z,
+            region.h * z,
+        ))
+    }
+
+    #[cfg(target_os = "macos")]
     fn sync_sidebar_vibrancy(&mut self, renderer: &mut Renderer) {
         let Some(window) = &self.window.handle else {
             return;
         };
-        if self.link.display_options.is_none() {
-            self.window.reduce_transparency = crate::macos::reduce_transparency();
-        }
         let requested = self.wants_sidebar_vibrancy();
         let previous = self.sidebar_vibrancy_active();
         self.window.vibrancy.set_visible(window, requested);
         let active = self.sidebar_vibrancy_active();
+        if active {
+            let region = self.bookmark_glass_region();
+            self.window.vibrancy.set_glass(region);
+        }
         if previous != active {
             self.frame.backdrop.clear();
             self.settings.cache = None;
@@ -998,4 +1049,54 @@ impl App {
         }
         next
     }
+}
+
+#[cfg(all(test, not(target_arch = "wasm32")))]
+#[test]
+fn system_material_changes_redraw_once_and_preserve_user_preferences() {
+    let mut app = crate::app::snapshot::blank_app(false);
+    app.config.ui_sidebar_vibrancy = Some(true);
+    for reduce in [true, false] {
+        app.frame.dirty = false;
+        app.frame.damage = FrameDamage::Idle;
+        app.set_reduce_transparency(reduce);
+        assert_eq!(app.reduce_transparency(), reduce);
+        assert!(app.frame.dirty);
+        assert!(matches!(app.frame.damage, FrameDamage::Full));
+        assert_eq!(app.config.ui_sidebar_vibrancy, Some(true));
+        app.frame.dirty = false;
+        app.set_reduce_transparency(reduce);
+        assert!(!app.frame.dirty);
+    }
+}
+
+#[cfg(all(test, target_os = "macos"))]
+#[test]
+fn native_glass_tracks_the_visible_sidebar_or_exposed_bookmark_strip() {
+    let mut app = crate::app::snapshot::blank_app(false);
+    app.panels.sidebar.legacy_chrome = false;
+    app.config.ui_animations = Some(false);
+    app.config.ui_tab_style = Some(folio_config::TabStyle::Bookmark);
+    app.editor.new_untitled_note();
+    app.editor.new_untitled_note();
+    app.set_sidebar(true);
+    app.relayout();
+    let side = app.layout.sidebar.intersect(app.layout.window);
+    assert!(side.w > 0.0);
+    assert_eq!(app.bookmark_glass_region(), Some(side));
+    app.set_sidebar(false);
+    app.relayout();
+    assert_eq!(app.bookmark_glass_region(), Some(app.layout.bookmark_strip));
+    app.config.ui_zoom = Some(125);
+    let strip = app.bookmark_glass_region().unwrap();
+    assert_eq!(strip.h, app.layout.bookmark_strip.h * 1.25);
+    app.config.ui_tab_style = Some(folio_config::TabStyle::Pill);
+    assert_eq!(app.bookmark_glass_region(), None);
+    app.config.ui_tab_style = Some(folio_config::TabStyle::Bookmark);
+    std::sync::Arc::make_mut(&mut app.active_theme)
+        .light
+        .as_mut()
+        .unwrap()
+        .use_sidebar_bg = true;
+    assert_eq!(app.bookmark_glass_region(), None);
 }

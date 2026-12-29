@@ -23,7 +23,7 @@ impl WorkspaceSample {
         match setting {
             Setting::Outline => Self::Outline,
             Setting::TreeMenuStyle => Self::Menu,
-            Setting::TabBarMode => Self::Tabs,
+            Setting::TabBarMode | Setting::TabStyle => Self::Tabs,
             Setting::LayoutPreset => Self::Layout,
             Setting::FilesExclude => {
                 // “全部”暂不应用规则，演示用标明的“自定义”模式展示通配符的作用。

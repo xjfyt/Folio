@@ -79,7 +79,14 @@ pub(super) fn draw_flat_list(app: &mut App, frame: &mut Frame<'_>) {
             app.motion_on(folio_config::Motion::Highlight),
         );
         app.motion.sidebar_pill.set(pill);
-        frame.rect_clipped(moving_card, p.sidebar_selected(), RADIUS_TAB, tree);
+        glass::sidebar_selection(
+            app,
+            frame,
+            moving_card,
+            RADIUS_TAB,
+            p.sidebar_selected(),
+            tree,
+        );
         frame.rect_clipped(
             Rect::new(
                 moving_card.x + 5.0,

@@ -302,6 +302,22 @@ fn round_trips_through_json() {
         "{}",
         odd.to_json()
     );
+}
+
+#[test]
+fn bookmark_tabs_are_the_default_and_existing_tab_styles_round_trip() {
+    let (unset, problems) = Config::parse("{}");
+    assert!(problems.is_empty(), "{problems:?}");
+    assert_eq!(unset.ui_tab_style, None);
+    assert_eq!(unset.ui_tab_style.unwrap_or_default().name(), "bookmark");
+    assert!(!unset.to_json().contains("tabStyle"));
+
+    for style in ["bookmark", "joined", "pill"] {
+        let (parsed, problems) = Config::parse(&format!(r#"{{"ui": {{"tabStyle": "{style}"}}}}"#));
+        assert!(problems.is_empty(), "{problems:?}");
+        assert_eq!(parsed.ui_tab_style.unwrap().name(), style);
+        assert_eq!(Config::parse(&parsed.to_json()), (parsed, vec![]));
+    }
 
     let (legacy, problems) = Config::parse(r#"{"ui": {"tabStyle": "inside"}}"#);
     assert!(problems.is_empty(), "{problems:?}");

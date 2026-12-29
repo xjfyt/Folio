@@ -40,6 +40,8 @@ fn interface_defaults_show_menu_tabs_and_all_motion_without_overriding_choices()
     assert!(app.switch_on(Setting::AppMenuBar));
     assert!(app.layout.menu_bar.h > 0.0);
     assert_eq!(app.segmented_index(Setting::TabBarMode), 1);
+    assert_eq!(app.effective_tab_style(), folio_config::TabStyle::Bookmark);
+    assert_eq!(app.segmented_index(Setting::TabStyle), 0);
     assert_eq!(app.hits.tabs.len(), 1);
     assert!(app.switch_on(Setting::UiAnimations));
     for effect in Motion::ALL {
@@ -64,6 +66,46 @@ fn interface_defaults_show_menu_tabs_and_all_motion_without_overriding_choices()
     app.config.ui_animations = None;
     assert!(!app.motion_on(Motion::CaretGlide));
     assert!(app.motion_on(Motion::ScrollBounce));
+}
+
+#[test]
+fn compact_settings_keep_all_three_tab_styles_clickable_and_persistent() {
+    use folio_config::TabStyle;
+
+    let path = sample_folder("compact-tab-styles").join("config.json");
+    let mut app = blank_app(false);
+    app.panels.sidebar.legacy_chrome = false;
+    app.store.config_path = Some(path.clone());
+    app.settings.standalone = true;
+    app.frame
+        .renderer
+        .as_mut()
+        .unwrap()
+        .resize_offscreen(620.0, 410.0, SCALE);
+    app.relayout();
+    app.open_settings_page(Some(SettingsPage::Interface));
+    let setting = Setting::TabStyle;
+    app.settings_scroll_setting_into_view(setting);
+    let layout = app.settings_layout();
+    let trigger = layout.row(setting).unwrap().preview.unwrap();
+    let segments = layout.segment_rects(setting).unwrap();
+    assert_eq!(segments.len(), 3);
+    for (index, style) in [
+        (1, TabStyle::Joined),
+        (2, TabStyle::Pill),
+        (0, TabStyle::Bookmark),
+    ] {
+        let segment = segments[index];
+        assert_eq!(segment.intersect(layout.body), segment);
+        let overlap = segment.intersect(trigger);
+        assert!(overlap.w == 0.0 || overlap.h == 0.0);
+        click_part(&mut app, SettingsPart::Segment(setting, index));
+        assert_eq!(app.segmented_index(setting), index);
+        assert_eq!(app.effective_tab_style(), style);
+        let (saved, problems) = Config::load_from(&path);
+        assert!(problems.is_empty(), "{problems:?}");
+        assert_eq!(saved.ui_tab_style, Some(style));
+    }
 }
 
 #[cfg(target_os = "macos")]

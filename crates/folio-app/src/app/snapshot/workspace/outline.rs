@@ -674,6 +674,13 @@ for place in ["石桥", "松林", "茶园"]:
     settle(&mut app);
     wait_for_count(&mut app);
     shoot(&mut app, "document-files");
+    let light = app.layout.tabs;
+    app.select_theme(true);
+    settle(&mut app);
+    shoot(&mut app, "document-files-dark");
+    assert_eq!(light, app.layout.tabs);
+    app.select_theme(false);
+    settle(&mut app);
     let nav = &app.panels.sidebar.navigation;
     assert!(app.panels.sidebar.browser.is_none());
     assert_eq!(nav.open_folder, Rect::default());

@@ -281,7 +281,7 @@ pub enum Setting {
     LayoutPreset,
     /// 顶栏标签页显示模式（多文档时显示 / 始终显示）。
     TabBarMode,
-    /// 写作工作区多标签样式（连体 / 胶囊 / 卡片内）。
+    /// 文档标签样式（单行书签 / 连体 / 胶囊）。
     TabStyle,
     /// 界面图标风格（智能 / 线性 / 填充）。
     IconStyle,
@@ -828,7 +828,8 @@ const SURFACE_LABELS: [Label; 3] = [
     || t!("settings-surface-card"),
 ];
 
-const TAB_STYLE_LABELS: [Label; 2] = [
+const TAB_STYLE_LABELS: [Label; folio_config::TabStyle::ALL.len()] = [
+    || t!("settings-tab-style-bookmark"),
     || t!("settings-tab-style-joined"),
     || t!("settings-tab-style-pill"),
 ];

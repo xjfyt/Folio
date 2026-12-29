@@ -397,6 +397,7 @@ impl Config {
         Field {
             key: "tabStyle",
             read: |config, value, name, problems| match value.as_str() {
+                Some("bookmark") => config.ui_tab_style = Some(TabStyle::Bookmark),
                 Some("joined" | "inside") => config.ui_tab_style = Some(TabStyle::Joined),
                 Some("pill") => config.ui_tab_style = Some(TabStyle::Pill),
                 _ => {

@@ -1,4 +1,5 @@
-//! 选择文件、目录的面板（macOS 以外的 Unix 平台）：通过 XDG 桌面门户（xdg-desktop-portal）的
+//! 通过 XDG 桌面门户读取辅助功能偏好和显示文件选择面板（macOS 以外的 Unix 平台）。
+//! 文件、目录选择使用桌面门户（xdg-desktop-portal）的
 //! `org.freedesktop.portal.FileChooser` 接口，由桌面环境显示面板，沙盒中的应用也可使用。
 //!
 //! 调用是异步的：`OpenFile`、`SaveFile` 立即返回请求对象，用户选完以后该对象发出 `Response`
@@ -11,6 +12,53 @@ use std::sync::atomic::{AtomicU32, Ordering};
 
 use zbus::blocking::{Connection, Proxy};
 use zbus::zvariant::{OwnedObjectPath, OwnedValue, Value};
+
+/// 尊重用户显式指定的高对比度主题，包括 `HighContrast:dark`。
+pub fn high_contrast_theme() -> bool {
+    std::env::var("GTK_THEME").is_ok_and(|name| {
+        let theme = name.split(':').next().unwrap_or_default();
+        theme.eq_ignore_ascii_case("HighContrast")
+            || theme.eq_ignore_ascii_case("HighContrastInverse")
+    })
+}
+
+/// 启动时为整个应用订阅一次对比度变化。连接失败或桌面不支持时，保留普通材质。
+pub fn watch_contrast(notify: impl Fn(bool) -> bool + Send + 'static) {
+    let _ = std::thread::Builder::new()
+        .name("folio-contrast".into())
+        .spawn(move || {
+            let _ = read_contrast(notify);
+        });
+}
+
+fn read_contrast(notify: impl Fn(bool) -> bool) -> zbus::Result<()> {
+    const APPEARANCE: &str = "org.freedesktop.appearance";
+    const CONTRAST: &str = "contrast";
+    let bus = Connection::session()?;
+    let settings = Proxy::new(
+        &bus,
+        "org.freedesktop.portal.Desktop",
+        "/org/freedesktop/portal/desktop",
+        "org.freedesktop.portal.Settings",
+    )?;
+    // 先订阅再读取，避免两者之间漏掉变化。只监听此键，无定时轮询。
+    let updates =
+        settings.receive_signal_with_args("SettingChanged", &[(0, APPEARANCE), (1, CONTRAST)])?;
+    let initial: OwnedValue = settings.call("ReadOne", &(APPEARANCE, CONTRAST))?;
+    if !notify(u32::try_from(initial).ok() == Some(1)) {
+        return Ok(());
+    }
+    for message in updates {
+        if let Ok((APPEARANCE, CONTRAST, value)) =
+            message.body().deserialize::<(&str, &str, OwnedValue)>()
+            && let Ok(level) = u32::try_from(value)
+            && !notify(level == 1)
+        {
+            break;
+        }
+    }
+    Ok(())
+}
 
 /// 面板的类型：打开或另存为。
 pub enum Choose<'a> {

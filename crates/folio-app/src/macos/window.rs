@@ -604,14 +604,15 @@ pub fn reduce_motion() -> bool {
     }
 }
 
-/// 用户是否在系统的辅助功能设置中打开了「降低透明度」。
+/// 系统的「降低透明度」或「增强对比度」都使用实色背景。
 pub fn reduce_transparency() -> bool {
-    // SAFETY: `NSWorkspace` 的 `sharedWorkspace` 和该只读属性都是公开 API，返回值先判空后使用。
+    // SAFETY: `NSWorkspace` 的 `sharedWorkspace` 和两个只读属性都是公开 API，返回值先判空后使用。
     unsafe {
         let workspace: *mut AnyObject = msg_send![class!(NSWorkspace), sharedWorkspace];
-        workspace
-            .as_ref()
-            .is_some_and(|w| msg_send![w, accessibilityDisplayShouldReduceTransparency])
+        workspace.as_ref().is_some_and(|w| {
+            msg_send![w, accessibilityDisplayShouldReduceTransparency]
+                || msg_send![w, accessibilityDisplayShouldIncreaseContrast]
+        })
     }
 }
 

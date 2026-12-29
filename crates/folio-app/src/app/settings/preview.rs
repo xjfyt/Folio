@@ -363,7 +363,7 @@ impl WritingPreview {
                 Setting::MarkdownTabEscape => 1100,
                 Setting::MarkdownDiagramCollapseTall => 700,
                 Setting::MarkdownTableHorizontalScroll => 1400,
-                Setting::TabBarMode => 1850,
+                Setting::TabBarMode | Setting::TabStyle => 1850,
                 _ if matches!(&self.scene, Scene::Files(file) if file.asks()) => 2100,
                 _ => self.duration() - FADE_OUT - 1,
             }

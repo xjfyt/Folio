@@ -80,3 +80,192 @@ fn menu_hover_is_inset_but_the_whole_row_is_clickable_in_both_themes() {
         );
     }
 }
+
+#[test]
+fn bookmark_bar_keeps_menu_tabs_and_caption_on_one_row() {
+    let mut app = blank_app(false);
+    app.panels.sidebar.legacy_chrome = false;
+    app.window.app_menu = true;
+    app.window.controls = true;
+    app.frame.renderer =
+        Some(Renderer::offscreen(1280.0, 680.0, SCALE, app.palette.frame_bg, None, None).unwrap());
+    // 文稿模式的加号会复用空白页。用两篇有内容的草稿检查新建和切换。
+    app.new_file_with_text("# First draft");
+    app.new_file_with_text("# Second draft");
+    shoot(&mut app, "bookmark-wide");
+    let l = app.layout;
+    assert_eq!(l.menu_bar.y, l.tabs.y);
+    assert!(l.menu_bar.right() <= l.tabs.x);
+    assert_eq!(l.view_header.h, 0.0);
+    assert_eq!(l.editor.y, l.tabs.bottom());
+    assert_eq!(app.hits.tabs.len(), 2);
+    assert_eq!(app.hits.menu_sections.len(), MenuSection::ALL.len());
+    for (r, section) in app.hits.menu_sections.clone() {
+        let (x, y) = (r.x + 0.5 * r.w, r.y + 0.5 * r.h);
+        assert!(app.caption_controls().iter().any(|c| c.contains(x, y)));
+        assert!(!app.over_title_bar(x, y));
+        app.on_mouse_move(x, y);
+        assert_eq!(app.pointer.hover, Hover::MenuSection(section));
+    }
+    let file = app.hits.menu_sections[0].0;
+    let edit = app.hits.menu_sections[1].0;
+    click(&mut app, (file.x + 8.0, file.y + 12.0));
+    assert_eq!(
+        app.overlays.menu_button,
+        Some(MenuButton::MenuSection(MenuSection::File))
+    );
+    app.on_mouse_move(edit.x + 8.0, edit.y + 12.0);
+    assert_eq!(
+        app.overlays.menu_button,
+        Some(MenuButton::MenuSection(MenuSection::Edit))
+    );
+    assert!(app.menu_mnemonic("v"));
+    app.run_menu_command(MenuCommand::ToggleMenuBar);
+    paint(&mut app);
+    assert!(app.hits.menu_sections.is_empty());
+    assert!(app.layout.app_menu_button.w > 0.0);
+    assert_eq!(app.layout.editor.y, l.editor.y);
+    app.toggle_app_menu();
+    assert_eq!(app.overlays.menu_button, Some(MenuButton::AppMenu));
+    app.run_menu_command(MenuCommand::ToggleMenuBar);
+    paint(&mut app);
+    assert_eq!(app.layout.tabs, l.tabs);
+    let first = app.hits.tabs[0].tab;
+    click(&mut app, (first.x + 18.0, first.y + 10.0));
+    assert_eq!(app.editor.active, Some(0));
+    paint(&mut app);
+    let plus = app.tabs.new_tab;
+    click(&mut app, (plus.x + 10.0, plus.y + 10.0));
+    assert_eq!(app.editor.tab_count(), 3);
+}
+
+fn bookmark_app() -> App {
+    let mut app = blank_app(false);
+    app.panels.sidebar.legacy_chrome = false;
+    app.config.ui_animations = Some(false);
+    app.window.app_menu = true;
+    app.window.controls = true;
+    app.config.status_bar_mode = Some(folio_config::StatusBarMode::Floating);
+    app.set_sidebar(false);
+    for i in 0..16 {
+        app.editor
+            .new_empty_tab(&format!("Folio — Design notes for edition {i}"));
+    }
+    app
+}
+
+#[test]
+fn bookmark_resize_preserves_active_tab_drag_space_and_menu_shortcuts() {
+    let mut app = bookmark_app();
+    app.activate_tab(9);
+    for (w, scale) in [
+        (1280., 1.0),
+        (800., 1.25),
+        (680., 1.5),
+        (380., 2.0),
+        (1024., 1.25),
+    ] {
+        app.frame
+            .renderer
+            .as_mut()
+            .unwrap()
+            .resize_offscreen(w, 520.0, scale);
+        app.measure_fonts();
+        paint(&mut app);
+        let l = app.layout;
+        let list = app.tabs.list.unwrap();
+        assert!(l.view_header.h == 0.0 && app.tabs.new_tab.right() <= list.x);
+        assert!(list.right() <= l.tabs.right() + 0.5);
+        assert!(app.tabs.view.right() < app.tabs.new_tab.x);
+        assert!(l.tabs.bottom() <= l.editor.y);
+        let active = app.hits.tabs.iter().find(|h| h.index == 9).unwrap();
+        assert!(
+            active.tab.x >= app.tabs.view.x - 0.5,
+            "{w} {:?}",
+            active.tab
+        );
+        assert!(active.tab.right() <= app.tabs.view.right() + 0.5);
+        assert_eq!(
+            app.hover_at(active.close.x + 8.0, active.close.y + 8.0),
+            Hover::Tab(9, true)
+        );
+        for offset in 5..=68 {
+            let x = l.controls.x - offset as f32;
+            assert!(app.over_title_bar(x, 16.0), "{w} {x}");
+            assert!(app.title_bar_double_click_zooms(x), "{w} {x}");
+        }
+        if w == 680.0 {
+            assert!(l.menu_bar.w > 0.0 && l.tabs.y >= l.menu_bar.bottom());
+        }
+        if w == 380.0 {
+            assert!(l.app_menu_button.w > 0.0 && l.menu_bar.w == 0.0);
+        }
+        assert!(app.menu_mnemonic("v"));
+        assert_eq!(
+            app.overlays.menu_button,
+            Some(MenuButton::MenuSection(MenuSection::View))
+        );
+        app.dismiss_popup();
+    }
+    let tab = app.hits.tabs.iter().find(|h| h.index == 9).unwrap().close;
+    click(&mut app, (tab.x + 8.0, tab.y + 8.0));
+    assert_eq!(app.editor.tab_count(), 15);
+}
+
+#[test]
+fn bookmark_split_and_native_title_keep_tab_actions_reachable() {
+    let mut app = bookmark_app();
+    app.window.controls = false;
+    paint(&mut app);
+    assert_eq!(app.layout.menu_bar.y, app.layout.tabs.y);
+    assert_eq!(app.layout.controls.w, 0.0);
+    app.window.app_menu = false;
+    paint(&mut app);
+    assert_eq!(app.layout.menu_bar, Rect::default());
+    assert!(app.layout.tabs.x >= crate::layout::traffic_lights_end());
+    assert_eq!(app.layout.editor.y, app.caption_height());
+    assert!(app.run_action(crate::keymap::Action::SplitRight));
+    paint(&mut app);
+    assert_eq!(app.panes.rects.len(), 2);
+    for pane in &app.panes.rects {
+        assert!(pane.tabs.w > 0.0 && pane.tabs.x >= pane.whole.x);
+        assert!(pane.tabs.right() <= pane.whole.right());
+        assert_eq!(pane.tabs.bottom(), pane.editor.y);
+    }
+}
+
+#[test]
+fn bookmark_english_menu_uses_measured_widths() {
+    // 界面语言由进程共享，在子进程中切换，避免改变并行运行的其他测试。
+    if std::env::var_os("FOLIO_BOOKMARK_EN_TEST").is_none() {
+        let status = std::process::Command::new(std::env::current_exe().unwrap())
+            .args(["--exact", std::thread::current().name().unwrap()])
+            .env("FOLIO_BOOKMARK_EN_TEST", "1")
+            .status()
+            .unwrap();
+        assert!(status.success());
+        return;
+    }
+    let mut app = bookmark_app();
+    folio_i18n::set_locale(folio_i18n::Locale::EnUs);
+    for w in [1280., 700.] {
+        app.frame
+            .renderer
+            .as_mut()
+            .unwrap()
+            .resize_offscreen(w, 600., 1.25);
+        paint(&mut app);
+        assert_eq!(MenuSection::File.title(), "File");
+        assert_eq!(app.hits.menu_sections.len(), MenuSection::ALL.len());
+        let renderer = app.frame.renderer.as_ref().unwrap();
+        for &(r, section) in &app.hits.menu_sections {
+            assert!(r.w >= renderer.measure(FontKind::Ui, app.fonts.ui, section.title()) + 6.0);
+            assert!(r.right() <= app.layout.menu_bar.right());
+            assert_eq!(
+                r.intersect(app.tabs.view).w * r.intersect(app.tabs.view).h,
+                0.0
+            );
+        }
+        assert_eq!(app.layout.tabs.y == 0.0, w == 1280.);
+    }
+}

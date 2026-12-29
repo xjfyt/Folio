@@ -119,10 +119,13 @@ impl App {
             self.gutter_width(),
             status_height,
         );
-        self.place_app_menu_button();
+        let bookmark = self.bookmark_bar();
+        if !bookmark {
+            self.place_app_menu_button();
+        }
         if document_title {
             self.place_document_title();
-        } else if self.writing_workspace() {
+        } else if !bookmark && self.writing_workspace() {
             let show_app_menu = self.window.app_menu && self.app_menu_button_shown();
             let lights = crate::layout::traffic_lights_end();
             let fixed_x = if show_app_menu {
@@ -156,14 +159,21 @@ impl App {
         if !document_title {
             self.place_writing_card(shown);
         }
-        self.place_menu_bar(menu_height);
+        if bookmark {
+            self.place_window_controls();
+            self.place_bookmark_bar();
+        } else {
+            self.place_menu_bar(menu_height);
+        }
         // 差异标签：查找条放在差异的标题栏下面，不盖住标题栏右端的按钮。
         if self.layout.search.h > 0.0 && self.editor.active().is_some_and(|d| d.diff.is_some()) {
             self.layout.search.y += crate::app::diff::DIFF_HEADER;
         }
 
         self.place_terminal();
-        self.place_window_controls();
+        if !bookmark {
+            self.place_window_controls();
+        }
         self.place_terminal_button();
         self.place_panes();
         self.place_editor_parts();
@@ -265,7 +275,7 @@ impl App {
         let tabbed = self.tab_strip_shown();
         let style = self.effective_tab_style();
         let outer_tabs = tabbed && style == folio_config::TabStyle::Joined;
-        let outer_chrome = outer_tabs || self.window.controls;
+        let outer_chrome = outer_tabs || self.window.controls || self.bookmark_bar();
         let search_dialog = self.product_search_dialog();
         let l = &mut self.layout;
         let s = shown.clamp(0.0, 1.0);
@@ -328,6 +338,10 @@ impl App {
         }
         if l.picker.h > 0.0 && !search_dialog {
             l.picker.y = editor.y + 8.0;
+        }
+        if self.bookmark_bar() {
+            // 书签使用跨越侧栏与正文的标题区，统一在 place_bookmark_bar 划分。
+            return;
         }
         let inset = if outer_tabs || (outer_chrome && tabbed) {
             0.0
@@ -437,6 +451,12 @@ impl App {
                 .editor
                 .active()
                 .is_some_and(|d| d.reading.is_none() && d.diff.is_none());
+        if self.bookmark_bar() {
+            if has_doc {
+                self.place_bookmark_actions();
+            }
+            return;
+        }
         let standalone = self.window.standalone_doc;
         let tabbed = self.tab_strip_shown();
         let show_doc = has_doc && self.writing_workspace();
@@ -504,7 +524,7 @@ impl App {
             self.motion.module_fx.terminal.share(enabled) * self.terminal_button_hover_share();
         let l = &mut self.layout;
         l.terminal_button = Rect::default();
-        if share <= 0.0 || l.tabs.w < BUTTON * 2.0 {
+        if share <= 0.0 || l.tabs.w < BUTTON * 2.0 || !super::bookmark::fits_tool(l, BUTTON) {
             return;
         }
         let (tabs, w) = (l.tabs, BUTTON * share);
@@ -528,7 +548,7 @@ impl App {
         let l = &mut self.layout;
         l.preview = Rect::default();
         let full = crate::layout::PREVIEW_GROUP_W;
-        if share <= 0.0 || l.tabs.w < full * 2.0 {
+        if share <= 0.0 || l.tabs.w < full * 2.0 || !super::bookmark::fits_tool(l, full) {
             return;
         }
         let (tabs, w, h) = (l.tabs, full * share, BUTTON * share);
@@ -546,7 +566,7 @@ impl App {
             .share(self.browser_page().is_some());
         let l = &mut self.layout;
         l.browser = Rect::default();
-        if share <= 0.0 || l.tabs.w < BUTTON * 4.0 {
+        if share <= 0.0 || l.tabs.w < BUTTON * 4.0 || !super::bookmark::fits_tool(l, BUTTON) {
             return;
         }
         let (tabs, w) = (l.tabs, BUTTON * share);

@@ -26,18 +26,36 @@ const VIEW_ICON: f32 = 0.93;
 /// 其下的文本在该区域内逐渐淡出，而不是被直接截断。
 const COVER_FADE: f32 = 20.0;
 
-/// 等宽文字标签与选中下划线。点击区域包括整行，不局限于文字。
+/// 文件和大纲共用一个分段控件，保留整行点击范围与切换动画。
 fn draw_document_tabs(app: &App, frame: &mut Frame<'_>, tabs: &[(Rect, SidebarView)]) {
+    let (Some((first, _)), Some((last, _))) = (tabs.first(), tabs.last()) else {
+        return;
+    };
     let p = &app.palette;
+    let clip = app.layout.sidebar;
+    let track = Rect::new(first.x, first.y, last.right() - first.x, first.h).inset(0.0, 5.0);
+    let bed = if app.reduce_transparency() {
+        p.group_bg.over(p.frame_bg)
+    } else {
+        p.accent.alpha(if p.dark { 0.07 } else { 0.09 })
+    };
+    frame.rect_clipped(track, bed, track.h * 0.5, clip);
+    let idle = p
+        .text_muted
+        .readable(bed.over(workspace_sidebar_bg(app)), 4.5);
+    if let Some(slot) = app.panels.sidebar.selected_tab(tabs) {
+        let raised = slot.inset(3.0, 8.0);
+        glass::control(app, frame, raised, raised.h * 0.5, true, clip);
+    }
     let size = app.fonts.ui;
     for &(rect, view) in tabs {
         let active = app.panels.sidebar.view == view;
-        let hovered = app.shell_hovered(rect, app.layout.sidebar);
-        let color = if active || hovered {
-            p.text
-        } else {
-            p.text_muted
-        };
+        let hovered = app.shell_hovered(rect, clip);
+        if hovered && !active {
+            let face = rect.inset(3.0, 8.0);
+            glass::control(app, frame, face, face.h * 0.5, false, clip);
+        }
+        let color = if active || hovered { p.text } else { idle };
         let style = Faux {
             bold: false,
             italic: false,
@@ -56,16 +74,6 @@ fn draw_document_tabs(app: &App, frame: &mut Frame<'_>, tabs: &[(Rect, SidebarVi
             color,
             rect,
         );
-    }
-    if let Some(slot) = app.panels.sidebar.selected_tab(tabs) {
-        let w = (slot.w * 0.72).min(84.0).round();
-        let mark = Rect::new(
-            (center(slot).0 - w / 2.0).round(),
-            slot.bottom() - 4.0,
-            w,
-            4.0,
-        );
-        frame.rect_clipped(mark, p.text, 0.0, app.layout.sidebar);
     }
 }
 

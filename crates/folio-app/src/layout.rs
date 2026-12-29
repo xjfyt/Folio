@@ -55,8 +55,14 @@ pub struct Layout {
     pub splitter: Rect,
     /// 非 macOS 桌面端左上角主菜单按钮（`☰`）；macOS 与独立设置窗口为空矩形。
     pub app_menu_button: Rect,
-    /// 标题栏下方横向菜单行，收起或由系统提供菜单栏时为空。
+    /// 单行书签的公共底面。分屏时各窗格仍有自己的 `top_bar`。
+    pub bookmark_strip: Rect,
+    /// 单行书签的历史工具组，空间不足时移入文稿菜单。
+    pub history_bar: Rect,
+    /// 窗口菜单标题区域，收起或由系统提供菜单栏时为空。
     pub menu_bar: Rect,
+    /// 书签标题区在布局时量过的菜单文字，绘制沿用同一份结果。
+    pub(crate) menu_widths: [f32; crate::app::desktop_menu::spec::MenuSection::ALL.len()],
     /// 侧栏开关按钮：固定在红绿灯右侧，侧栏展开、收起时都不动。
     pub sidebar_button: Rect,
     /// 编辑区卡片顶部的顶栏。
@@ -219,7 +225,10 @@ impl Layout {
             card_radius: 0.0,
             splitter,
             app_menu_button: Rect::default(),
+            bookmark_strip: Rect::default(),
+            history_bar: Rect::default(),
             menu_bar: Rect::default(),
+            menu_widths: Default::default(),
             sidebar_button,
             top_bar,
             controls: Rect::default(),

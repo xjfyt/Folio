@@ -240,9 +240,14 @@ impl App {
     }
 
     pub(in crate::app) fn open_menu_section(&mut self, section: MenuSection) {
-        let Some(&(button, _)) = self.hits.menu_sections.iter().find(|(_, s)| *s == section) else {
-            return;
-        };
+        let button =
+            if let Some(&(r, _)) = self.hits.menu_sections.iter().find(|(_, s)| *s == section) {
+                r
+            } else if self.folded_menu_sections() {
+                self.layout.app_menu_button
+            } else {
+                return;
+            };
         self.dismiss_popup();
         self.open_button_menu(
             MenuButton::MenuSection(section),
@@ -251,8 +256,13 @@ impl App {
         );
     }
 
+    // 宽度不足导致的临时折叠仍支持 Alt + 字母。
+    fn folded_menu_sections(&self) -> bool {
+        self.bookmark_bar() && self.menu_bar_enabled() && self.layout.app_menu_button.w > 0.0
+    }
+
     pub(in crate::app) fn menu_mnemonic(&mut self, base: &str) -> bool {
-        if self.layout.menu_bar.w <= 0.0
+        if (self.layout.menu_bar.w <= 0.0 && !self.folded_menu_sections())
             || self.settings.open
             || self.overlays.form_dialog.is_some()
             || self.overlays.alert.is_some()

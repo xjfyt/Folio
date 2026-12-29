@@ -850,8 +850,9 @@ pub fn tab_bar_mode_label(choice: folio_config::TabBarMode) -> &'static str {
 
 /// 返回「标签样式」选项 `choice` 的显示文字。
 pub fn tab_style_label(choice: folio_config::TabStyle) -> &'static str {
-    use folio_config::TabStyle::{Joined, Pill};
+    use folio_config::TabStyle::{Bookmark, Joined, Pill};
     match choice {
+        Bookmark => t!("settings-tab-style-bookmark"),
         Joined => t!("settings-tab-style-joined"),
         Pill => t!("settings-tab-style-pill"),
     }

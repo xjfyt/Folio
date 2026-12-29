@@ -21,7 +21,8 @@ fn document_tab_indicator_slides_across_the_gap_and_reverses_in_place() {
         let image = renderer.image().unwrap();
         let scale = renderer.scale_factor();
         let x = (files.right() * scale) as usize;
-        let y = ((files.bottom() - 2.0) * scale) as usize;
+        // 选中面现在从分段控件中央滑过，检测两项之间的中点。
+        let y = ((files.y + files.h * 0.5) * scale) as usize;
         image.pixels[y * image.width as usize + x]
     };
     let background = pixel_at_seam(&app);

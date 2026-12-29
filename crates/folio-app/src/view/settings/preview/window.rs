@@ -1,6 +1,7 @@
-//! 在同一张文档上展开侧栏和标签，复用编辑区连体标签的边缘绘制。
+//! 在同一张文档上展开侧栏和标签，预览当前选择的标签样式。
 use super::*;
 use crate::icons::UiIcon;
+use crate::view::glass;
 use folio_config::{LayoutPreset, TabBarMode, TabStyle};
 
 pub(super) fn tabs(app: &App, frame: &mut Frame<'_>, area: Rect, m: &Moment) {
@@ -21,6 +22,33 @@ pub(super) fn layout(app: &App, frame: &mut Frame<'_>, area: Rect, m: &Moment) {
         LayoutPreset::Workbench => (1.0, t),
     };
     window(app, frame, area, sidebar, workbench, 0.0, workbench);
+}
+
+/// 独立设置窗口本身没有菜单，按文档窗口的平台和用户偏好演示菜单与书签共用一行。
+fn bookmark_strip(app: &App, frame: &mut Frame<'_>, bar: Rect) -> Rect {
+    if !app.window.app_menu && cfg!(any(target_os = "macos", target_arch = "wasm32")) {
+        return bar;
+    }
+    let p = &app.palette;
+    let mut x = bar.x + 9.0;
+    if app.menu_bar_enabled() {
+        let size = app.fonts.ui_small;
+        for text in [t!("menu-file"), t!("menu-edit")] {
+            // 示例只画能排下的前几项，始终保留两篇文档的空间。
+            if x + frame.measure(FontKind::Ui, size, text) + 166.0 > bar.right() {
+                break;
+            }
+            x = label(frame, app, size, (x, bar), text, p.text, bar) + 10.0;
+        }
+    } else if app.app_menu_button_shown() {
+        icons::menu(frame, (x + 7.5, center(bar).1), p.text, bar);
+        x += 24.0;
+    }
+    if x == bar.x + 9.0 {
+        return bar;
+    }
+    frame.rect(Rect::new(x, bar.y + 9.0, 1.0, 15.0), p.chrome_border());
+    Rect::new(x, bar.y, bar.right() - x, bar.h)
 }
 
 pub(super) fn window(
@@ -117,37 +145,61 @@ pub(super) fn window(
     }
     if tabs > 0.0 {
         frame.with_opacity(tabs, |frame| {
-            let w = (bar.w * 0.42).min(106.0);
-            let pill = app.effective_tab_style() == TabStyle::Pill;
+            let style = app.effective_tab_style();
+            let bar = if style == TabStyle::Bookmark {
+                bookmark_strip(app, frame, bar)
+            } else {
+                bar
+            };
+            let w = ((bar.w - 19.0) / 2.0).clamp(0.0, 106.0);
             for (i, name) in [t!("settings-demo-tree-note"), t!("settings-demo-tree-map")]
                 .into_iter()
                 .enumerate()
             {
                 let active = i == usize::from(second >= 0.5);
                 let x = bar.x + 7.0 + i as f32 * (w + 5.0 + (1.0 - second) * 10.0);
-                let tab = Rect::new(x, bar.y + 5.0, w, if pill { 23.0 } else { 28.0 });
+                let h = if style == TabStyle::Joined {
+                    28.0
+                } else {
+                    23.0
+                };
+                let tab = Rect::new(x, bar.y + 5.0, w, h);
                 frame.with_opacity(if i == 0 { 1.0 } else { second }, |frame| {
                     if active {
-                        if pill {
-                            frame.rounded(tab, p.editor_bg, 6.0);
-                        } else {
-                            crate::view::workspace::top_bar::draw_connected_tab_fill(
-                                frame,
-                                tab,
-                                p.editor_bg,
-                                p.chrome_border(),
-                                bar,
-                                bar,
-                            );
+                        match style {
+                            TabStyle::Bookmark => {
+                                glass::control(app, frame, tab, 8.0, true, bar);
+                                let width = (tab.w * 0.4).min(32.0);
+                                let line = Rect::new(
+                                    center(tab).0 - width / 2.0,
+                                    tab.bottom() - 1.0,
+                                    width,
+                                    2.0,
+                                );
+                                frame.rect_clipped(line, p.accent, 1.0, bar);
+                            }
+                            TabStyle::Pill => frame.rounded(tab, p.editor_bg, 6.0),
+                            TabStyle::Joined => {
+                                crate::view::workspace::top_bar::draw_connected_tab_fill(
+                                    frame,
+                                    tab,
+                                    p.editor_bg,
+                                    p.chrome_border(),
+                                    bar,
+                                    bar,
+                                )
+                            }
                         }
                     }
                     let ink = if active { p.text } else { p.text_muted };
+                    let room = (tab.w - if active { 29.0 } else { 16.0 }).max(0.0);
+                    let title = ellipsize(frame, name, app.fonts.ui_small, room);
                     label(
                         frame,
                         app,
                         app.fonts.ui_small,
                         (tab.x + 9.0, tab),
-                        name,
+                        &title,
                         ink,
                         tab,
                     );

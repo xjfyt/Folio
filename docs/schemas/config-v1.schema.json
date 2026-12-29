@@ -1346,9 +1346,10 @@
           "type": "string"
         },
         "tabStyle": {
-          "default": "joined",
-          "description": "Tab appearance style: joined or pill. 多标签绘制样式：连体或胶囊。",
+          "default": "bookmark",
+          "description": "Bookmark tabs share the menu row when space allows. Joined and pill tabs are also available. 单行书签在空间足够时与菜单共用一行，也可选择连体或胶囊标签。",
           "enum": [
+            "bookmark",
             "joined",
             "pill"
           ],

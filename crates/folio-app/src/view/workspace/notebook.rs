@@ -32,7 +32,9 @@ pub(super) fn draw_workspace_header(app: &App, frame: &mut Frame<'_>) {
     let switcher = nav.folder_menu;
     if switcher.w > 0.0 && switcher.h > 0.0 {
         let hovered = app.shell_hovered(switcher, clip);
-        draw_button(frame, p, switcher, clip, hovered, folders_open);
+        if hovered || folders_open {
+            glass::control(app, frame, switcher, RADIUS_TAB, folders_open, clip);
+        }
         let base_name = app
             .workspaces
             .find_by_path(root)
@@ -108,7 +110,9 @@ pub(super) fn draw_workspace_header(app: &App, frame: &mut Frame<'_>) {
     if new_menu.w > 0.0 && new_menu.h > 0.0 {
         let new_open = app.notebook_menu_open(SidebarTarget::NewMenu);
         let new_hovered = app.shell_hovered(new_menu, clip);
-        draw_button(frame, p, new_menu, clip, new_hovered, new_open);
+        if new_hovered || new_open {
+            glass::control(app, frame, new_menu, new_menu.h * 0.5, new_open, clip);
+        }
         let color = if new_open || new_hovered {
             p.text
         } else {
@@ -124,7 +128,7 @@ pub(super) fn draw_workspace_header(app: &App, frame: &mut Frame<'_>) {
         let hovered = app.shell_hovered(search, clip);
         let colors = p.sidebar.row.resolve(false, hovered);
         if hovered {
-            frame.rect_clipped(search, colors.background, RADIUS_ROW, clip);
+            glass::control(app, frame, search, search.h * 0.5, false, clip);
         }
         icons::ui(
             frame,
@@ -259,7 +263,7 @@ pub(super) fn draw_quick_sections(app: &App, frame: &mut Frame<'_>) {
             let hovered = app.shell_hovered(*row, clip);
             let pill = Rect::new(row.x, row.y + 1.0, row.w, (row.h - 2.0).max(0.0));
             if active {
-                frame.rect_clipped(pill, active_fill, 6.0, clip);
+                glass::sidebar_selection(app, frame, pill, 6.0, active_fill, clip);
             } else if hovered {
                 frame.rect_clipped(
                     pill,
@@ -493,17 +497,17 @@ pub(super) fn draw_footer(app: &App, frame: &mut Frame<'_>) {
 }
 
 fn document_row(app: &App, frame: &mut Frame<'_>, row: Rect, clip: Rect, selected: bool) {
-    let ink = app.palette.text;
+    let face = row.inset(7.0, 1.5);
+    if selected || app.shell_hovered(row, clip) {
+        glass::control(app, frame, face, RADIUS_TAB, selected, clip);
+    }
     if selected {
-        frame.rect_clipped(row, ink.alpha(0.06), 0.0, clip);
         frame.rect_clipped(
-            Rect::new(row.x, row.y, 4.0, row.h),
-            ink.alpha(0.65),
-            0.0,
+            Rect::new(face.x + 2.0, center(face).1 - 7.0, 2.5, 14.0),
+            app.palette.accent,
+            1.25,
             clip,
         );
-    } else if app.shell_hovered(row, clip) {
-        frame.rect_clipped(row, ink.alpha(0.035), 0.0, clip);
     }
 }
 

@@ -176,9 +176,14 @@ impl ApplicationHandler<UserEvent> for App {
                         let _ = proxy.send_event(UserEvent::AccessibilityDisplayChanged);
                     })
                 });
-                self.window.reduce_transparency = crate::macos::reduce_transparency();
                 self.window.vibrancy = Default::default();
             }
+            #[cfg(target_os = "macos")]
+            self.set_reduce_transparency(crate::macos::reduce_transparency());
+            #[cfg(windows)]
+            self.set_reduce_transparency(crate::windows::reduce_transparency());
+            #[cfg(all(unix, not(target_os = "macos")))]
+            self.set_reduce_transparency(self.link.shared.high_contrast.get());
 
             // 窗口初始即为最大化时无法测量还原后的大小，先使用记录的大小。
             self.window.frame = frame;
@@ -279,7 +284,8 @@ impl ApplicationHandler<UserEvent> for App {
             self.sync_window_corners();
             #[cfg(windows)]
             {
-                self.touch.window_input = crate::windows::WindowInput::new(&window);
+                self.touch.window_input =
+                    crate::windows::WindowInput::new(&window, self.link.proxy.clone());
             }
             self.note_window_frame();
             // 先启用以覆盖首帧暂缓的情形。后续只在输入焦点实际改变时同步。
@@ -452,6 +458,15 @@ impl ApplicationHandler<UserEvent> for App {
                 }
 
                 if focused {
+                    // 观察器安装失败时在回到前台时重读，避免绘制期间查询系统。
+                    #[cfg(target_os = "macos")]
+                    if self.link.display_options.is_none() {
+                        self.set_reduce_transparency(crate::macos::reduce_transparency());
+                    }
+                    #[cfg(windows)]
+                    if self.touch.window_input.is_none() {
+                        self.set_reduce_transparency(crate::windows::reduce_transparency());
+                    }
                     self.check_disk();
                     self.reset_blink();
                     self.terminal_window_focused();
@@ -711,9 +726,14 @@ impl App {
             }
             #[cfg(target_os = "macos")]
             UserEvent::AccessibilityDisplayChanged => {
-                self.window.reduce_transparency = crate::macos::reduce_transparency();
-                self.request_redraw();
+                self.set_reduce_transparency(crate::macos::reduce_transparency());
             }
+            #[cfg(windows)]
+            UserEvent::AccessibilityDisplayChanged => {
+                self.set_reduce_transparency(crate::windows::reduce_transparency());
+            }
+            #[cfg(all(unix, not(target_os = "macos")))]
+            UserEvent::PortalContrast(high) => self.set_reduce_transparency(high),
             UserEvent::OpenSettings => self.open_settings(),
             #[cfg(target_os = "macos")]
             UserEvent::CheckForUpdates => self.check_updates_from_menu(),

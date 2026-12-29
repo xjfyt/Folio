@@ -569,8 +569,10 @@ impl SurfaceStyle {
 /// 写作工作区多标签的绘制样式。
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
 pub enum TabStyle {
-    /// 连体标签：当前标签与下方浮起的编辑卡片连成一体。
+    /// 单行书签，当前标签下方有一条短线。宽度足够时与菜单共用顶栏。
     #[default]
+    Bookmark,
+    /// 连体标签：当前标签与下方浮起的编辑卡片连成一体。
     Joined,
     /// 胶囊标签：独立的小胶囊排在编辑卡片上方。
     Pill,
@@ -578,11 +580,12 @@ pub enum TabStyle {
 
 impl TabStyle {
     /// 全部选项，顺序与设置中分段控件的顺序一致。
-    pub const ALL: [Self; 2] = [Self::Joined, Self::Pill];
+    pub const ALL: [Self; 3] = [Self::Bookmark, Self::Joined, Self::Pill];
 
     /// 返回该变体在配置文件里的写法。
     pub fn name(self) -> &'static str {
         match self {
+            Self::Bookmark => "bookmark",
             Self::Joined => "joined",
             Self::Pill => "pill",
         }

@@ -25,18 +25,19 @@ use tree::draw_tree;
 /// - 下面是当前视图：文件树（底部是可以展开的大纲，见 [`outline::draw_outline`]）、全局搜索
 ///   面板或提交视图。
 pub(in crate::view) fn draw_sidebar(app: &mut App, frame: &mut Frame<'_>) {
+    if app.writing_workspace() {
+        super::notebook::draw_top_tools(app, frame);
+        glass::sidebar_header(app, frame);
+    }
     panel::draw_view_tabs(app, frame);
 
     if app.panels.sidebar.view == SidebarView::Outline {
-        super::notebook::draw_top_tools(app, frame);
         super::outline::draw_outline(app, frame);
         return;
     }
 
     if app.panels.sidebar.view == SidebarView::Search {
-        if app.notebook_sidebar() || app.document_sidebar() {
-            super::notebook::draw_top_tools(app, frame);
-        } else {
+        if !app.notebook_sidebar() && !app.document_sidebar() {
             let right = app.panel_parts().tools[0].0.x - 4.0;
             let bar = ContextBar::new(app, frame);
             draw_context_bar(app, frame, &bar, right);
@@ -53,11 +54,9 @@ pub(in crate::view) fn draw_sidebar(app: &mut App, frame: &mut Frame<'_>) {
 
     if app.writing_workspace() {
         if app.editor.root().is_none() {
-            super::notebook::draw_top_tools(app, frame);
             super::notebook::draw_document_sidebar(app, frame);
             return;
         }
-        super::notebook::draw_top_tools(app, frame);
         super::notebook::draw_workspace_header(app, frame);
         super::notebook::draw_quick_sections(app, frame);
         super::notebook::draw_explorer_bar(app, frame);
@@ -86,7 +85,9 @@ pub(in crate::view) fn draw_app_menu_button(app: &App, frame: &mut Frame<'_>) {
     let p = &app.palette;
     let hovered = app.shell_hovered(button, app.layout.window);
     let open = app.overlays.menu_button == Some(crate::app::MenuButton::AppMenu);
-    draw_button(frame, p, button, app.layout.window, hovered, open);
+    if open || hovered {
+        glass::control(app, frame, button, RADIUS_TAB, open, app.layout.window);
+    }
     icons::with_emphasized(open, || {
         icons::menu(frame, center(button), p.text_muted, button);
     });
@@ -103,7 +104,16 @@ pub(in crate::view) fn draw_sidebar_button(app: &App, frame: &mut Frame<'_>) {
     let sheet_open = !open && app.panels.sidebar.peek;
 
     let hovered = app.shell_hovered(button, app.layout.window);
-    draw_button(frame, p, button, app.layout.window, hovered, sheet_open);
+    if sheet_open || hovered {
+        glass::control(
+            app,
+            frame,
+            button,
+            RADIUS_TAB,
+            sheet_open,
+            app.layout.window,
+        );
+    }
     let color = if hovered || sheet_open {
         p.text
     } else if app.writing_workspace() {

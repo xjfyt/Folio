@@ -752,7 +752,7 @@ fn draw_level(
         })
         .flex_1();
 
-    draw_card(frame, p, card, RADIUS_POPUP, p.popup_bg);
+    glass::menu(app, frame, card, RADIUS_POPUP + 3.0);
 
     if let Some(band) = highlight {
         let pill_bg = if workspace {

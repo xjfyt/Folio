@@ -210,7 +210,7 @@ fn writing_preview_autoplays_every_example_without_editing_settings() {
             (SettingsPage::Files, 0),
             (SettingsPage::Workspaces, 2),
             (SettingsPage::Appearance, 3),
-            (SettingsPage::Interface, 3 + folio_config::Motion::ALL.len()),
+            (SettingsPage::Interface, 4 + folio_config::Motion::ALL.len()),
             (SettingsPage::Images, 5),
         ] {
             app.settings_show_page(page);
@@ -281,6 +281,7 @@ fn writing_preview_workspace_and_page_samples_are_isolated() {
     use folio_config::{FileTreeVisibility, LayoutPreset};
     let mut app = blank_app(false);
     app.panels.sidebar.legacy_chrome = false;
+    app.window.app_menu = true;
     app.settings.standalone = true;
     app.frame
         .renderer
@@ -313,6 +314,7 @@ fn writing_preview_workspace_and_page_samples_are_isolated() {
         (FilesExclude, &[840, 2200]),
         (LayoutPreset, &[2100]),
         (TabBarMode, &[500, 2020]),
+        (TabStyle, &[500, 2020]),
         (FirstLineIndent, &[500, 2020]),
         (ParagraphSpacing, &[500, 2020]),
         (ContentWidth, &[500, 2020]),
@@ -341,6 +343,7 @@ fn writing_preview_workspace_and_page_samples_are_isolated() {
             _ => {}
         }
         assert!(app.hits.outline.is_empty() && app.overlays.context_menu.is_none());
+        assert!(app.hits.menu_sections.is_empty() && app.hits.tabs.is_empty());
         app.cursor_left();
     }
     assert_eq!(app.config, before);

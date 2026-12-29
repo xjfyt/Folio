@@ -85,6 +85,7 @@ impl App {
         if self.window.controls {
             client.extend(self.window_control_rects().map(|(r, _)| r));
         }
+        client.extend(self.hits.menu_sections.iter().map(|(r, _)| *r));
         client.extend(self.tabs.list);
         client.extend(
             self.hits

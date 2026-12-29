@@ -13,7 +13,8 @@ impl App {
     pub(super) fn place_terminal(&mut self) {
         let (shown, right) = self.terminal_shown();
         let full = self.terminal_fill();
-        let document = self.document_title_bar();
+        let bookmark = self.bookmark_bar();
+        let document = self.document_title_bar() || bookmark;
         let l = &mut self.layout;
         l.terminal = Rect::default();
         l.terminal_divider = Rect::default();
@@ -64,7 +65,10 @@ impl App {
             if !document {
                 l.top_bar.w = (l.top_bar.w - shrink).max(0.0);
             }
-            for rect in [&mut l.tabs, &mut l.editor, &mut l.text] {
+            if !bookmark {
+                l.tabs.w = (l.tabs.w - shrink).max(0.0);
+            }
+            for rect in [&mut l.editor, &mut l.text] {
                 rect.w = (rect.w - shrink).max(0.0);
             }
             // 查找条贴着编辑区右边；⌘P 面板在编辑区里居中，放不下时变窄。
@@ -119,7 +123,8 @@ impl App {
     /// 打开、收起的动画里面板整个从窗口边上滑进滑出（下面的滑到状态栏后面，右边的滑出窗口），
     /// 这时编辑区照常显示在它后面。
     fn place_full_terminal(&mut self, column: Rect, shown: f32, right: bool) {
-        let document = self.document_title_bar();
+        let bookmark = self.bookmark_bar();
+        let document = self.document_title_bar() || bookmark;
         let l = &mut self.layout;
         let slide = 1.0 - shown;
         l.terminal = if right {
@@ -135,7 +140,10 @@ impl App {
         if !document {
             l.top_bar.w = 0.0;
         }
-        for rect in [&mut l.tabs, &mut l.editor, &mut l.gutter, &mut l.text] {
+        if !bookmark {
+            l.tabs.w = 0.0;
+        }
+        for rect in [&mut l.editor, &mut l.gutter, &mut l.text] {
             rect.w = 0.0;
         }
         l.search = Rect::default();

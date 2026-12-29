@@ -47,7 +47,7 @@ pub struct Config {
     ///
     /// 写成 `"custom"` 或没写时，窗口按钮在 Folio 的顶栏中绘制。只影响 macOS 以外的平台。
     pub ui_native_title_bar: Option<bool>,
-    /// Windows / Linux 在标题栏下方平铺主菜单。
+    /// Windows / Linux 在窗口顶部显示主菜单。
     pub ui_menu_bar: Option<bool>,
     /// 收起菜单栏后，是否显示左上角主菜单按钮（`☰`）。
     ///
@@ -75,7 +75,7 @@ pub struct Config {
     pub ui_sidebar_surface: Option<SurfaceStyle>,
     /// 顶栏标签页显示模式：多文档时显示（单文件显示面包屑）或始终显示。
     pub ui_tab_bar_mode: Option<TabBarMode>,
-    /// 写作工作区多标签的绘制样式：连体、胶囊或卡片内。
+    /// 文档标签样式，默认单行书签，也可选连体或胶囊。
     pub ui_tab_style: Option<TabStyle>,
     /// 界面图标风格：智能（常态线性、激活/状态填充）、纯线性或纯填充。
     pub ui_icon_style: Option<IconStyle>,

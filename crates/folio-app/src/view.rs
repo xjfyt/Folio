@@ -34,6 +34,7 @@ mod dialog;
 mod diff;
 mod editor;
 mod fields;
+mod glass;
 mod menu_bar;
 mod note_property;
 mod overlays;
@@ -77,11 +78,12 @@ fn tab_strip_shown(app: &App) -> bool {
 }
 
 pub(crate) fn workspace_sidebar_bg(app: &App) -> Color {
-    if app.writing_workspace() && !app.theme_variant().use_sidebar_bg {
+    let base = if app.writing_workspace() && !app.theme_variant().use_sidebar_bg {
         app.palette.secondary_bg()
     } else {
         app.palette.sidebar_bg
-    }
+    };
+    glass::sidebar_tint(app, base)
 }
 
 /// 侧栏原生毛玻璃底衬启用时，叠加在系统实时模糊之上的半透明磨砂着色。
@@ -161,7 +163,7 @@ fn draw_pane(app: &mut App, frame: &mut Frame<'_>, front: bool) {
         editor::PaneView::Diff(index) => diff::draw_diff(app, frame, index),
     }
     editor::draw_split(app, frame);
-    if app.panes.card.is_some() {
+    if app.panes.card.is_some() && !app.bookmark_bar() {
         draw_pane_top_border(app, frame);
     }
     preview::markdown::draw_diagram_view(app, frame);
@@ -384,6 +386,17 @@ pub fn draw(app: &mut App, frame: &mut Frame<'_>) {
         }
     } else {
         frame.base(&base(app));
+    }
+    if layout.bookmark_strip.w > 0.0 {
+        glass::title_bar(app, frame, layout.bookmark_strip);
+        let history = layout.history_bar;
+        if history.w > 0.0 {
+            if history.y >= layout.bookmark_strip.bottom() {
+                let band = Rect::new(0.0, history.y, layout.sidebar.right(), history.h);
+                frame.rect(band, workspace_sidebar_bg(app));
+            }
+            workspace::top_bar::draw_history_buttons(app, frame, history, history.x, true);
+        }
     }
     app.panels.tree.overflow = tree_overflow(app, frame);
     app.panels.global.overflow = workspace::panel::result_overflow(app, frame);
@@ -924,7 +937,7 @@ fn draw_card_outline(
 fn round_editor_corners(app: &App, frame: &mut Frame<'_>) {
     let l = &app.layout;
     let border = app.palette.chrome_border();
-    if app.document_title_bar() {
+    if app.document_title_bar() || app.bookmark_bar() {
         if l.sidebar.right() >= 1.0 && !app.panels.sidebar.peek {
             frame.rect(
                 Rect::new(l.sidebar.right() - 1.0, l.sidebar.y, 1.0, l.sidebar.h),

@@ -21,8 +21,8 @@ use windows_sys::Win32::UI::WindowsAndMessaging::{
     SM_MENUDROPALIGNMENT, SetClassLongW, TPM_LEFTALIGN, TPM_RETURNCMD, TPM_RIGHTALIGN,
     TPM_RIGHTBUTTON, TrackPopupMenu, WM_LBUTTONDBLCLK, WM_LBUTTONDOWN, WM_MBUTTONDBLCLK,
     WM_MBUTTONDOWN, WM_NCDESTROY, WM_NCHITTEST, WM_NCLBUTTONDBLCLK, WM_NCLBUTTONDOWN,
-    WM_NCRBUTTONUP, WM_RBUTTONDBLCLK, WM_RBUTTONDOWN, WM_SYSCOMMAND, WM_XBUTTONDBLCLK,
-    WM_XBUTTONDOWN,
+    WM_NCRBUTTONUP, WM_RBUTTONDBLCLK, WM_RBUTTONDOWN, WM_SETTINGCHANGE, WM_SYSCOMMAND,
+    WM_THEMECHANGED, WM_XBUTTONDBLCLK, WM_XBUTTONDOWN,
 };
 use winit::raw_window_handle::{HasWindowHandle, RawWindowHandle};
 use winit::window::Window;
@@ -151,17 +151,25 @@ fn show_window_menu(hwnd: HWND, lparam: LPARAM) {
 ///
 /// 窗口子类回调持有同一份数据的独立 `Arc` 引用，并在 `WM_NCDESTROY` 中释放，
 /// 因此回调不借用应用状态，窗口与句柄的销毁顺序不受限制。
-pub struct WindowInput(Arc<Mutex<WindowHitTest>>);
+pub struct WindowInput(Arc<Mutex<WindowHooks>>);
+
+struct WindowHooks {
+    regions: WindowHitTest,
+    proxy: Option<crate::folio::WindowProxy>,
+}
 
 impl WindowInput {
     /// 为 `window` 安装命中测试回调；无法取得 Win32 句柄或安装失败时返回 `None`。
     ///
     /// 必须在创建该窗口的事件循环线程上、窗口首次显示前调用。
-    pub fn new(window: &Window) -> Option<Self> {
+    pub fn new(window: &Window, proxy: Option<crate::folio::WindowProxy>) -> Option<Self> {
         let RawWindowHandle::Win32(handle) = window.window_handle().ok()?.as_raw() else {
             return None;
         };
-        let state = Arc::new(Mutex::new(WindowHitTest::default()));
+        let state = Arc::new(Mutex::new(WindowHooks {
+            regions: WindowHitTest::default(),
+            proxy,
+        }));
         let data = Arc::into_raw(state.clone());
         // SAFETY: 句柄属于当前线程创建且仍存活的 `window`；`data` 是转交给回调的一个 `Arc`
         // 引用，在 `WM_NCDESTROY` 释放之前始终有效。
@@ -189,7 +197,7 @@ impl WindowInput {
     /// 替换命中区域；锁已中毒时忽略本次更新。
     pub fn update(&self, hit: WindowHitTest) {
         if let Ok(mut state) = self.0.lock() {
-            *state = hit;
+            state.regions = hit;
         }
     }
 }
@@ -207,7 +215,7 @@ fn promoted_from_touch() -> bool {
 
 /// 窗口子类回调：为客户区补充顶栏命中测试，并把客户区双击还原为按下。
 ///
-/// `data` 是 [`WindowInput::new`] 转出的 `Arc<Mutex<WindowHitTest>>` 引用。
+/// `data` 是 [`WindowInput::new`] 转出的 `Arc<Mutex<WindowHooks>>` 引用。
 unsafe extern "system" fn window_proc(
     hwnd: HWND,
     message: u32,
@@ -218,10 +226,20 @@ unsafe extern "system" fn window_proc(
 ) -> LRESULT {
     let caption = wparam == HTCAPTION as usize;
     // SAFETY: `WM_NCDESTROY` 之前窗口始终持有该 `Arc` 引用，指针有效。
-    let state = unsafe { &*(data as *const Mutex<WindowHitTest>) };
+    let state = unsafe { &*(data as *const Mutex<WindowHooks>) };
+    // 系统透明度和高对比度独立于应用的深浅主题。回调只发消息，不重入应用或读取设置。
+    if matches!(message, WM_SETTINGCHANGE | WM_THEMECHANGED)
+        && let Some(proxy) = state.lock().ok().and_then(|hooks| hooks.proxy.clone())
+    {
+        let _ = proxy.send_event(crate::app::UserEvent::AccessibilityDisplayChanged);
+    }
     // 顶栏空白处的双击位于控件所在的列时还原为按下：仍可拖动窗口，不切换最大化。持锁期间不调用
     // 可能重入回调的 Win32 函数。
-    let zooms = |x: f32| state.lock().is_ok_and(|hit| hit.double_click_zooms(x));
+    let zooms = |x: f32| {
+        state
+            .lock()
+            .is_ok_and(|hooks| hooks.regions.double_click_zooms(x))
+    };
     let beside_control = message == WM_NCLBUTTONDBLCLK
         && caption
         && client_point(hwnd, lparam).is_some_and(|[x, ..]| !zooms(x));
@@ -250,7 +268,7 @@ unsafe extern "system" fn window_proc(
         // `data`；每个窗口只收到一次 `WM_NCDESTROY`，因此引用只释放一次。
         unsafe {
             RemoveWindowSubclass(hwnd, Some(window_proc), id);
-            drop(Arc::from_raw(data as *const Mutex<WindowHitTest>));
+            drop(Arc::from_raw(data as *const Mutex<WindowHooks>));
         }
     } else if message == WM_NCHITTEST {
         // 系统已判定为标题栏、边框等非客户区时保留原结果，只对客户区补充顶栏命中测试。
@@ -263,8 +281,9 @@ unsafe extern "system" fn window_proc(
             return original;
         };
         // 持锁期间不调用可能重入回调的 Win32 函数。
-        if let Ok(hit) = state.lock() {
-            return hit.hit(x, y, width, height, maximized()) as isize;
+        let maximized = maximized();
+        if let Ok(hooks) = state.lock() {
+            return hooks.regions.hit(x, y, width, height, maximized) as isize;
         }
         return original;
     }
