@@ -8,7 +8,7 @@ use std::borrow::Cow;
 
 use folio_cpui::widgets::{
     Button, ButtonVariant, Disableable, IconButton, Select, Stepper, Switch, paint_badge,
-    paint_card_surface, paint_search_chrome, paint_segmented,
+    paint_search_chrome, paint_segment_labels, sliding_pill,
 };
 use folio_cpui::{ButtonVariants, FrameInput, InputModality, Widget, render_with_input};
 use folio_render::{Color, Faux, FontKind, Frame, Rect};
@@ -134,22 +134,12 @@ pub(super) fn canvas_bg(p: &Palette) -> Color {
 
 /// 设置行下方说明文字颜色：轻盈柔和，不抢标题重心。
 pub(super) fn desc_color(p: &Palette) -> Color {
-    let base = card_bg(p);
-    if p.dark {
-        over(base, Color::hex(0xFFFFFF).alpha(0.48))
-    } else {
-        over(base, Color::hex(0x000000).alpha(0.44))
-    }
+    p.text.mix(card_bg(p), if p.dark { 0.76 } else { 0.66 })
 }
 
 /// 分组小标题颜色：安静贴合画布上方。
 pub(super) fn section_heading_color(p: &Palette) -> Color {
-    let base = canvas_bg(p);
-    if p.dark {
-        over(base, Color::hex(0xFFFFFF).alpha(0.48))
-    } else {
-        over(base, Color::hex(0x000000).alpha(0.44))
-    }
+    p.text.mix(canvas_bg(p), if p.dark { 0.84 } else { 0.73 })
 }
 
 /// 左侧分类栏未选中项文字颜色。
@@ -160,17 +150,13 @@ pub(super) fn nav_label_color(p: &Palette) -> Color {
 /// 左侧分类栏图标颜色。
 pub(super) fn nav_icon_color(p: &Palette, current: bool) -> Color {
     if current {
-        title_color(p)
+        p.accent
+            .mix(title_color(p), if p.dark { 0.37 } else { 0.70 })
     } else if p.dark {
         over(sidebar_bg(p), p.text.alpha(0.68))
     } else {
         over(sidebar_bg(p), Color::hex(0x000000).alpha(0.54))
     }
-}
-
-/// 绘制统一圆角设置卡片底面与 1 像素发丝轮廓线；浅色模式下在底缘补一条极轻投影线。
-pub(super) fn card_surface(frame: &mut Frame<'_>, p: &Palette, rect: Rect, clip: Rect) {
-    paint_card_surface(frame, p.cpui_theme(), rect, clip);
 }
 
 /// 在 `clip` 内构建设置区输入快照，当指针落在浮层 `occluder`（如悬浮拾色器）内时屏蔽底层交互。
@@ -248,16 +234,8 @@ pub(super) fn transparency_slider(app: &App, frame: &mut Frame<'_>, rect: Rect, 
     }
     let radius = SliderParts::RADIUS;
     let knob = Rect::new(x - radius, y - radius, radius * 2.0, radius * 2.0);
-    let mut shadow = knob.inset(-0.5, -0.5);
-    shadow.y += 1.0;
-    frame.rect_clipped(shadow, Color::hex(0).alpha(0.10), radius + 0.5, clip);
-    frame.rect_clipped(knob, Color::hex(0).alpha(0.16), radius, clip);
-    frame.rect_clipped(
-        knob.inset(0.5, 0.5),
-        Color::hex(0xffffff),
-        radius - 0.5,
-        clip,
-    );
+    let handle = Rect::new(track.x, rect.y, track.w, rect.h);
+    super::material::slider_thumb(app, frame, knob, handle, clip);
 
     let text = format!("{value}%");
     let w = frame.measure(FontKind::Ui, app.fonts.ui_small, &text);
@@ -299,7 +277,7 @@ pub(super) fn reset_link(
     ui_text_small(frame, app, tx, rect, label, color, clip);
 }
 
-/// 绘制设置分组上方的小标题（常规轻字重，克制弱化）。
+/// 分组标题比说明文字略重，保证玻璃背景上也能区分层级。
 pub(super) fn section_heading(
     app: &App,
     frame: &mut Frame<'_>,
@@ -307,12 +285,14 @@ pub(super) fn section_heading(
     title: &str,
     clip: Rect,
 ) {
-    let label = truncate_end(frame, title, app.fonts.ui_small, rect.w);
-    ui_text_small(
-        frame,
-        app,
+    let size = app.fonts.ui_small;
+    let label = truncate_medium_end(frame, title, size, rect.w);
+    frame.text_faux(
+        FontKind::Ui,
+        MEDIUM,
+        size,
         rect.x,
-        rect,
+        ui_baseline(app, rect, size),
         &label,
         section_heading_color(&app.palette),
         clip,
@@ -351,6 +331,43 @@ pub(super) fn badge_with_palette(
         tone,
         clip,
     );
+}
+
+/// 局部覆盖控件圆角；主题的聚焦环、前景、禁用与危险操作配色仍由 CPUI 决定。
+fn control_theme(app: &App, height: f32) -> folio_cpui::Theme {
+    let mut theme = *app.palette.cpui_theme();
+    if !app.reduce_transparency() {
+        theme.row_radius = (height * 0.5 - 1.0).max(0.0);
+        // CPUI 的默认悬停色已经与底色预合成。留出透光量，让接触点的反光可见。
+        let states = &mut theme.controls.secondary;
+        for (pair, opacity) in [(&mut states.hover, 0.38), (&mut states.pressed, 0.58)] {
+            pair.background = pair.background.alpha(opacity);
+            pair.foreground = pair
+                .foreground
+                .readable(pair.background.over(theme.surface), 4.5);
+        }
+    }
+    theme
+}
+
+/// 只收紧可见的轮廓，不修改设置布局或点击矩形。
+fn control_face(
+    app: &App,
+    frame: &mut Frame<'_>,
+    rect: Rect,
+    enabled: bool,
+    clip: Rect,
+) -> (Rect, f32) {
+    if !enabled {
+        return (rect, 0.0);
+    }
+    let pressure = app.glass_press(rect.intersect(clip));
+    if app.reduce_transparency() {
+        return (rect, pressure);
+    }
+    let face = rect.inset(1.1 * pressure, 0.75 * pressure);
+    glass::lens(app, frame, face, face.h * 0.5, clip);
+    (face, pressure)
 }
 
 /// 绘制统一操作按钮，按 `clip` 裁剪。
@@ -423,9 +440,10 @@ fn button_sized_with_focus(
     if clipped.w <= 0.0 || clipped.h <= 0.0 {
         return;
     }
-    let theme = app.palette.cpui_theme();
-    let ctx = app.ui_ctx(theme);
     let shown = truncate_end(frame, label, font_size, (rect.w - 12.0).max(0.0)).into_owned();
+    let (rect, pressure) = control_face(app, frame, rect, enabled, clip);
+    let theme = control_theme(app, rect.h);
+    let ctx = app.ui_ctx(&theme);
     let variant = match role {
         ButtonRole::Primary => ButtonVariant::Primary,
         ButtonRole::Normal => ButtonVariant::Secondary,
@@ -439,7 +457,9 @@ fn button_sized_with_focus(
         .text_size(font_size)
         .disabled(!enabled)
         .build(ctx);
-    let mut input = app.settings_ui_input_in(clip);
+    let mut input = app
+        .settings_ui_input_in(clip)
+        .with_pressed((pressure > 0.4).then_some(&()));
     if focused && enabled {
         input = input
             .with_focused(Some(&()))
@@ -448,6 +468,16 @@ fn button_sized_with_focus(
     frame.within(clip, |frame| {
         let _ = render_with_input(frame, ctx.basis, rect, node, input);
     });
+    if variant == ButtonVariant::Primary && enabled && !app.reduce_transparency() {
+        let top = Rect::new(rect.x, rect.y, rect.w, rect.h * 0.45);
+        frame.stroke_rounded(
+            rect.inset(1.0, 1.0),
+            theme.row_radius,
+            folio_render::StrokeStyle::new(1.0),
+            Color::hex(0xffffff).alpha(0.29 - 0.12 * pressure),
+            clip.intersect(top),
+        );
+    }
 }
 
 /// 绘制开关控件，支持动画进度、悬停微亮与禁用态。
@@ -471,12 +501,15 @@ pub(super) fn switch(
     };
     let theme = app.palette.cpui_theme();
     let ctx = app.ui_ctx(theme);
-    let node = Switch::new(on, ())
+    let mut node = Switch::new(on, ())
         .progress(t)
         .width(track.w)
         .height(track.h)
-        .disabled(!enabled)
-        .build(ctx);
+        .disabled(!enabled);
+    if !app.reduce_transparency() {
+        node = node.glass(app.glass_press(clipped));
+    }
+    let node = node.build(ctx);
     let input = app.settings_ui_input_in(clip);
     frame.within(clip, |frame| {
         let _ = render_with_input(frame, ctx.basis, track, node, input);
@@ -507,12 +540,7 @@ pub(super) fn segmented(
         .copied()
         .map(|to| match app.settings.segment_slide {
             Some((s, from_idx, clock)) if s == setting => match segs.get(from_idx).copied() {
-                Some(from) => Rect::new(
-                    clock.between(from.x, to.x),
-                    to.y,
-                    clock.between(from.w, to.w),
-                    to.h,
-                ),
+                Some(from) => sliding_pill(from, to, clock.progress()),
                 None => to,
             },
             _ => to,
@@ -562,16 +590,18 @@ pub(super) fn segmented_pills(
     let hovered_idx = pointer_in(app, clip, occluder)
         .and_then(|(x, y)| segs.iter().position(|r| r.contains(x, y)));
     let basis = crate::ui::text_basis(app.fonts.ui, app.metrics.ui);
-    paint_segmented(
+    let slot = slot_override.or_else(|| segs.get(active).copied());
+    let bed = super::controls::segment_glass(app, frame, track, slot, clip);
+    let mut theme = control_theme(app, track.h);
+    theme.text_muted = theme.text_muted.readable(bed.over(theme.surface), 4.5);
+    paint_segment_labels(
         frame,
-        app.palette.cpui_theme(),
+        &theme,
         basis,
-        track,
         segs,
         labels,
         active,
         hovered_idx,
-        slot_override,
         app.fonts.ui_small,
         clip,
     );
@@ -617,8 +647,9 @@ fn picker_trigger(
     if clipped.w <= 0.0 || clipped.h <= 0.0 {
         return;
     }
-    let theme = app.palette.cpui_theme();
-    let ctx = app.ui_ctx(theme);
+    let (rect, pressure) = control_face(app, frame, rect, enabled, clip);
+    let theme = control_theme(app, rect.h);
+    let ctx = app.ui_ctx(&theme);
     let builder = Select::new(text, ())
         .width(rect.w)
         .height(rect.h)
@@ -626,7 +657,9 @@ fn picker_trigger(
         .chevron_right(chevron_right)
         .disabled(!enabled);
     let node = builder.build(ctx);
-    let input = app.settings_ui_input_in(clip);
+    let input = app
+        .settings_ui_input_in(clip)
+        .with_pressed((pressure > 0.4).then_some(&()));
     frame.within(clip, |frame| {
         let _ = render_with_input(frame, ctx.basis, rect, node, input);
     });
@@ -657,7 +690,7 @@ pub(super) fn text_input(
         && state.font_combo
         && ptr.is_some_and(|(x, y)| crate::layout::font_menu_button(rect).contains(x, y));
     let hovered = state.enabled && !menu_hovered && ptr.is_some_and(|(x, y)| rect.contains(x, y));
-    let radius = RADIUS_ROW + 1.0;
+    let radius = control_theme(app, rect.h).control_radius();
 
     if state.editing {
         let ring = if state.has_error {
@@ -811,9 +844,30 @@ pub(super) fn stepper(
     let parts = StepperParts::new(rect);
     let (value, at_min, at_max) = app.setting_value(setting);
     let editing = matches!(&app.settings.editing, Some((s, _)) if *s == setting);
-    let theme = app.palette.cpui_theme();
-    let ctx = app.ui_ctx(theme);
-    let node = Stepper::new(value.as_str(), ((), (), ()))
+    let theme = control_theme(app, rect.h);
+    let ctx = app.ui_ctx(&theme);
+    if !app.reduce_transparency() {
+        glass::lens(app, frame, rect, rect.h * 0.5, clip);
+    }
+    let pressed = [(&-1, parts.minus, at_min), (&1, parts.plus, at_max)]
+        .into_iter()
+        .find_map(|(action, area, disabled)| {
+            if disabled {
+                return None;
+            }
+            let pressure = app.glass_press(area.intersect(clip));
+            if pressure > 0.0 && !app.reduce_transparency() {
+                let face = area.inset(1.5 + pressure, 1.5 + pressure);
+                frame.rect_clipped(
+                    face,
+                    app.palette.accent.alpha(pressure * 0.23),
+                    face.h * 0.5,
+                    clip,
+                );
+            }
+            (pressure > 0.4).then_some(action)
+        });
+    let node = Stepper::new(value.as_str(), (-1, 0, 1))
         .width(rect.w)
         .height(rect.h)
         .button_width(parts.minus.w)
@@ -822,7 +876,7 @@ pub(super) fn stepper(
         .editable(setting.stepper_editable())
         .editing(editing)
         .build(ctx);
-    let input = app.settings_ui_input_in(clip);
+    let input = app.settings_ui_input_in(clip).with_pressed(pressed);
     frame.within(clip, |frame| {
         let _ = render_with_input(frame, ctx.basis, rect, node, input);
     });
@@ -872,13 +926,21 @@ pub(super) fn search_field(
     } = search;
     let icon_color = nav_icon_color(p, false);
     let clear_hovered = clear.is_some_and(|r| hovered_rect(app, r, search, None));
+    let mut theme = *p.cpui_theme();
+    let fill = if app.reduce_transparency() {
+        Some(theme.surface.over(p.frame_bg))
+    } else {
+        super::material::field(app, frame, search, p, focused);
+        theme.row_radius = (search.h * 0.5 - 1.0).max(0.0);
+        Some(theme.surface.alpha(0.0))
+    };
     paint_search_chrome(
         frame,
-        p.cpui_theme(),
+        &theme,
         search,
         SearchChromeState {
             focused,
-            fill: None,
+            fill,
             icon_color,
             clear,
             clear_hovered,
@@ -888,6 +950,8 @@ pub(super) fn search_field(
     let text_x = search.x + 26.0;
     let right_limit = clear.map_or(trailing_limit, |r| r.x - 4.0);
     let area = Rect::new(text_x, search.y, (right_limit - text_x).max(0.0), search.h);
-    let style = fields::BarFieldStyle::ui(app, area, app.fonts.ui, p);
+    let mut style = fields::BarFieldStyle::ui(app, area, app.fonts.ui, p);
+    // 透明搜索框需要比普通禁用文字更深的占位提示。
+    style.placeholder_ink = p.text.mix(sidebar_bg(p), if p.dark { 0.76 } else { 0.67 });
     fields::draw_bar_field_styled(app, frame, area, field, placeholder, focused, style)
 }

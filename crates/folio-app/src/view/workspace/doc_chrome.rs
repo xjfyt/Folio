@@ -26,7 +26,13 @@ fn draw_doc_actions_for_pane(app: &App, frame: &mut Frame<'_>, front: bool) {
             let active = front
                 && button == DocActionButton::More
                 && app.overlays.menu_button == Some(MenuButton::DocMore);
-            draw_button(frame, p, rect, clip, hovered, active);
+            if app.bookmark_bar() {
+                if active || hovered || app.glass_press(rect) > 0.0 {
+                    glass::control(app, frame, rect.inset(1.0, 1.0), 13.0, false, clip);
+                }
+            } else {
+                draw_button(frame, p, rect, clip, hovered, active);
+            }
             let color = if active || hovered {
                 p.text
             } else {

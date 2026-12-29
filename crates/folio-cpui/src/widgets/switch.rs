@@ -2,7 +2,7 @@
 
 use std::borrow::Cow;
 
-use folio_render::{Color, Frame, Rect, rounded_outline};
+use folio_render::{Color, ColorStop, Frame, GradientShape, Rect, StrokeStyle, rounded_outline};
 
 use super::Theme;
 use super::traits::{Disableable, Selectable, UiCtx, Widget};
@@ -12,6 +12,7 @@ use crate::node::{Node, custom, hstack, spacer, text};
 pub struct Switch<A> {
     on: bool,
     progress: Option<f32>,
+    glass: Option<f32>,
     width: f32,
     height: f32,
     disabled: bool,
@@ -24,6 +25,7 @@ impl<A> Switch<A> {
         Self {
             on,
             progress: None,
+            glass: None,
             width: 34.0,
             height: 20.0,
             disabled: false,
@@ -34,6 +36,12 @@ impl<A> Switch<A> {
     /// 设置开关过渡动画进度（`0.0..=1.0`）。
     pub fn progress(mut self, progress: f32) -> Self {
         self.progress = Some(progress);
+        self
+    }
+
+    /// 启用玻璃滑钮，传入按下程度（`0..=1`）。保留宿主控制的动画时钟与命中范围。
+    pub fn glass(mut self, pressure: f32) -> Self {
+        self.glass = Some(pressure.clamp(0.0, 1.0));
         self
     }
 
@@ -94,6 +102,12 @@ impl<'a, A> Widget<'a, A> for Switch<A> {
             if track.w <= 0.0 || track.h <= 0.0 {
                 return;
             }
+            if let Some(press) = self.glass
+                && !disabled
+            {
+                paint_glass_knob(frame, &theme, track, clip, t, press);
+                return;
+            }
             if t < 1.0 {
                 let outline = rounded_outline(
                     track.x + 0.5,
@@ -132,6 +146,74 @@ impl<'a, A> Widget<'a, A> for Switch<A> {
                     .hit(self.action)
             })
             .child(knob_layer)
+    }
+}
+
+/// 拖动途中滑钮略微伸展，两端始终留出同样的内距。反向切换沿原路径返回。
+fn knob_bounds(track: Rect, t: f32, press: f32) -> Rect {
+    let inset = 2.0_f32.min(track.h * 0.2).min(track.w * 0.2);
+    let inside = track.inset(inset, inset);
+    let diameter = inside.h.min(inside.w);
+    let travel = inside.w - diameter;
+    let stretch = 4.0 * t * (1.0 - t);
+    // 先把圆钮沿移动方向舒展，再把余下行程分配到两边，避免滑出轨道。
+    let width = diameter + (diameter * (0.13 + 0.26 * stretch + 0.16 * press)).min(travel * 0.65);
+    let height = diameter * (1.0 - 0.055 * stretch - 0.045 * press);
+    Rect::new(
+        inside.x + (inside.w - width) * t,
+        track.y + (track.h - height) * 0.5,
+        width,
+        height,
+    )
+}
+
+fn paint_glass_knob(
+    frame: &mut Frame<'_>,
+    theme: &Theme,
+    track: Rect,
+    clip: Rect,
+    t: f32,
+    press: f32,
+) {
+    let knob = knob_bounds(track, t, press);
+    let r = knob.h * 0.5;
+    let white = Color::hex(0xffffff);
+    let shade = Color::hex(0x092339);
+    let track_radius = track.h * 0.5;
+    frame.fill_gradient(
+        track,
+        track_radius,
+        GradientShape::Linear(178.0),
+        &[
+            ColorStop::new(shade.alpha(0.13), 0.0),
+            ColorStop::new(shade.alpha(0.0), 0.38),
+            ColorStop::new(white.alpha(0.0), 0.68),
+            ColorStop::new(white.alpha(0.23), 1.0),
+        ],
+        clip,
+    );
+    let shadow = Rect::new(knob.x - 0.5, knob.y + 0.7, knob.w + 1.0, knob.h + 0.7);
+    frame.rect_clipped(shadow, shade.alpha(0.18 - 0.07 * press), r + 0.5, clip);
+    let tint = theme.switch_knob;
+    frame.fill_gradient(
+        knob,
+        r,
+        GradientShape::Linear(165.0),
+        &[
+            ColorStop::new(tint, 0.0),
+            ColorStop::new(tint.alpha(tint.a * (0.91 - 0.08 * press)), 0.55),
+            ColorStop::new(tint, 1.0),
+        ],
+        clip,
+    );
+    if r > 1.0 {
+        frame.stroke_rounded(
+            knob.inset(0.5, 0.5),
+            r - 0.5,
+            StrokeStyle::new(0.9),
+            white.alpha(0.63),
+            clip,
+        );
     }
 }
 
@@ -259,4 +341,30 @@ pub fn switch_row<'a, A>(
         .child(text(label).min_w(0.0).text_size(font_size).color(color))
         .child(spacer())
         .child(switch(theme, 34.0, 20.0, state, action))
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn glass_knob_elongates_on_press_and_during_travel_but_stays_inside() {
+        for width in [10., 20., 34., 42.] {
+            let track = Rect::new(12.5, 2.3, width, 20.);
+            let start = knob_bounds(track, 0., 0.);
+            let pressed = knob_bounds(track, 0., 1.);
+            let middle = knob_bounds(track, 0.5, 0.);
+            let end = knob_bounds(track, 1., 0.);
+            assert!((track.right() - end.right() - (start.x - track.x)).abs() < 0.0001);
+            if width > track.h {
+                assert!(pressed.w > start.w && middle.w > start.w);
+                assert!(pressed.h < start.h && middle.h < start.h);
+            }
+            for i in 0..=20 {
+                let knob = knob_bounds(track, i as f32 * 0.05, 1.0);
+                assert!(knob.x > track.x && knob.right() < track.right());
+                assert!(knob.y > track.y && knob.bottom() < track.bottom());
+            }
+        }
+    }
 }

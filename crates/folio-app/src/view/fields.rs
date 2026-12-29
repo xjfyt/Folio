@@ -393,6 +393,7 @@ pub(in crate::view) fn draw_bar_field_sized(
 /// 输入条的字形度量和配色。局部控件可独立指定颜色，无需修改窗口主题。
 pub(super) struct BarFieldStyle<'a> {
     pub(super) palette: &'a Palette,
+    pub(super) placeholder_ink: Color,
     pub(super) font: FontKind,
     pub(super) size: f32,
     pub(super) baseline: f32,
@@ -402,6 +403,7 @@ impl<'a> BarFieldStyle<'a> {
     pub(super) fn ui(app: &App, area: Rect, size: f32, palette: &'a Palette) -> Self {
         Self {
             palette,
+            placeholder_ink: palette.text_dim,
             font: FontKind::Ui,
             size,
             baseline: ui_baseline(app, area, size),
@@ -420,6 +422,7 @@ pub(super) fn draw_bar_field_styled(
 ) -> Option<Rect> {
     let BarFieldStyle {
         palette: p,
+        placeholder_ink,
         font,
         size,
         baseline,
@@ -517,7 +520,15 @@ pub(super) fn draw_bar_field_styled(
 
     let text = field.text();
     if text.is_empty() && preedit.is_empty() {
-        frame.text(font, size, area.x, baseline, placeholder, p.text_dim, area);
+        frame.text(
+            font,
+            size,
+            area.x,
+            baseline,
+            placeholder,
+            placeholder_ink,
+            area,
+        );
 
         // 没有文本时，光标绘制在占位文本左侧，不覆盖占位文本的第一个字符。
         if focused && app.blink.visible {

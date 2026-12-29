@@ -751,3 +751,31 @@ fn document_sidebar_scrolls_beyond_six_files_and_keeps_manual_scroll() {
     assert_eq!(app.panels.sidebar.navigation.open_tabs[0].1, 0);
     assert_eq!(app.panels.tree.scroll, 0.0);
 }
+
+#[test]
+fn document_sidebar_selection_glides_without_moving_its_hit_targets() {
+    let root = sample_folder("glide-documents");
+    let mut app = blank_app(false);
+    app.panels.sidebar.legacy_chrome = false;
+    app.config.ui_animations = Some(true);
+    app.restore_sidebar_for_window();
+    for file in ["第一张.md", "第二张.md", "第三张.md"] {
+        let file = root.join(file);
+        std::fs::write(&file, "# 记录").unwrap();
+        app.open_path(&file);
+    }
+    paint(&mut app);
+    let tabs = app.panels.sidebar.navigation.open_tabs.clone();
+    assert_eq!(tabs.len(), 3);
+    assert!(!app.motion.sidebar_pill.get().animating());
+    press(&mut app, tabs[0].0);
+    paint(&mut app);
+    assert_eq!(app.editor.active, Some(tabs[0].1));
+    assert!(app.motion.sidebar_pill.get().animating());
+    assert_eq!(tabs, app.panels.sidebar.navigation.open_tabs);
+    app.config.ui_animations = Some(false);
+    press(&mut app, tabs[1].0);
+    paint(&mut app);
+    assert_eq!(app.editor.active, Some(tabs[1].1));
+    assert!(!app.motion.sidebar_pill.get().animating());
+}

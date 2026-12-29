@@ -120,6 +120,8 @@ pub struct SettingsState {
     ///
     /// 消失期间 `open` 已经是 `false`，键盘和鼠标已经交回主界面，此时仍需绘制最后一帧。
     pub motion: Option<(bool, super::animation::Clock)>,
+    /// 导航滑块相对当前项的起始偏移，以行距为单位，缩放时无需重设。
+    pub(crate) nav_slide: Option<(f32, super::animation::Clock)>,
     /// 分段控件切换以后，凸起的那一段从上一个段下标（`usize`）滑过去。
     pub segment_slide: Option<(Setting, usize, super::animation::Clock)>,
     /// 「随机主题」临时预览状态。
@@ -252,6 +254,7 @@ impl App {
         self.settings.cache = None;
         self.settings.scroll_base = None;
         self.settings.scrolled_at = None;
+        self.settings.nav_slide = None;
         self.settings.segment_slide = None;
         self.settings.switch_slide = None;
         self.settings.error = None;
@@ -306,7 +309,7 @@ impl App {
         };
         preview
             .or(self.config.ui_sidebar_transparency)
-            .unwrap_or(if self.palette.dark { 60 } else { 76 })
+            .unwrap_or(if self.palette.dark { 78 } else { 88 })
             .min(100)
     }
 

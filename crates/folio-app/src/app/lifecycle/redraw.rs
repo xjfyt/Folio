@@ -63,6 +63,8 @@ impl App {
         // 独立设置窗口始终有分类栏，与工作区侧栏的展开状态无关。
         let exposed = if self.settings.standalone {
             l.window.w > 0.0 && l.window.h > 0.0
+        } else if l.bookmark_strip.w > 0.0 && l.bookmark_strip.h > 0.0 {
+            true
         } else if l.card.w > 0.0 && l.card.h > 0.0 {
             // 侧栏收起后，书签和连体标签仍露出顶部条带，单文档和胶囊标签则贴满窗口。
             l.card != l.window
@@ -78,27 +80,9 @@ impl App {
     }
 
     #[cfg(target_os = "macos")]
-    fn bookmark_glass_region(&self) -> Option<Rect> {
-        if self.settings.standalone
-            || !self.bookmark_bar()
-            || self.panels.sidebar.peek
-            || self.theme_variant().backdrop.is_some()
-            || self.theme_variant().use_sidebar_bg
-            || self.sidebar_card().is_some()
-        {
-            return None;
-        }
-        // 每窗最多一块原生玻璃。侧栏收起时只覆盖确实透出底衬的书签行。
-        let l = &self.layout;
-        let side = l.sidebar.intersect(l.window);
-        let region = if side.w > 0.0 {
-            side
-        } else if l.card.w > 0.0 && l.bookmark_strip.bottom() <= l.card.y {
-            l.bookmark_strip.intersect(l.window)
-        } else {
-            return None;
-        };
-        if region.w <= 0.0 || region.h <= 0.0 || region == l.window {
+    fn glass_points(&self, rect: Rect) -> Option<Rect> {
+        let region = rect.intersect(self.layout.window);
+        if region.w <= 0.0 || region.h <= 0.0 || region == self.layout.window {
             return None;
         }
         // AppKit 使用点数，只计入应用缩放，不叠加屏幕像素比。
@@ -112,6 +96,41 @@ impl App {
     }
 
     #[cfg(target_os = "macos")]
+    fn workspace_glass_regions(&self) -> (Option<Rect>, Option<Rect>) {
+        if self.theme_variant().backdrop.is_some() || self.theme_variant().use_sidebar_bg {
+            return (None, None);
+        }
+        let l = &self.layout;
+        let side = if self.panels.sidebar.peek || self.sidebar_card().is_some() {
+            None
+        } else {
+            // 侧栏顶端可能还有一行历史按钮。与下方列表共用一张底衬。
+            let mut side = l.sidebar;
+            if l.history_bar.h > 0.0
+                && l.history_bar.y >= l.bookmark_strip.bottom()
+                && l.history_bar.bottom() == side.y
+            {
+                side.y -= l.history_bar.h;
+                side.h += l.history_bar.h;
+            }
+            self.glass_points(side)
+        };
+        let strip = if self.bookmark_bar() {
+            self.glass_points(l.bookmark_strip)
+        } else {
+            None
+        };
+        (side, strip)
+    }
+
+    /// 复用这一帧实测的导航栏宽度，避免在渲染器离开 App 后重复测量整页。
+    #[cfg(target_os = "macos")]
+    pub(crate) fn sync_settings_glass(&mut self, nav: Rect) {
+        let side = self.glass_points(nav);
+        self.window.vibrancy.set_glass(side, None);
+    }
+
+    #[cfg(target_os = "macos")]
     fn sync_sidebar_vibrancy(&mut self, renderer: &mut Renderer) {
         let Some(window) = &self.window.handle else {
             return;
@@ -120,9 +139,9 @@ impl App {
         let previous = self.sidebar_vibrancy_active();
         self.window.vibrancy.set_visible(window, requested);
         let active = self.sidebar_vibrancy_active();
-        if active {
-            let region = self.bookmark_glass_region();
-            self.window.vibrancy.set_glass(region);
+        if active && !self.settings.standalone {
+            let (side, strip) = self.workspace_glass_regions();
+            self.window.vibrancy.set_glass(side, strip);
         }
         if previous != active {
             self.frame.backdrop.clear();
@@ -1072,7 +1091,7 @@ fn system_material_changes_redraw_once_and_preserve_user_preferences() {
 
 #[cfg(all(test, target_os = "macos"))]
 #[test]
-fn native_glass_tracks_the_visible_sidebar_or_exposed_bookmark_strip() {
+fn native_glass_tracks_sidebar_and_bookmark_strip_independently() {
     let mut app = crate::app::snapshot::blank_app(false);
     app.panels.sidebar.legacy_chrome = false;
     app.config.ui_animations = Some(false);
@@ -1083,20 +1102,32 @@ fn native_glass_tracks_the_visible_sidebar_or_exposed_bookmark_strip() {
     app.relayout();
     let side = app.layout.sidebar.intersect(app.layout.window);
     assert!(side.w > 0.0);
-    assert_eq!(app.bookmark_glass_region(), Some(side));
+    assert_eq!(
+        app.workspace_glass_regions(),
+        (Some(side), Some(app.layout.bookmark_strip))
+    );
     app.set_sidebar(false);
     app.relayout();
-    assert_eq!(app.bookmark_glass_region(), Some(app.layout.bookmark_strip));
+    assert_eq!(
+        app.workspace_glass_regions(),
+        (None, Some(app.layout.bookmark_strip))
+    );
+    app.layout.card = Rect::default();
+    assert!(app.wants_sidebar_vibrancy());
+    assert_eq!(
+        app.workspace_glass_regions().1,
+        Some(app.layout.bookmark_strip)
+    );
     app.config.ui_zoom = Some(125);
-    let strip = app.bookmark_glass_region().unwrap();
+    let strip = app.workspace_glass_regions().1.unwrap();
     assert_eq!(strip.h, app.layout.bookmark_strip.h * 1.25);
     app.config.ui_tab_style = Some(folio_config::TabStyle::Pill);
-    assert_eq!(app.bookmark_glass_region(), None);
+    assert_eq!(app.workspace_glass_regions().1, None);
     app.config.ui_tab_style = Some(folio_config::TabStyle::Bookmark);
     std::sync::Arc::make_mut(&mut app.active_theme)
         .light
         .as_mut()
         .unwrap()
         .use_sidebar_bg = true;
-    assert_eq!(app.bookmark_glass_region(), None);
+    assert_eq!(app.workspace_glass_regions().1, None);
 }

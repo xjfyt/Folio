@@ -128,6 +128,32 @@ fn clicking_words_zoom_and_backlinks_status_pills_opens_expected_targets() {
 }
 
 #[test]
+fn bookmark_sidebar_toggle_stays_in_the_header_without_a_second_status_button() {
+    let mut app = blank_app(false);
+    app.panels.sidebar.legacy_chrome = false;
+    app.config.ui_animations = Some(false);
+    app.new_file();
+    app.set_sidebar(true);
+    for expected in [true, false, true] {
+        paint(&mut app);
+        assert!(app.bookmark_bar() && app.sidebar_button_shown());
+        assert_eq!(app.sidebar_open(), expected);
+        assert!(
+            !app.hits
+                .status
+                .iter()
+                .any(|(_, item)| *item == StatusItem::Sidebar)
+        );
+        let button = app.layout.sidebar_button;
+        assert!(button.w > 0.0 && button.h > 0.0);
+        click(
+            &mut app,
+            (button.x + button.w * 0.5, button.y + button.h * 0.5),
+        );
+    }
+}
+
+#[test]
 fn document_bar_keeps_source_and_sidebar_left_and_spelling_and_words_right() {
     use crate::app::input::context_menu::MenuCommand;
     use folio_editor::PreviewMode;
@@ -135,6 +161,7 @@ fn document_bar_keeps_source_and_sidebar_left_and_spelling_and_words_right() {
     let mut app = blank_app(false);
     app.panels.sidebar.legacy_chrome = false;
     app.config.ui_animations = Some(false);
+    app.config.ui_tab_style = Some(folio_config::TabStyle::Joined);
     app.new_file();
     app.set_sidebar(true);
     paint(&mut app);

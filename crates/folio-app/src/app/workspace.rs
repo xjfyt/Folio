@@ -107,7 +107,7 @@ impl Sidebar {
         if let Some((from, clock)) = self.view_slide
             && let Some(old) = at(from)
         {
-            slot.x = clock.between(old.x, slot.x);
+            slot = folio_cpui::widgets::sliding_pill(old, slot, clock.progress());
         }
         Some(slot)
     }

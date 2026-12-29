@@ -157,6 +157,7 @@ impl App {
                 split_share: None,
             },
             motion: crate::app::animation::Motions {
+                contact: None,
                 tool_fold: ToolFold::default(),
                 bar_card: Default::default(),
                 dialog_card: Default::default(),

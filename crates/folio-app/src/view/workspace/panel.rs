@@ -34,19 +34,15 @@ fn draw_document_tabs(app: &App, frame: &mut Frame<'_>, tabs: &[(Rect, SidebarVi
     let p = &app.palette;
     let clip = app.layout.sidebar;
     let track = Rect::new(first.x, first.y, last.right() - first.x, first.h).inset(0.0, 5.0);
-    let bed = if app.reduce_transparency() {
-        p.group_bg.over(p.frame_bg)
-    } else {
-        p.accent.alpha(if p.dark { 0.07 } else { 0.09 })
-    };
-    frame.rect_clipped(track, bed, track.h * 0.5, clip);
+    let raised = app
+        .panels
+        .sidebar
+        .selected_tab(tabs)
+        .map(|slot| slot.inset(3.0, 8.0));
+    let bed = crate::view::controls::segment_glass(app, frame, track, raised, clip);
     let idle = p
         .text_muted
         .readable(bed.over(workspace_sidebar_bg(app)), 4.5);
-    if let Some(slot) = app.panels.sidebar.selected_tab(tabs) {
-        let raised = slot.inset(3.0, 8.0);
-        glass::control(app, frame, raised, raised.h * 0.5, true, clip);
-    }
     let size = app.fonts.ui;
     for &(rect, view) in tabs {
         let active = app.panels.sidebar.view == view;
@@ -100,24 +96,14 @@ pub(super) fn draw_view_tabs(app: &App, frame: &mut Frame<'_>) {
         last.0.right() - first.0.x + 4.0,
         first.0.h + 4.0,
     );
-    frame.rect_clipped(track, p.sidebar.search.normal.background, RADIUS_TAB, clip);
-    let track_bg = over(
-        crate::view::workspace_sidebar_bg(app),
-        p.sidebar.search.normal.background,
-    );
-    let (raised, edge) = segment_colors(p, track_bg);
-
-    // 凸起的那一段：切换视图时从上一个视图的位置滑过来（`Sidebar::view_slide`），先绘制，图标压在上面。
-    if let Some(slot) = app.panels.sidebar.selected_tab(&tabs) {
-        frame.rect_clipped(slot, edge, RADIUS_ROW, clip);
-        frame.rect_clipped(slot.inset(0.5, 0.5), raised, RADIUS_ROW - 0.5, clip);
-    }
+    let raised = app.panels.sidebar.selected_tab(&tabs);
+    crate::view::controls::segment_glass(app, frame, track, raised, clip);
 
     for &(rect, view) in &tabs {
         let on = app.panels.sidebar.view == view;
         let hovered = app.shell_hovered(rect, clip);
         if !on && hovered {
-            frame.rect_clipped(rect, p.sidebar.search.hover.background, RADIUS_ROW, clip);
+            frame.rect_clipped(rect, p.sidebar.search.hover.background, rect.h * 0.5, clip);
         }
         // 选中的一段靠凸起的底分辨，图标与其他段一样用淡一档的字色；悬停时才加深。若选中段
         // 用正文色，选中的图标会明显重于相邻的几段。

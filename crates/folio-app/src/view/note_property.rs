@@ -112,6 +112,7 @@ pub(super) fn draw(app: &mut App, frame: &mut Frame<'_>) {
                 focused,
                 super::fields::BarFieldStyle {
                     palette: &app.palette,
+                    placeholder_ink: app.palette.text_dim,
                     font: inline_font,
                     size: inline_size,
                     baseline,

@@ -1,5 +1,5 @@
 //! macOS 毛玻璃。保留原生窗口的背景、圆角和阴影，仅在画布下方放置系统材质。
-//! 在提供 `NSGlassEffectView` 的系统上，书签布局还可叠加一块局部玻璃。
+//! 在提供 `NSGlassEffectView` 的系统上，导航区和书签条各自复用独立的玻璃。
 
 use std::sync::OnceLock;
 
@@ -26,7 +26,7 @@ pub(crate) enum SidebarVibrancy {
     Off,
     Attached {
         backdrop: Retained<AnyObject>,
-        glass: Option<Retained<AnyObject>>,
+        glass: [Option<Retained<AnyObject>>; 2],
     },
     /// 离屏像素测试没有 `AppKit` 视图。
     #[cfg(test)]
@@ -49,13 +49,13 @@ impl SidebarVibrancy {
         {
             *self = Self::Attached {
                 backdrop,
-                glass: None,
+                glass: [None, None],
             };
         }
     }
 
-    /// 参数为窗口左上角起算的 `AppKit` 点数。侧栏伸缩时复用同一个子视图。
-    pub(crate) fn set_glass(&mut self, region: Option<Rect>) {
+    /// 区域为窗口左上角起算的 `AppKit` 点数。导航与顶栏相互独立，收起一栏时保留另一栏。
+    pub(crate) fn set_glass(&mut self, navigation: Option<Rect>, strip: Option<Rect>) {
         let Self::Attached { backdrop, glass } = self else {
             return;
         };
@@ -63,36 +63,46 @@ impl SidebarVibrancy {
             return;
         }
         // SAFETY: Attached 只在主线程构造和使用。bounds 是 NSRect，isFlipped 是 BOOL。
-        let frame = region.and_then(|rect| unsafe {
-            glass_frame(
+        let (bounds, flipped): (CGRect, bool) = unsafe {
+            (
                 msg_send![&**backdrop, bounds],
                 msg_send![&**backdrop, isFlipped],
-                rect,
             )
-        });
-        let Some(frame) = frame else {
-            if let Some(view) = glass.take() {
-                // SAFETY: 在主线程移除己方创建的玻璃，保留原有底衬。
-                unsafe {
-                    let () = msg_send![&*view, removeFromSuperview];
-                }
-            }
-            return;
         };
-        // SAFETY: 两个视图均由当前窗口持有。仅改变玻璃的 frame 和 CGFloat 类型的圆角。
-        unsafe {
-            let radius = 14.0_f64.min(frame.size.width.min(frame.size.height) * 0.5);
-            if let Some(view) = glass {
-                let previous: CGRect = msg_send![&**view, frame];
-                if previous != frame {
-                    let () = msg_send![&**view, setFrame: frame];
-                    let () = msg_send![&**view, setCornerRadius: radius];
-                }
-            } else if let Some(view) = new_glass(frame) {
-                let () = msg_send![&*view, setCornerRadius: radius];
-                let () = msg_send![&**backdrop, addSubview: &*view];
-                *glass = Some(view);
+        for (view, rect) in glass.iter_mut().zip([navigation, strip]) {
+            let frame = rect.and_then(|rect| glass_frame(bounds, flipped, rect));
+            sync_glass(backdrop, view, frame);
+        }
+    }
+}
+
+fn sync_glass(
+    backdrop: &AnyObject,
+    glass: &mut Option<Retained<AnyObject>>,
+    frame: Option<CGRect>,
+) {
+    let Some(frame) = frame else {
+        if let Some(view) = glass.take() {
+            // SAFETY: 在主线程移除己方创建的玻璃，保留原有底衬。
+            unsafe {
+                let () = msg_send![&*view, removeFromSuperview];
             }
+        }
+        return;
+    };
+    // SAFETY: 两个视图均由当前窗口持有。仅改变玻璃的 frame 和 CGFloat 类型的圆角。
+    unsafe {
+        let radius = 15.0_f64.min(frame.size.width.min(frame.size.height) * 0.5);
+        if let Some(view) = glass {
+            let previous: CGRect = msg_send![&**view, frame];
+            if previous != frame {
+                let () = msg_send![&**view, setFrame: frame];
+                let () = msg_send![&**view, setCornerRadius: radius];
+            }
+        } else if let Some(view) = new_glass(frame) {
+            let () = msg_send![&*view, setCornerRadius: radius];
+            let () = msg_send![backdrop, addSubview: &*view];
+            *glass = Some(view);
         }
     }
 }
@@ -150,7 +160,8 @@ fn new_glass(frame: CGRect) -> Option<Retained<AnyObject>> {
     // SAFETY: 主线程创建的 NSGlassEffectView。样式为 NSInteger，contentView 强持有空的 NSView。
     // 不移动 winit 画布，也不启用交互。外层 hitTest: 始终返回 nil。
     unsafe {
-        let () = msg_send![&*view, setStyle: 0_isize]; // NSGlassEffectViewStyleRegular
+        // 下层 NSVisualEffectView 已做窗后模糊。Clear 避免两层材质叠成乳白实色。
+        let () = msg_send![&*view, setStyle: 1_isize]; // NSGlassEffectViewStyleClear
         let content = new_view(class!(NSView), msg_send![&*view, bounds])?;
         let () = msg_send![&*content, setAutoresizingMask: WIDTH_HEIGHT_SIZABLE];
         let () = msg_send![&*view, setContentView: &*content];

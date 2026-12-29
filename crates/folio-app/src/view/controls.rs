@@ -30,6 +30,45 @@ pub(in crate::view) fn segment_track(
     crate::ui::widgets::paint_segment_track(frame, p.cpui_theme(), track, under, slot, clip);
 }
 
+/// 文档侧栏与设置页共用的分段底槽。滑块的位置与实际按下的区域分开，
+/// 移动途中继续点按另一个分段也不会改变原有的命中矩形。返回底槽颜色供标签计算对比度。
+pub(super) fn segment_glass(
+    app: &App,
+    frame: &mut Frame<'_>,
+    track: Rect,
+    slot: Option<Rect>,
+    clip: Rect,
+) -> Color {
+    let p = &app.palette;
+    let bed = if app.reduce_transparency() {
+        p.group_bg.over(p.frame_bg)
+    } else {
+        p.text_muted.alpha(if p.dark { 0.13 } else { 0.095 })
+    };
+    let radius = track.h * 0.5;
+    frame.rect_clipped(track, bed, radius, clip);
+    let Some(slot) = slot.filter(|r| r.w > 0. && r.h > 0.) else {
+        return bed;
+    };
+    let pressure = app.glass_press(track.intersect(clip));
+    let face = slot.inset(pressure * 0.85, pressure * 0.55);
+    let r = face.h * 0.5;
+    if !app.reduce_transparency() {
+        // 在底槽内压一层薄阴影，为浅色玻璃留出可辨的边界。
+        let edge = Rect::new(face.x - 0.5, face.y + 0.5, face.w + 1.0, face.h + 0.5);
+        let shadow = Color::hex(0x0c2946).alpha(0.095 - 0.04 * pressure);
+        frame.rect_clipped(edge, shadow, r + 0.5, clip.intersect(track));
+        let fill = if p.dark {
+            p.accent.alpha(0.17)
+        } else {
+            Color::hex(0xffffff).alpha(0.69)
+        };
+        frame.rect_clipped(face, fill, r, clip);
+    }
+    glass::lens(app, frame, face, r, clip);
+    bed
+}
+
 /// 侧栏列表、文件树与 Git 视图共用的行外观常量与辅助函数。
 pub(in crate::view) mod list {
     use crate::view::*;

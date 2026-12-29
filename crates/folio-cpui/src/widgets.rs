@@ -53,7 +53,9 @@ pub use filter_pill::FilterPill;
 pub use list_item::ListItem;
 pub use overlay::{Dialog, Popover};
 pub use search::{SearchBox, SearchChromeState, paint_search_chrome, search_box};
-pub use segmented::{Segmented, paint_segment_track, paint_segmented, segmented};
+pub use segmented::{
+    Segmented, paint_segment_labels, paint_segment_track, paint_segmented, segmented, sliding_pill,
+};
 pub use select::{Select, SelectState, paint_select, select};
 pub use stepper::{Stepper, StepperParts, StepperState, paint_stepper_chrome, stepper};
 pub use surface::{

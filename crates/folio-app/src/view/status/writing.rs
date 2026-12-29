@@ -149,6 +149,7 @@ fn collect_writing_groups(
     };
 
     if app.status_bar_mode() == StatusBarMode::Bar
+        && !(app.bookmark_bar() && app.layout.sidebar_button.w > 0.0)
         && !app.window.standalone_doc
         && !app.is_start_home()
     {

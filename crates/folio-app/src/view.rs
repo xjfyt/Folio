@@ -393,9 +393,21 @@ pub fn draw(app: &mut App, frame: &mut Frame<'_>) {
         if history.w > 0.0 {
             if history.y >= layout.bookmark_strip.bottom() {
                 let band = Rect::new(0.0, history.y, layout.sidebar.right(), history.h);
-                frame.rect(band, workspace_sidebar_bg(app));
+                if sidebar_backdrop_translucent(app) {
+                    frame.clear_rect(band, sidebar_vibrancy_tint(app));
+                } else if !sidebar_has_custom_surface(app) {
+                    frame.rect(band, workspace_sidebar_bg(app));
+                }
             }
-            workspace::top_bar::draw_history_buttons(app, frame, history, history.x, true);
+            let translucent = app.sidebar_vibrancy_active();
+            let mut draw = |frame: &mut Frame<'_>| {
+                workspace::top_bar::draw_history_buttons(app, frame, history, history.x, true)
+            };
+            if translucent {
+                frame.with_translucent(draw);
+            } else {
+                draw(frame);
+            }
         }
     }
     app.panels.tree.overflow = tree_overflow(app, frame);

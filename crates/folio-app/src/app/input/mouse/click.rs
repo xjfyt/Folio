@@ -18,6 +18,7 @@ impl App {
         self.panes.dropped_into = None;
         // 按屏幕上可见的位置命中行，再取消回弹，避免点中相邻文件或文字。
         let from = if button == MouseButton::Left {
+            self.begin_glass_press();
             self.caret_click_origin()
         } else {
             None

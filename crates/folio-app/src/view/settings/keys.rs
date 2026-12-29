@@ -113,7 +113,7 @@ fn draw_list(
         super::widgets::section_heading(app, frame, rect, title, list);
     }
     for &group in &keys.groups {
-        super::widgets::card_surface(frame, p, group, list);
+        super::material::group(app, frame, group, list);
     }
     let divider = super::widgets::row_divider(p);
     for &line in &keys.separators {

@@ -6,6 +6,7 @@
 mod extensions;
 mod fonts;
 mod keys;
+mod material;
 mod preview;
 mod status_bar;
 mod sync;
@@ -126,13 +127,14 @@ fn draw_motion(app: &App, frame: &mut Frame<'_>, layout: &SettingsLayout) {
 pub(super) fn draw_window(app: &mut App, frame: &mut Frame<'_>) {
     icons::set_style(app.effective_icon_style());
     let layout = layout(app, frame);
+    #[cfg(target_os = "macos")]
+    app.sync_settings_glass(layout.nav);
     draw_dialog(app, frame, &layout);
 }
 
 /// 设置分类栏只取当前明暗模式的中性配色，右栏仍展示工作区主题。
 struct SettingsNavStyle {
     palette: &'static Palette,
-    active: Color,
     hover: Color,
 }
 
@@ -145,7 +147,6 @@ impl SettingsNavStyle {
         };
         Self {
             palette: Palette::for_dark(dark),
-            active: ink.alpha(if dark { 0.105 } else { 0.068 }),
             hover: ink.alpha(if dark { 0.055 } else { 0.038 }),
         }
     }
@@ -153,41 +154,26 @@ impl SettingsNavStyle {
 
 /// 绘制设置卡片：两栏、标题和当前页的内容。
 fn draw_dialog(app: &mut App, frame: &mut Frame<'_>, layout: &SettingsLayout) {
-    let p = &app.palette;
-    let canvas = widgets::canvas_bg(p);
-
-    // 只有独立设置窗口的分类栏能透出系统模糊。浮层仍使用完整的圆角卡片。
-    let nav = SettingsNavStyle::for_dark(p.dark);
-    let nav_bg = widgets::sidebar_bg(nav.palette);
-    let glass = app.settings.standalone && app.sidebar_vibrancy_active();
-    if app.settings.standalone {
-        // 设置窗口跳过了整窗预填。即使主题用了半透明编辑器底色，内容区也要完全覆盖旧帧。
-        frame.rect(layout.card, canvas.over(p.frame_bg));
-        if glass {
-            frame.clear_rect(layout.nav, super::vibrancy_tint(app, nav_bg));
-        } else {
-            frame.rect(layout.nav, nav_bg);
-        }
+    let nav = SettingsNavStyle::for_dark(app.palette.dark);
+    let native =
+        app.settings.standalone && app.sidebar_vibrancy_active() && !app.reduce_transparency();
+    material::backdrop(app, frame, layout, nav.palette, native);
+    // 两栏的文字都可能叠在原生玻璃上，统一采用灰度抗锯齿，避免彩边。
+    if native {
+        frame.with_translucent(|frame| draw_contents(app, frame, layout, &nav));
     } else {
-        frame.rounded(layout.card, canvas, RADIUS_CARD);
-        let r = RADIUS_CARD;
-        frame.rect_corners(layout.nav, nav_bg, [r, 0.0, 0.0, r], layout.card);
+        draw_contents(app, frame, layout, &nav);
     }
-    frame.rect(
-        Rect::new(layout.nav.right() - 1.0, layout.nav.y, 1.0, layout.nav.h),
-        widgets::hairline(nav.palette),
-    );
+}
 
-    let mut draw_sidebar = |frame: &mut Frame<'_>| {
-        let caret = draw_search(app, frame, layout, &nav);
-        draw_nav(app, frame, layout, &nav);
-        caret
-    };
-    let search_caret = if glass {
-        frame.with_translucent(draw_sidebar)
-    } else {
-        draw_sidebar(frame)
-    };
+fn draw_contents(
+    app: &mut App,
+    frame: &mut Frame<'_>,
+    layout: &SettingsLayout,
+    nav: &SettingsNavStyle,
+) {
+    let search_caret = draw_search(app, frame, layout, nav);
+    draw_nav(app, frame, layout, nav);
     draw_header(app, frame, layout);
 
     // 滚动内容被限制在标题下方的区域内：滚到上方的行不会压在标题上，滚到下方的行不会绘制到
@@ -210,8 +196,7 @@ fn draw_dialog(app: &mut App, frame: &mut Frame<'_>, layout: &SettingsLayout) {
 
 /// 绘制分类栏顶部的搜索框，返回其中光标的矩形。
 ///
-/// 样式与「快捷键」页的搜索框相同：编辑区底色，有焦点时外圈为强调色，没有焦点时一圈细边，
-/// 左侧是放大镜图标。
+/// 与「快捷键」等子页共用搜索框。聚焦时保持外圈可见。
 fn draw_search(
     app: &mut App,
     frame: &mut Frame<'_>,
@@ -239,8 +224,28 @@ fn draw_search(
     caret
 }
 
-/// 绘制分类栏：每项一个图标加名称，行样式与文件树的行相同：当前页铺选中底色，悬停的项铺淡底色。
+/// 导航先绘制滑块，再绘制图文，运动途中不会遮住经过的项目。
 fn draw_nav(app: &App, frame: &mut Frame<'_>, layout: &SettingsLayout, nav: &SettingsNavStyle) {
+    if !layout.searching
+        && let Some(&(_, row)) = layout.pages.iter().find(|(page, _)| *page == layout.page)
+    {
+        let mut rect = row;
+        if let Some((offset, clock)) = app.settings.nav_slide {
+            let t = clock.progress();
+            let pulse = t * (1.0 - t) * 4.0;
+            // 玻璃沿运动方向稍微拉长。位移按当前行距换算，窗口大小改变后仍对准标签。
+            rect.y += (layout.nav_row_height + 2.0) * offset * (1.0 - t);
+            rect = rect.inset(pulse * 1.5, -pulse * 2.1);
+        }
+        material::navigation(
+            app,
+            frame,
+            rect,
+            nav.palette,
+            layout.nav,
+            app.glass_press(row),
+        );
+    }
     for &(page, row) in &layout.pages {
         // 「终端」一项随模块开关淡入淡出（`App::track_modules`），高度在布局中按显示比例收放；
         // 图标和文字仍按整行的高度居中，不随高度挤压。
@@ -300,10 +305,8 @@ fn draw_nav_row(
     // 搜索时正文是各页的结果，不标出当前页。
     let current = page == layout.page && !layout.searching;
     let hovered = widgets::hovered_rect(app, row, layout.nav, None);
-    if current {
-        frame.rect_clipped(row, nav.active, RADIUS_ROW, layout.nav);
-    } else if hovered {
-        frame.rect_clipped(row, nav.hover, RADIUS_ROW, layout.nav);
+    if !current && hovered {
+        frame.rect_clipped(row, nav.hover, row.h * 0.5, layout.nav);
     }
 
     let icon_color = widgets::nav_icon_color(p, current);
@@ -351,7 +354,7 @@ fn draw_nav_row(
             full.x + 32.0,
             full,
             &title,
-            widgets::title_color(p),
+            icon_color,
             layout.nav,
         )
     } else {
@@ -389,7 +392,7 @@ fn draw_header(app: &App, frame: &mut Frame<'_>, layout: &SettingsLayout) {
     {
         let back_hovered = widgets::hovered_rect(app, back, header, None);
         if back_hovered {
-            frame.rect_clipped(back, p.hover_fill(), RADIUS_ROW, header);
+            glass::control(app, frame, back, back.h * 0.5, false, header);
         }
         let icon_color = if back_hovered {
             widgets::title_color(p)
@@ -519,7 +522,7 @@ fn draw_body(app: &mut App, frame: &mut Frame<'_>, layout: &SettingsLayout) -> O
         );
     }
     for &group in &layout.groups {
-        widgets::card_surface(frame, p, group, body);
+        material::group(app, frame, group, body);
     }
     let divider = widgets::row_divider(p);
     for &line in &layout.separators {

@@ -184,9 +184,9 @@ impl App {
                 .iter()
                 .position(|(c, _)| *c == self.theme_choice)
                 .unwrap_or(0);
-            self.settings.segment_slide = self
-                .clock(crate::app::animation::VIEW_SLIDE)
-                .map(|clock| (Setting::Theme, prev, clock));
+            if let Some(next) = THEME_CHOICES.iter().position(|(c, _)| *c == choice) {
+                self.slide_setting(Setting::Theme, prev, next);
+            }
         }
         self.config.theme = Some(choice);
         self.apply_theme(choice);

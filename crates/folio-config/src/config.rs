@@ -59,11 +59,11 @@ pub struct Config {
     pub ui_animations: Option<bool>,
     /// 各类动效的独立偏好。关闭总开关时保留，重新开启后继续使用。
     pub ui_motion: MotionPreferences,
-    /// macOS 上是否为工作区侧栏、窗口外缘和设置侧栏启用原生毛玻璃效果。
+    /// macOS 上是否为工作区侧栏、标签栏和设置窗口启用原生毛玻璃效果。
     ///
     /// 默认开启。全屏或系统开启「降低透明度」时自动关闭，退出后恢复原有偏好。
     pub ui_sidebar_vibrancy: Option<bool>,
-    /// macOS 毛玻璃透明度（百分比），未指定时跟随主题，浅色 76%，深色 60%。
+    /// macOS 毛玻璃透明度（百分比），未指定时跟随主题，浅色 88%，深色 78%。
     pub ui_sidebar_transparency: Option<u8>,
     /// 是否始终显示标签栏（开启后即使只打开一篇文档也显示标签栏，并在新标签页打开侧栏文档）。
     pub ui_persistent_tabs: Option<bool>,

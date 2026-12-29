@@ -76,6 +76,19 @@ pub(in crate::view) fn draw_sidebar(app: &mut App, frame: &mut Frame<'_>) {
     }
 }
 
+/// 书签栏的侧栏开关与历史控件等高。按压时只改变底片，不移动图标中心。
+fn chrome_button(app: &App, frame: &mut Frame<'_>, button: Rect, active: bool, hovered: bool) {
+    let clip = app.layout.window;
+    let circular = app.bookmark_bar() && !app.reduce_transparency();
+    if circular && (hovered || active) {
+        frame.rect_clipped(button, app.palette.accent.alpha(0.12), button.h * 0.5, clip);
+    }
+    if circular || active || hovered || app.glass_press(button) > 0.0 {
+        let radius = if circular { button.h * 0.5 } else { RADIUS_TAB };
+        glass::control(app, frame, button, radius, circular || active, clip);
+    }
+}
+
 /// 绘制左上角主菜单按钮（`☰`）；菜单打开时按钮保持按下状态。
 pub(in crate::view) fn draw_app_menu_button(app: &App, frame: &mut Frame<'_>) {
     let button = app.layout.app_menu_button;
@@ -85,9 +98,7 @@ pub(in crate::view) fn draw_app_menu_button(app: &App, frame: &mut Frame<'_>) {
     let p = &app.palette;
     let hovered = app.shell_hovered(button, app.layout.window);
     let open = app.overlays.menu_button == Some(crate::app::MenuButton::AppMenu);
-    if open || hovered {
-        glass::control(app, frame, button, RADIUS_TAB, open, app.layout.window);
-    }
+    chrome_button(app, frame, button, open, hovered);
     icons::with_emphasized(open, || {
         icons::menu(frame, center(button), p.text_muted, button);
     });
@@ -104,16 +115,7 @@ pub(in crate::view) fn draw_sidebar_button(app: &App, frame: &mut Frame<'_>) {
     let sheet_open = !open && app.panels.sidebar.peek;
 
     let hovered = app.shell_hovered(button, app.layout.window);
-    if sheet_open || hovered {
-        glass::control(
-            app,
-            frame,
-            button,
-            RADIUS_TAB,
-            sheet_open,
-            app.layout.window,
-        );
-    }
+    chrome_button(app, frame, button, sheet_open, hovered);
     let color = if hovered || sheet_open {
         p.text
     } else if app.writing_workspace() {

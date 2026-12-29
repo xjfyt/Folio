@@ -207,7 +207,9 @@ fn settings_vibrancy_switch_is_searchable_persistent_and_synced() {
     let item = Setting::SidebarVibrancy;
     let layout = settings.settings_layout();
     assert!(layout.row(item).unwrap().row.bottom() <= layout.body.bottom());
-    assert!(Setting::found("毛玻璃", settings.settings_modules()).contains(&item));
+    for query in ["液态玻璃", "毛玻璃"] {
+        assert!(Setting::found(query, settings.settings_modules()).contains(&item));
+    }
     assert!(settings.wants_sidebar_vibrancy());
 
     for on in [false, true] {
@@ -281,7 +283,7 @@ fn settings_vibrancy_slider_previews_across_windows_then_saves_once() {
     click_part(settings, SettingsPart::SidebarTransparencyReset);
     assert_eq!(Config::load_from(&path).0.ui_sidebar_transparency, None);
     folio.settle_for_test();
-    assert_eq!(folio.app(main).sidebar_transparency(), 76);
+    assert_eq!(folio.app(main).sidebar_transparency(), 88);
 }
 
 #[cfg(target_os = "macos")]
@@ -314,13 +316,13 @@ fn settings_vibrancy_cancelled_drag_discards_preview() {
     assert_eq!(folio.app(main).sidebar_transparency(), 50);
     folio.app(key).close_settings();
     folio.settle_for_test();
-    assert_eq!(folio.app(main).sidebar_transparency(), 76);
+    assert_eq!(folio.app(main).sidebar_transparency(), 88);
     assert!(!path.exists());
 }
 
 #[cfg(target_os = "macos")]
 #[test]
-fn settings_vibrancy_only_affects_the_navigation_column() {
+fn settings_vibrancy_tints_the_canvas_and_lifts_groups_over_it() {
     use crate::macos::SidebarVibrancy;
 
     for dark in [false, true] {
@@ -337,7 +339,7 @@ fn settings_vibrancy_only_affects_the_navigation_column() {
         base.editor_bg.a = 0.5;
         app.palette =
             crate::theme::Palette::resolve(base, app.theme_variant(), &app.active_theme.layout);
-        assert_eq!(app.sidebar_transparency(), if dark { 60 } else { 76 });
+        assert_eq!(app.sidebar_transparency(), if dark { 78 } else { 88 });
         for (active, value) in [
             (true, None),
             (true, Some(20)),
@@ -357,16 +359,125 @@ fn settings_vibrancy_only_affects_the_navigation_column() {
             } else {
                 paint_once(&mut app);
             }
-            let nav = app.settings_layout().nav;
+            let layout = app.settings_layout();
+            let nav = layout.nav;
             let image = app.frame.renderer.as_ref().unwrap().image().unwrap();
-            let split = (nav.right() * SCALE).round() as usize;
-            let alpha = f32::from(100 - app.sidebar_transparency()) / 100.0;
-            for row in image.pixels.chunks_exact(image.width as usize) {
-                assert_eq!(row[0] >> 24, (alpha * 255.0).round() as u32);
-                assert!(row[split..].iter().all(|px| px >> 24 == 255));
+            let alpha = |x: f32, y: f32| {
+                let col = (x * SCALE).round() as usize;
+                let row = (y * SCALE).round() as usize;
+                image.pixels[row * image.width as usize + col] >> 24
+            };
+            if !active {
+                assert!(image.pixels.iter().all(|p| p >> 24 == 255));
+                continue;
             }
+            // 从空白处取样，避开文字和控件。内容栏保留足够的磨砂底色，分组再叠一层。
+            let group = layout.groups[0];
+            let y = group.y + 22.0;
+            let left = alpha(nav.x + 3.0, y);
+            let base = alpha(nav.right() + 8.0, y);
+            let raised = alpha(group.x + 8.0, y);
+            let mask = f32::from(100 - app.sidebar_transparency()) / 100.0;
+            assert_eq!(left, (mask * 255.0).round() as u32);
+            assert!(
+                left < base && base < raised && raised < 255,
+                "{left} {base} {raised}"
+            );
+            assert!(base >= 127);
+        }
+        app.window.vibrancy = SidebarVibrancy::Simulated;
+        app.set_reduce_transparency(true);
+        app.config.ui_sidebar_transparency = Some(90);
+        paint_once(&mut app);
+        let image = app.frame.renderer.as_ref().unwrap().image().unwrap();
+        assert!(image.pixels.iter().all(|p| p >> 24 == 255));
+    }
+}
+
+#[test]
+fn settings_surfaces_keep_their_bounds_and_respond_to_contrast() {
+    for dark in [false, true] {
+        let mut app = blank_app(dark);
+        app.settings.standalone = true;
+        app.frame
+            .renderer
+            .as_mut()
+            .unwrap()
+            .resize_offscreen(804.0, 620.0, 1.25);
+        app.open_settings_page(Some(SettingsPage::Interface));
+        let theme = if dark { "dark" } else { "light" };
+        shoot(&mut app, &format!("settings-interface-{theme}"));
+        let layout = app.settings_layout();
+        let group = layout.groups[0];
+        let sample = |app: &App| {
+            let image = app.frame.renderer.as_ref().unwrap().image().unwrap();
+            let px = |x: f32, y: f32| {
+                image.pixels[(y * 1.25) as usize * image.width as usize + (x * 1.25) as usize]
+            };
+            let y = group.y + 20.0;
+            [
+                px(layout.nav.x + 2.0, y),
+                px(layout.nav.right() + 8.0, y),
+                px(group.x + 8.0, y),
+            ]
+        };
+        let regular = sample(&app);
+        app.set_reduce_transparency(true);
+        paint_once(&mut app);
+        let reduced = sample(&app);
+        for (regular, reduced) in regular.into_iter().zip(reduced) {
+            assert_eq!(regular >> 24, 255);
+            assert_eq!(reduced >> 24, 255);
+            assert_ne!(regular, reduced);
         }
     }
+}
+
+#[test]
+fn settings_navigation_moves_the_glass_only_and_releases_its_clock() {
+    use crate::app::animation::Clock;
+    use web_time::Duration;
+
+    let mut app = blank_app(false);
+    app.settings.standalone = true;
+    app.frame
+        .renderer
+        .as_mut()
+        .unwrap()
+        .resize_offscreen(736.0, 560.0, 1.25);
+    app.open_settings_page(Some(SettingsPage::Interface));
+    let layout = app.settings_layout();
+    let pages = layout.pages;
+    let target = SettingsPage::Interface;
+    let row = pages.iter().find(|p| p.0 == target).unwrap().1;
+    let still = |app: &mut App, at| {
+        let span = Duration::from_millis(200);
+        app.settings.nav_slide = Some((-2.0, Clock::stopped(span, Duration::from_millis(at))));
+        app.settle_animations();
+        paint_once(app);
+        let layout = app.settings_layout();
+        assert_eq!(layout.pages, pages);
+        assert_eq!(
+            layout.part_at(row.x + 2.0, row.y + 1.0),
+            Some(SettingsPart::Page(target))
+        );
+        let image = app.frame.renderer.as_ref().unwrap().image().unwrap();
+        image
+            .pixels
+            .chunks_exact(image.width as usize)
+            .flat_map(|r| r[..(layout.nav.right() * 1.25) as usize].iter().copied())
+            .collect::<Vec<_>>()
+    };
+    let start = still(&mut app, 0);
+    assert!(app.animating());
+    let middle = still(&mut app, 49);
+    let end = still(&mut app, 200);
+    assert!(start != middle && middle != end && start != end);
+    assert!(app.settings.nav_slide.is_none());
+    app.config.ui_animations = Some(false);
+    click_part(&mut app, SettingsPart::Page(SettingsPage::Appearance));
+    assert_eq!(app.settings_layout().page, SettingsPage::Appearance);
+    assert!(app.settings.nav_slide.is_none());
 }
 
 #[test]

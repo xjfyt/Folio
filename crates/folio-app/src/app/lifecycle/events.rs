@@ -453,6 +453,7 @@ impl ApplicationHandler<UserEvent> for App {
                     }
                     self.taps.clear();
                     self.cancel_elastic();
+                    self.end_glass_press();
                     self.cancel_touch();
                     self.set_recording(false);
                 }

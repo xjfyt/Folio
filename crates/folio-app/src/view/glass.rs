@@ -45,7 +45,6 @@ pub(super) fn sidebar_header(app: &App, frame: &mut Frame<'_>) {
         || app.reduce_transparency()
         || app.panels.sidebar.peek
         || sidebar_has_custom_surface(app)
-        || sidebar_backdrop_translucent(app)
         || app.theme_variant().use_sidebar_bg
     {
         return;
@@ -64,10 +63,11 @@ pub(super) fn sidebar_header(app: &App, frame: &mut Frame<'_>) {
         return;
     }
     let p = &app.palette;
+    let native = sidebar_backdrop_translucent(app);
     let light = if p.dark {
-        p.accent.alpha(0.064)
+        p.accent.alpha(if native { 0.045 } else { 0.064 })
     } else {
-        WHITE.alpha(0.38)
+        WHITE.alpha(if native { 0.10 } else { 0.38 })
     };
     frame.fill_gradient(
         header,
@@ -95,10 +95,12 @@ pub(super) fn title_bar(app: &App, frame: &mut Frame<'_>, rect: Rect) {
     }
     let card = app.layout.card;
     let area = Rect::new(frame.bounds().x, rect.y, frame.bounds().w, rect.h);
-    if card.w > 0.0
-        && rect.bottom() <= card.y
-        && (app.sidebar_vibrancy_active() || app.theme_variant().backdrop.is_some())
-    {
+    let has_card = card.w > 0.0 && rect.bottom() <= card.y;
+    if app.sidebar_vibrancy_active() || (has_card && app.theme_variant().backdrop.is_some()) {
+        if !has_card {
+            // 分屏和紧凑布局不经过卡片外框。清掉底下的不透明预填后再叠高光。
+            frame.clear_rect(rect, sidebar_vibrancy_tint(app));
+        }
         // 原生底衬已经合成了环境色，只在上下沿叠加反光，保留标题区的透明度。
         let depth = 8.0_f32.min(area.h);
         let strip = Rect::new(area.x, area.bottom() - depth, area.w, depth);
@@ -138,7 +140,7 @@ pub(super) fn title_bar(app: &App, frame: &mut Frame<'_>, rect: Rect) {
 }
 
 /// 只光栅化上、下沿的小段轮廓，内收的高光不会覆盖相邻控件或改变点击范围。
-fn glint(frame: &mut Frame<'_>, rect: Rect, radius: f32, dark: bool, clip: Rect) {
+pub(super) fn glint(frame: &mut Frame<'_>, rect: Rect, radius: f32, dark: bool, clip: Rect) {
     if rect.w < 6.0 || rect.h < 6.0 {
         return;
     }
@@ -164,7 +166,7 @@ fn glint(frame: &mut Frame<'_>, rect: Rect, radius: f32, dark: bool, clip: Rect)
     );
 }
 
-/// 选中项和按下的按钮带轻微反光。指针经过时只绘制一层浅色，不引入额外动画时钟。
+/// 按下只收紧可见轮廓。指针坐标和可点击区域始终保持在原位。
 pub(super) fn control(
     app: &App,
     frame: &mut Frame<'_>,
@@ -177,42 +179,118 @@ pub(super) fn control(
     if visible.w <= 0.0 || visible.h <= 0.0 {
         return;
     }
-    let p = &app.palette;
-    let radius = radius.clamp(0.0, rect.h.min(rect.w) * 0.5);
+    let pressure = app.glass_press(rect.intersect(clip));
+    let inset = pressure * (rect.h * 0.043).min(1.35);
+    let face = rect.inset(inset, inset * 0.78);
+    let radius = radius.clamp(0.0, face.h.min(face.w) * 0.5);
     if app.reduce_transparency() {
-        let edge = if active { p.accent } else { p.text_muted };
-        frame.rect_clipped(rect, edge.alpha(1.0), radius, clip);
-        let fill = if active { p.selected } else { p.group_bg };
-        frame.rect_clipped(
-            rect.inset(1.0, 1.0),
-            fill.over(p.frame_bg),
-            (radius - 1.0).max(0.0),
-            clip,
-        );
+        solid_control(&app.palette, frame, face, radius, active, clip);
     } else if active {
-        let tint = if p.dark { p.accent } else { WHITE };
-        let strength = if p.dark { 0.21 } else { 0.66 };
-        frame.fill_gradient(
-            rect,
-            radius,
-            GradientShape::Linear(169.0),
-            &[
-                ColorStop::new(tint.alpha(strength), 0.0),
-                ColorStop::new(tint.alpha(strength * 0.64), 0.39),
-                ColorStop::new(tint.alpha(strength * 0.48), 0.78),
-                ColorStop::new(tint.alpha(strength * 0.86), 1.0),
-            ],
-            clip,
-        );
-        glint(frame, rect, radius, p.dark, clip);
+        lens(app, frame, face, radius, clip);
     } else {
-        frame.rect_clipped(
-            rect,
-            p.accent.alpha(if p.dark { 0.13 } else { 0.09 }),
-            radius,
-            clip,
-        );
+        let p = &app.palette;
+        let weight = if p.dark { 0.13 } else { 0.08 };
+        frame.rect_clipped(face, p.accent.alpha(weight + pressure * 0.10), radius, clip);
+        reflection(app, frame, face, radius, clip);
     }
+}
+
+fn solid_control(
+    p: &Palette,
+    frame: &mut Frame<'_>,
+    rect: Rect,
+    radius: f32,
+    active: bool,
+    clip: Rect,
+) {
+    let edge = if active { p.accent } else { p.text_muted };
+    frame.rect_clipped(rect, edge.alpha(1.0), radius, clip);
+    let fill = if active { p.selected } else { p.group_bg };
+    frame.rect_clipped(
+        rect.inset(1.0, 1.0),
+        fill.over(p.frame_bg),
+        (radius - 1.0).max(0.0),
+        clip,
+    );
+}
+
+/// 分段滑块自己处理形变，和普通按钮共用透光中心、下沿折射与接触反光。
+pub(super) fn lens(app: &App, frame: &mut Frame<'_>, rect: Rect, radius: f32, clip: Rect) {
+    let visible = rect.intersect(clip).intersect(frame.damage_rect());
+    if visible.w <= 0.0 || visible.h <= 0.0 {
+        return;
+    }
+    let p = &app.palette;
+    if app.reduce_transparency() {
+        solid_control(p, frame, rect, radius, true, clip);
+        return;
+    }
+    let tint = if p.dark {
+        p.accent.mix(WHITE, 0.64)
+    } else {
+        WHITE
+    };
+    let strength = if p.dark { 0.25 } else { 0.64 };
+    let edge = if p.dark {
+        p.accent
+    } else {
+        Color::hex(0x75b4ee)
+    };
+    frame.fill_gradient(
+        rect,
+        radius,
+        GradientShape::Linear(173.0),
+        &[
+            ColorStop::new(tint.alpha(strength), 0.0),
+            ColorStop::new(tint.alpha(strength * 0.68), 0.17),
+            ColorStop::new(tint.alpha(strength * 0.27), 0.57),
+            ColorStop::new(tint.alpha(strength * 0.51), 0.84),
+            ColorStop::new(edge.alpha(if p.dark { 0.24 } else { 0.18 }), 1.0),
+        ],
+        clip,
+    );
+    frame.stroke_rounded(
+        rect,
+        radius,
+        StrokeStyle::new(0.65),
+        if p.dark {
+            WHITE.alpha(0.19)
+        } else {
+            Color::hex(0x21518b).alpha(0.16)
+        },
+        clip,
+    );
+    glint(frame, rect, radius, p.dark, clip);
+    reflection(app, frame, rect, radius, clip);
+}
+
+/// 反光落在按下位置，松手时随压缩量向边缘消散。使用控件自己的圆角蒙版，不采样内容。
+pub(super) fn reflection(app: &App, frame: &mut Frame<'_>, rect: Rect, radius: f32, clip: Rect) {
+    let Some(((x, y), force)) = app.glass_contact(rect.intersect(clip)) else {
+        return;
+    };
+    if force <= 0.002 || rect.w < 2.0 || rect.h < 2.0 {
+        return;
+    }
+    let center = ((x - rect.x) / rect.w).clamp(0.03, 0.97);
+    let reach = (rect.h / rect.w * (1.15 - force * 0.42)).clamp(0.10, 0.75);
+    let angle = 90.0 + ((y - rect.y) / rect.h - 0.5) * 29.0;
+    let light = WHITE.alpha(if app.palette.dark {
+        force * 0.22
+    } else {
+        force * 0.54
+    });
+    frame.fill_gradient(
+        rect,
+        radius,
+        GradientShape::Linear(angle),
+        &[
+            ColorStop::new(light.alpha(0.0), (center - reach).max(0.0)),
+            ColorStop::new(light, center),
+            ColorStop::new(light.alpha(0.0), (center + reach).min(1.0)),
+        ],
+        clip,
+    );
 }
 
 /// 保持主题定义的选中条、字体与阴影。默认行在原底色上增加反光。
@@ -228,17 +306,21 @@ pub(super) fn sidebar_selection(
         frame.rect_clipped(rect, fill.over(workspace_sidebar_bg(app)), radius, clip);
         return;
     }
-    frame.rect_clipped(rect, fill, radius, clip);
     let variant = app.theme_variant();
     if variant.tree_selected_bg.is_some()
         || variant.legacy_tree_selection(&app.active_theme.layout)
         || radius <= 0.0
     {
+        frame.rect_clipped(rect, fill, radius, clip);
         return;
     }
+    let force = app.glass_press(rect.intersect(clip));
+    let rect = rect.inset(force * 1.65, force * 0.65);
+    frame.rect_clipped(rect, fill, radius, clip);
     let visible = rect.intersect(clip).intersect(frame.damage_rect());
     if visible.w > 0.0 && visible.h > 0.0 {
         glint(frame, rect, radius, app.palette.dark, clip);
+        reflection(app, frame, rect, radius, clip);
     }
 }
 
@@ -267,9 +349,9 @@ pub(super) fn menu(app: &App, frame: &mut Frame<'_>, rect: Rect, radius: f32) {
     );
     draw_card_frame(frame, p, rect, radius);
     let light = if p.dark {
-        p.accent.mix(base, 0.065)
+        p.accent.mix(base, 0.12)
     } else {
-        WHITE.mix(base, 0.28)
+        WHITE.mix(base, 0.47)
     };
     frame.fill_gradient(
         rect,
@@ -277,9 +359,9 @@ pub(super) fn menu(app: &App, frame: &mut Frame<'_>, rect: Rect, radius: f32) {
         GradientShape::Linear(166.0),
         &[
             ColorStop::new(light, 0.0),
-            ColorStop::new(base, 0.21),
-            ColorStop::new(base, 0.62),
-            ColorStop::new(p.accent.mix(base, 0.045), 1.0),
+            ColorStop::new(p.accent.mix(base, 0.018), 0.24),
+            ColorStop::new(base, 0.58),
+            ColorStop::new(p.accent.mix(base, 0.078), 1.0),
         ],
         rect,
     );

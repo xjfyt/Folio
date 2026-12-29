@@ -43,6 +43,7 @@ impl App {
 
     /// 只在第一次输入时记住来处，连续改词和无结果都不覆盖它。
     pub(in crate::app) fn settings_search_changed(&mut self) {
+        self.settings.nav_slide = None;
         self.clear_writing_preview();
         self.settings.keyboard = false;
         if self.settings_searching() {
@@ -122,6 +123,30 @@ impl App {
         self.request_redraw();
     }
 
+    /// 快速切换时以当前插值位置为起点，避免指示器先跳回上次的目的地。
+    fn slide_settings_navigation(&mut self, page: SettingsPage) {
+        let from = self.settings.nav_slide.take();
+        if self.settings_searching() || self.settings.motion.is_some() {
+            return;
+        }
+        let Some(old) = self.settings.selected.page() else {
+            return;
+        };
+        let modules = self.settings_modules();
+        let index = |page| SettingsPage::listed(modules).position(|p| p == page);
+        let (Some(i), Some(j)) = (index(old), index(page)) else {
+            return;
+        };
+        let offset =
+            i as f32 - j as f32 + from.map_or(0.0, |(offset, clock)| clock.between(offset, 0.0));
+        self.settings.nav_slide = self
+            .motion_clock(
+                folio_config::Motion::Highlight,
+                crate::app::animation::SIDEBAR_ANIMATION,
+            )
+            .map(|clock| (offset, clock));
+    }
+
     /// 切换到 `page`，并选中该页的第一项。
     ///
     /// 正在编辑时先离开输入框（见 [`App::settings_leave_field`]）。进入快捷键页时，光标直接
@@ -135,6 +160,9 @@ impl App {
         }
         self.settings_leave_field();
         self.clear_settings_subpages();
+        if self.settings.selected.page() != Some(page) {
+            self.slide_settings_navigation(page);
+        }
         // 换页即离开搜索结果；选中的结果在该页时仍选中它。
         if self.settings_searching() {
             self.settings.search.set_text("");
@@ -179,6 +207,9 @@ impl App {
         self.settings.keyboard = true;
         // 搜索结果在同一列中，跨页移动不回到顶部。
         if all[next].page() != self.settings.selected.page() && !self.settings_searching() {
+            if let Some(page) = all[next].page() {
+                self.slide_settings_navigation(page);
+            }
             self.settings.scroll = 0.0;
             self.settings.error = all[next].page().and_then(|page| self.broken_font(page));
         }

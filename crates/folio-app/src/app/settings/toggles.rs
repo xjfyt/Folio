@@ -568,6 +568,25 @@ impl App {
         if self.switch_on(setting) == on {
             return;
         }
+        self.apply_switch(setting, on);
+        // 子页面的开关也走这条路径。未实际切换或设置不可见时不触发绘制。
+        if self.settings.open && self.switch_on(setting) == on {
+            self.settings.switch_slide = self
+                .motion_clock(
+                    folio_config::Motion::Highlight,
+                    super::animation::SWITCH_SLIDE,
+                )
+                .map(|fresh| {
+                    let clock = match self.settings.switch_slide {
+                        Some((s, running)) if s == setting => running.reversed(),
+                        _ => fresh,
+                    };
+                    (setting, clock)
+                });
+        }
+    }
+
+    fn apply_switch(&mut self, setting: Setting, on: bool) {
         match setting {
             Setting::ExportSubpagePdfOutline => {
                 self.set_export_subpage_pdf_outline(on);
@@ -805,12 +824,6 @@ impl App {
             }
             _ => return,
         }
-        // 由命令切换（如 ⌥Z 自动换行）时只在设置可见时播放开关动画。
-        let visible = self.settings.open && setting.page().is_some();
-        self.settings.switch_slide = self
-            .clock(super::animation::SWITCH_SLIDE)
-            .filter(|_| visible)
-            .map(|clock| (setting, clock));
         if setting == Setting::WordWrap {
             self.word_wrap_changed();
         }

@@ -6,7 +6,7 @@ use folio_i18n::t;
 use folio_render::{FontKind, Frame, Rect};
 
 use super::super::*;
-use super::widgets;
+use super::{material, widgets};
 use crate::app::Focus;
 use crate::app::settings::theme_studio::ThemeStudioTab;
 use crate::icons::Direction;
@@ -155,7 +155,7 @@ fn draw_content(
         widgets::section_heading(app, frame, *rect, title, clip);
     }
     for &card in &sub.cards {
-        widgets::card_surface(frame, p, card, clip);
+        material::group(app, frame, card, clip);
     }
     let divider = widgets::row_divider(p);
     for &sep in &sub.separators {

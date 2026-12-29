@@ -48,12 +48,10 @@ pub(super) const DETAILS_FADE: Duration = Duration::from_millis(120);
 ///
 /// 取自调参：取 1.2 秒时，滚动结束后仍能看清被标出的目标，底色也不会长时间停留。
 pub(super) const TOC_FLASH: Duration = Duration::from_millis(1200);
-/// 切换侧栏视图时，视图切换中选中段滑到新位置的时长，取 [`TAB_SLIDE`]。
-pub(super) const VIEW_SLIDE: Duration = TAB_SLIDE;
-/// 设置中开关切换时圆钮滑动、底色渐变的时长，取 [`TAB_SLIDE`]。
-///
-/// macOS 系统开关的动画约为 0.2 秒；此处的开关更小，滑动距离更短，因此时长略短。
-pub(super) const SWITCH_SLIDE: Duration = TAB_SLIDE;
+/// 分段选择器前半程滑向目标，留出时间让伸展的两端恢复圆角。
+pub(super) const VIEW_SLIDE: Duration = Duration::from_millis(240);
+/// 开关行程更短。滑钮、底色和高光共用一个时钟。
+pub(super) const SWITCH_SLIDE: Duration = Duration::from_millis(210);
 /// 位置浮窗（定义、用法、书签）出现的动画时长（取自调参）：浮窗从名字一侧滑出并淡入。
 pub(super) const POPUP_IN: Duration = Duration::from_millis(150);
 /// 提示条连续触发时先淡出再重新出现的动画时长（取自调参）。
@@ -365,6 +363,7 @@ impl App {
             }
         }
 
+        self.settle_contact();
         self.sample_scroll_driver();
         settle(&mut self.panels.sidebar.motion, |m| m.clock);
         settle(&mut self.panels.tree.motion, |m| m.clock);
@@ -415,6 +414,7 @@ impl App {
                 renderer.clear_preview_fonts();
             }
         }
+        settle(&mut self.settings.nav_slide, |s| s.1);
         settle(&mut self.settings.segment_slide, |s| s.2);
         settle(&mut self.settings.preview_hover.fade, |c| *c);
         if let Some(preview) = &mut self.settings.preview
@@ -454,6 +454,7 @@ impl App {
         self.tabs.slides.retain(|s| !s.done());
         self.tabs.closing.retain(|g| !g.clock.done());
         self.tabs.opening.retain(|(_, c)| !c.done());
+        self.tabs.bookmark.settle();
         self.terminal.strip.settle();
         settle(&mut self.terminal.motion, |m| m.clock);
         settle(&mut self.terminal.grow, |c| *c);
@@ -499,7 +500,8 @@ impl App {
 
     // 仅光标移动时，仍可使用 macOS 独立光标层。
     pub(super) fn non_caret_animating(&self) -> bool {
-        self.panels.sidebar.motion.is_some()
+        self.contact_moving()
+            || self.panels.sidebar.motion.is_some()
             || self.panels.tree.motion.is_some()
             || self.panels.tree.labels.moving()
             || self.panels.global.names.moving()
@@ -544,12 +546,14 @@ impl App {
             || self.motion.bar_card.motion.is_some()
             || self.motion.dialog_card.motion.is_some()
             || self.motion.alert_card.motion.is_some()
+            || self.settings.nav_slide.is_some()
             || self.settings.segment_slide.is_some()
             || self.settings.switch_slide.is_some()
             || self.settings.key_slide.is_some()
             || !self.tabs.slides.is_empty()
             || !self.tabs.closing.is_empty()
             || !self.tabs.opening.is_empty()
+            || self.tabs.bookmark.moving()
             || self.terminal.strip.animating()
             || self.terminal.motion.is_some()
             || self.terminal.grow.is_some()
@@ -566,7 +570,9 @@ impl App {
     }
 }
 
+pub(crate) mod bookmark;
 pub(crate) mod caret;
+mod contact;
 mod presence;
 pub use presence::*;
 
@@ -694,6 +700,7 @@ fn system_reduces_motion() -> bool {
 
 /// 界面各处出现、消失与折叠的过渡动画。
 pub(crate) struct Motions {
+    pub(super) contact: Option<contact::Contact>,
     /// 工具栏按钮收入「⋯」或从「⋯」中移出的动画。
     pub(crate) tool_fold: ToolFold,
     /// 编辑区顶部输入条出现、消失的动画。
@@ -757,7 +764,18 @@ impl MenuPillGlide {
     /// 不能再让高亮条追着这一帧的文件名滑动。
     pub(crate) fn step_row(&mut self, key: u64, content_y: f32, row: Rect, animate: bool) -> Rect {
         let (y, h) = self.step(key, content_y, row.h, animate);
-        Rect::new(row.x, row.y + (y - content_y), row.w, h)
+        // 启动后稍微伸展，靠近目标时收回。变形只影响底片，不移动文字或命中区域。
+        let stretch = self.clock.map_or(0.0, |clock| {
+            let length = (self.to_y - self.from_y).abs();
+            let phase = clock.linear() * std::f32::consts::PI;
+            (length * 0.054).min(2.6) * phase.sin().powi(2)
+        });
+        Rect::new(
+            row.x,
+            row.y + (y - content_y) - stretch,
+            row.w,
+            h + stretch * 2.0,
+        )
     }
 
     /// 同一个文件在列表内被重新排布时，沿用当前进度并跟随这一行移动。

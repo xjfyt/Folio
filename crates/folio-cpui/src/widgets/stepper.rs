@@ -135,6 +135,7 @@ impl<'a, A> Widget<'a, A> for Stepper<'a, A> {
                 }
             })
             .flex_shrink(0.0)
+            .rounded(radius.min(bw * 0.5))
             .when(enabled, |n| {
                 n.hover(|s| s.colors(theme.controls.secondary.hover))
                     .active(|s| s.colors(theme.controls.secondary.pressed))

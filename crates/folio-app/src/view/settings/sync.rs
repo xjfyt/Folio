@@ -25,7 +25,7 @@ pub(super) fn draw(app: &App, frame: &mut Frame<'_>, layout: &SettingsLayout) {
     let items = app.sync_folder_items();
 
     frame.within(clip, |frame| {
-        widgets::card_surface(frame, p, sync.card, clip);
+        material::group(app, frame, sync.card, clip);
         let divider = widgets::row_divider(p);
         for &sep in &sync.separators {
             frame.rect_clipped(sep, divider, 0.0, clip);

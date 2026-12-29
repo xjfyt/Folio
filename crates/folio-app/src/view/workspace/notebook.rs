@@ -570,7 +570,16 @@ pub(super) fn draw_document_sidebar(app: &mut App, frame: &mut Frame<'_>) {
         if button.w > 0.0 && opacity > 0.0 {
             frame.with_opacity(opacity, |frame| {
                 let hover = app.shell_hovered(button, clip);
-                draw_button(frame, p, button.inset(3.0, 3.0), clip, hover, false);
+                if hover || app.glass_press(button) > 0.0 {
+                    glass::control(
+                        app,
+                        frame,
+                        button.inset(2.0, 2.0),
+                        button.h * 0.5,
+                        false,
+                        clip,
+                    );
+                }
                 icons::ui(
                     frame,
                     icon,
@@ -587,11 +596,33 @@ pub(super) fn draw_document_sidebar(app: &mut App, frame: &mut Frame<'_>) {
     let rows = app.tree_rows();
     let Some(folder) = app.panels.sidebar.browser.as_ref() else {
         let tabs = app.editor.tabs();
+        // 选中底片先于整列图标和文字绘制。使用内容坐标插值，滚动时保持与文件名对齐。
+        let mut pill = app.motion.sidebar_pill.get();
+        if let Some(&(row, _)) = nav
+            .open_tabs
+            .iter()
+            .find(|(_, i)| Some(*i) == app.editor.active)
+        {
+            let key = (1_u64 << 61) | (nav.document_count as u64);
+            let active = pill.step_row(
+                key,
+                rows.view.content_y(row.y),
+                row,
+                app.motion_on(folio_config::Motion::Highlight),
+            );
+            document_row(app, frame, active, tree, true);
+        } else {
+            pill.reset();
+        }
+        app.motion.sidebar_pill.set(pill);
+        let selected_ink = p.accent.readable(workspace_sidebar_bg(app), 4.5);
         for &(row, index) in &nav.open_tabs {
             let Some(doc) = tabs.get(index) else { continue };
             let hovered = app.shell_hovered(row, tree);
             let selected = app.editor.active == Some(index);
-            document_row(app, frame, row, tree, selected);
+            if hovered && !selected {
+                document_row(app, frame, row, tree, false);
+            }
             let y = center(row).1;
             let icon = tab_names::tab_icon_name(doc);
             if folio_preview::markdown::is_markdown(std::path::Path::new(&icon)) {
@@ -618,7 +649,12 @@ pub(super) fn draw_document_sidebar(app: &mut App, frame: &mut Frame<'_>) {
             };
             let x = row.x + 34.0;
             let label = ellipsize(frame, &name, app.fonts.ui, (right - x).max(0.0));
-            ui_text(frame, app, x, row, &label, p.text, row);
+            let color = if selected && !app.reduce_transparency() {
+                selected_ink
+            } else {
+                p.text
+            };
+            ui_text(frame, app, x, row, &label, color, row);
             if hovered {
                 let hot = app.shell_hovered(close, row);
                 draw_button(frame, p, close.inset(1.0, 4.0), row, hot, false);
@@ -643,6 +679,7 @@ pub(super) fn draw_document_sidebar(app: &mut App, frame: &mut Frame<'_>) {
         return;
     };
 
+    app.motion.sidebar_pill.get_mut().reset();
     let open = nav.open_folder;
     let title = folio_editor::display_name(&folder.path);
     icons::ui(

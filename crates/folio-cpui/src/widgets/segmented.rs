@@ -10,6 +10,28 @@ use crate::layout::TextBasis;
 use crate::node::{Node, TextAlign, hstack, text};
 use crate::wrap::truncate_end;
 
+/// 在前后两个分段的点击矩形之间插值滑块。输入为缓动进度，点击区域不随绘制动画改变。
+pub fn sliding_pill(from: Rect, to: Rect, progress: f32) -> Rect {
+    if progress <= 0.0 || from == to {
+        return from;
+    }
+    if progress >= 1.0 {
+        return to;
+    }
+    // 以两侧边缘的较短行程限制伸展，变宽的滑块也不会探出分段外侧。
+    let travel = (to.x - from.x).abs().min((to.right() - from.right()).abs());
+    let t = progress * progress * (3.0 - 2.0 * progress);
+    let wave = 4.0 * t * (1.0 - t);
+    let stretch = (travel * 0.24).min(from.w.min(to.w) * 0.19).min(19.0) * wave;
+    let squash = (stretch * 0.055).min(0.8);
+    Rect::new(
+        from.x + (to.x - from.x) * t - stretch * 0.5,
+        from.y + (to.y - from.y) * t + squash * 0.5,
+        from.w + (to.w - from.w) * t + stretch,
+        from.h + (to.h - from.h) * t - squash,
+    )
+}
+
 /// 声明式多段胶囊选择器 Builder（零 `hovered: Option<usize>` 参数）。
 ///
 /// 未选中段自动通过容器的状态配色 实现背景和文字悬停联动。
@@ -178,15 +200,33 @@ pub fn paint_segmented(
         return;
     }
     let slot = slot_override.or_else(|| segs.get(active).copied());
-    let track_tint = theme.controls.secondary.normal.background;
-    frame.rect_clipped(track, track_tint, theme.row_radius + 2.0, clip);
-    let track_bg = Theme::over(theme.surface, track_tint);
-    let (raised, edge) = theme.segment_colors(track_bg);
-    if let Some(slot) = slot {
-        frame.rect_clipped(slot, edge, theme.row_radius, clip);
-        frame.rect_clipped(slot.inset(0.5, 0.5), raised, theme.row_radius - 0.5, clip);
-    }
+    paint_segment_track(frame, theme, track, theme.surface, slot, clip);
+    paint_segment_labels(
+        frame,
+        theme,
+        basis,
+        segs,
+        labels,
+        active,
+        hovered_idx,
+        font_size,
+        clip,
+    );
+}
 
+/// 只绘制分段标签与悬停态，供宿主自绘底槽和滑块时复用文字排版与截断。
+#[allow(clippy::too_many_arguments)]
+pub fn paint_segment_labels(
+    frame: &mut Frame<'_>,
+    theme: &Theme,
+    basis: TextBasis,
+    segs: &[Rect],
+    labels: &[&str],
+    active: usize,
+    hovered_idx: Option<usize>,
+    font_size: f32,
+    clip: Rect,
+) {
     for (i, (&label_text, &segment)) in labels.iter().zip(segs.iter()).enumerate() {
         let selected = i == active;
         let hovered = hovered_idx == Some(i);
@@ -270,4 +310,28 @@ pub fn segmented<'a, A>(
         row = row.child(cell);
     }
     row
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn sliding_pill_stretches_between_stops_and_reverses_in_place() {
+        let a = Rect::new(6.0, 2.0, 53.0, 24.0);
+        let b = Rect::new(78.0, 2.0, 66.0, 24.0);
+        assert_eq!(sliding_pill(a, b, 0.0), a);
+        assert_eq!(sliding_pill(a, b, 1.0), b);
+        let middle = sliding_pill(a, b, 0.5);
+        assert!(middle.w > (a.w + b.w) * 0.5 && middle.h < a.h);
+        for i in 0..=100 {
+            let t = i as f32 / 100.0;
+            let forward = sliding_pill(a, b, t);
+            let back = sliding_pill(b, a, 1.0 - t);
+            assert!(forward.x >= a.x && forward.right() <= b.right());
+            assert!((forward.x - back.x).abs() < 0.0001);
+            assert!((forward.w - back.w).abs() < 0.0001);
+            assert!((forward.h - back.h).abs() < 0.0001);
+        }
+    }
 }

@@ -58,7 +58,7 @@ impl App {
             0.0
         };
         let end = (right - drag - 8.0).max(0.0);
-        let mut left = lights + 8.0;
+        let mut left = if lights > 0.0 { lights + 14.0 } else { 8.0 };
         let count = MenuSection::ALL.len() as f32;
         let menu_left = 34.0;
         let side_tools = l.sidebar.right() >= 128.0 && !split;
@@ -89,7 +89,7 @@ impl App {
             }
             if !full_menu && end - left >= HISTORY_W + MIN_TABS + 80.0 {
                 l.history_bar = Rect::new(left, 0.0, HISTORY_W, height);
-                left += HISTORY_W + 10.0;
+                left += HISTORY_W + MENU_GAP;
             }
         }
 
@@ -149,6 +149,21 @@ impl App {
         }
     }
 
+    /// 标签与新建按钮根据实际排版落位。重排时沿用最后一帧命中位置，
+    /// 本帧测完标题后再同步一次；预留宽度始终按固定右端计算，避免循环依赖。
+    pub(crate) fn align_bookmark_actions(&mut self) {
+        let l = &mut self.layout;
+        if l.doc_actions.w > 0.0
+            && !self.editor.panes.is_split()
+            && let Some(list) = self.tabs.list
+            && list.y == l.doc_actions.y
+            && list.x >= l.tabs.x
+            && list.right() <= l.tabs.right() + 0.01
+        {
+            l.doc_actions.x = list.right() + BUTTON_GAP;
+        }
+    }
+
     /// 插件按钮只使用剩余空间，优先保证文档菜单、新建和列表可达。
     pub(super) fn place_bookmark_actions(&mut self) {
         let tabs = self.layout.tabs;
@@ -167,5 +182,6 @@ impl App {
         let y = tabs.y + (tabs.h - DOC_ACTIONS_H) * 0.5;
         self.layout.doc_actions = Rect::new(tabs.right() - w, y, w, DOC_ACTIONS_H);
         self.layout.tabs.w -= w + BUTTON_GAP;
+        self.align_bookmark_actions();
     }
 }

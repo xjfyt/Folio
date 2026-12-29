@@ -269,3 +269,79 @@ fn bookmark_english_menu_uses_measured_widths() {
         assert_eq!(app.layout.tabs.y == 0.0, w == 1280.);
     }
 }
+
+#[test]
+fn bookmark_desktop_tools_stay_next_to_the_documents() {
+    let dir = sample_folder("bookmark-desktop");
+    let mut app = blank_app(false);
+    app.panels.sidebar.legacy_chrome = false;
+    app.config.ui_animations = Some(false);
+    app.restore_panel_width();
+    app.restore_sidebar_for_window();
+    app.ensure_default_home_tab();
+    for name in ["出行计划.md", "读书笔记摘录.md", "旅行札记.md"] {
+        let file = dir.join(name);
+        std::fs::write(&file, "# 山间手记\n\n清晨推开窗，薄雾正沿着山脊慢慢散去。").unwrap();
+        app.open_path(&file);
+    }
+    app.set_preview_mode(folio_editor::PreviewMode::Preview);
+    app.window.app_menu = true;
+    app.window.controls = true;
+    shoot(&mut app, "bookmark-windows");
+    check_bookmark_group(&mut app);
+    app.window.app_menu = false;
+    app.window.controls = false;
+    shoot(&mut app, "bookmark-mac");
+    check_bookmark_group(&mut app);
+    app.select_theme(true);
+    shoot(&mut app, "bookmark-mac-dark");
+    assert_eq!(app.hits.tabs.len(), 3);
+    assert_eq!(app.layout.view_header.h, 0.0);
+    assert!(app.layout.sidebar_button.w > 0.0);
+    let first = app.hits.tabs[0].tab;
+    click(&mut app, (first.x + 14.0, first.y + 10.0));
+    paint(&mut app);
+    assert_eq!(app.editor.active, Some(0));
+    assert!(!app.tabs.bookmark.moving());
+    check_bookmark_group(&mut app);
+    let close = app.hits.tabs[0].close;
+    let at = (close.x + 8.0, close.y + 8.0);
+    for remaining in [2, 1] {
+        click(&mut app, at);
+        paint(&mut app);
+        assert_eq!(app.editor.tab_count(), remaining);
+        assert_eq!(app.hits.tabs[0].close, close);
+        assert!(app.tabs.view.right() < app.tabs.new_tab.x);
+    }
+}
+
+fn check_bookmark_group(app: &mut App) {
+    let plus = app.tabs.new_tab;
+    let list = app.tabs.list.unwrap();
+    let more = app.layout.doc_actions;
+    let last = app.hits.tabs.last().unwrap().tab;
+    assert!(
+        (12.0..=18.0).contains(&(plus.x - last.right())),
+        "{last:?} {plus:?}"
+    );
+    assert!(
+        (0.0..=6.0).contains(&(list.x - plus.right())),
+        "{plus:?} {list:?}"
+    );
+    assert!(
+        (0.0..=6.0).contains(&(more.x - list.right())),
+        "{list:?} {more:?}"
+    );
+    app.relayout();
+    assert_eq!(app.layout.doc_actions, more);
+    for (button, menu) in [(more, MenuButton::DocMore), (list, MenuButton::TabList)] {
+        let (x, y) = (button.x + 12.0, button.y + 12.0);
+        assert!(app.caption_controls().iter().any(|c| c.contains(x, y)));
+        click(app, (x, y));
+        assert_eq!(app.overlays.menu_button, Some(menu));
+        app.dismiss_popup();
+    }
+    if app.window.controls {
+        assert!(app.over_title_bar(more.right() + 40.0, 16.0));
+    }
+}

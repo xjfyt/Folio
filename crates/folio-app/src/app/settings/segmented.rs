@@ -207,6 +207,25 @@ impl App {
         }
     }
 
+    /// 快速点回原段时从当前位置折返，滑块的伸展幅度沿原动画反向过渡。
+    pub(super) fn slide_setting(&mut self, setting: Setting, from: usize, to: usize) {
+        if from == to {
+            return;
+        }
+        self.settings.segment_slide = self
+            .motion_clock(
+                folio_config::Motion::Highlight,
+                crate::app::animation::VIEW_SLIDE,
+            )
+            .map(|fresh| {
+                let clock = match self.settings.segment_slide {
+                    Some((s, old, running)) if s == setting && old == to => running.reversed(),
+                    _ => fresh,
+                };
+                (setting, from, clock)
+            });
+    }
+
     /// 切换分段控件 `setting` 到第 `index` 段，并播放滑块过渡动画。
     pub(in crate::app) fn set_segmented_choice(&mut self, setting: Setting, index: usize) {
         let prev = self.segmented_index(setting);
@@ -216,11 +235,7 @@ impl App {
             }
             return;
         }
-        if index != prev {
-            self.settings.segment_slide = self
-                .clock(crate::app::animation::VIEW_SLIDE)
-                .map(|clock| (setting, prev, clock));
-        }
+        self.slide_setting(setting, prev, index);
         match setting {
             Setting::ContentWidth => {
                 if let Some(&width) = folio_config::TextWidth::ALL.get(index) {

@@ -60,6 +60,11 @@ pub(in crate::view) fn draw_history_buttons(
     if front {
         app.hits.workspace_history = [back_rect, fwd_rect];
     }
+    let bookmark = app.bookmark_bar();
+    if bookmark {
+        let rail = Rect::new(start_x - 2.0, nav_y - 2.0, 54.0, BUTTON);
+        glass::control(app, frame, rail, BUTTON * 0.5, true, app.layout.window);
+    }
     for (forward, rect) in [(false, back_rect), (true, fwd_rect)] {
         if rect.w <= 0.0 {
             continue;
@@ -83,7 +88,11 @@ pub(in crate::view) fn draw_history_buttons(
             input,
             None,
             enabled.then_some(p.controls().ghost.hover),
-            RADIUS_ROW,
+            if bookmark {
+                BUTTON_SMALL * 0.5
+            } else {
+                RADIUS_ROW
+            },
             idle,
             move |frame, r, color, c| {
                 icons::nav_arrow(frame, center(r), forward, color, c);
@@ -179,6 +188,9 @@ pub(super) fn draw_nav_breadcrumbs(
 
 /// 顶栏绘制：每个窗格自己的标签栏、新建标签按钮及工具按钮，窗口最右端还有窗口按钮。
 pub(in crate::view) fn draw_top_bar(app: &mut App, frame: &mut Frame<'_>) {
+    if !app.bookmark_bar() {
+        app.tabs.bookmark = Default::default();
+    }
     if app.document_title_bar() {
         app.tabs.view = Rect::default();
         app.tabs.new_tab = Rect::default();
@@ -194,8 +206,10 @@ pub(in crate::view) fn draw_top_bar(app: &mut App, frame: &mut Frame<'_>) {
     let top_bar_inside_card = app.layout.card.w > 0.0
         && app.layout.top_bar.y >= app.layout.card.y
         && app.layout.top_bar.bottom() <= app.layout.card.bottom();
-    let translucent =
-        app.sidebar_vibrancy_active() && app.layout.card.w > 0.0 && !top_bar_inside_card;
+    let translucent = app.sidebar_vibrancy_active()
+        && ((app.layout.card.w > 0.0 && !top_bar_inside_card)
+            || (app.layout.bookmark_strip.w > 0.0
+                && app.layout.top_bar.y < app.layout.bookmark_strip.bottom()));
     let paint = |app: &mut App, frame: &mut Frame<'_>| {
         if app.focus_chrome_dimmed() {
             frame.with_opacity(0.18, |frame| draw(app, frame));
@@ -313,6 +327,8 @@ pub(in crate::view) fn draw_window_controls(app: &App, frame: &mut Frame<'_>) {
 struct TabLabel {
     /// 标签的宽度（逻辑像素）。
     width: f32,
+    /// 书签预留固定的关闭热区。极短文件名和锁宽时，将标题对齐到其余空间的中央。
+    title_shift: f32,
     /// 截短后的文件名。
     name: String,
     /// 截短后的上级目录名；仅在存在同名标签、且标签里放得下时有值。
@@ -322,6 +338,8 @@ struct TabLabel {
 /// 标签中除文本以外的部分的宽度（逻辑像素）：含文件图标（传统布局）与不带图标（写作布局）。
 const TAB_CHROME: f32 = 10.0 + icons::FILE_WIDTH + 7.0 + 6.0 + 16.0 + 6.0;
 const TAB_CHROME_COMPACT: f32 = 12.0 + 6.0 + 16.0 + 6.0;
+const BOOKMARK_PAD: f32 = 9.0;
+const BOOKMARK_CHROME: f32 = BOOKMARK_PAD + 4.0 + 16.0 + 6.0;
 
 /// 上级目录名最多占文本区宽度的比例，文件名优先显示。
 const TAB_FOLDER_SHARE: f32 = 0.4;
@@ -359,7 +377,8 @@ fn tab_labels(app: &App, frame: &mut Frame<'_>) -> Vec<TabLabel> {
     }
 
     let compact = app.writing_workspace();
-    let max_width = if app.bookmark_bar() {
+    let bookmark = app.bookmark_bar();
+    let max_width = if bookmark {
         // 一个长标题也要能完整露出关闭区。换行、侧栏和窗口缩放都会改变可见宽度。
         (app.layout.tabs.w - 2.0 * BUTTON - TAB_LIST_GAP - 6.0)
             .clamp(TAB_CHROME_COMPACT + 12.0, TAB_WIDTH_MAX)
@@ -374,11 +393,12 @@ fn tab_labels(app: &App, frame: &mut Frame<'_>) -> Vec<TabLabel> {
             let folder = (counts[name] > 1)
                 .then(|| tab_folder(docs, index))
                 .flatten();
-            let has_icon = !compact;
-            let chrome = if has_icon {
-                TAB_CHROME
-            } else {
+            let chrome = if bookmark {
+                BOOKMARK_CHROME
+            } else if compact {
                 TAB_CHROME_COMPACT
+            } else {
+                TAB_CHROME
             };
 
             let mut text = frame.measure(FontKind::Ui, app.fonts.ui, name);
@@ -388,15 +408,17 @@ fn tab_labels(app: &App, frame: &mut Frame<'_>) -> Vec<TabLabel> {
             let width = match app.tabs.width_lock {
                 Some((locked, width)) if locked == index => width,
                 _ => ((f64::from(chrome) + f64::from(text)).ceil() as f32)
-                    .clamp(TAB_WIDTH_MIN, TAB_WIDTH_MAX),
+                    .clamp(if bookmark { 64.0 } else { TAB_WIDTH_MIN }, TAB_WIDTH_MAX),
             }
             .min(max_width);
             let room = width - chrome;
+            let title_shift = ((room - text) * 0.5).max(0.0);
 
             let Some(folder) = folder else {
                 let shown = ellipsize(frame, name, app.fonts.ui, room).into_owned();
                 return TabLabel {
                     width,
+                    title_shift,
                     name: shown,
                     folder: None,
                 };
@@ -416,6 +438,7 @@ fn tab_labels(app: &App, frame: &mut Frame<'_>) -> Vec<TabLabel> {
                 .then(|| ellipsize(frame, &folder, app.fonts.ui_small, left).into_owned());
             TabLabel {
                 width,
+                title_shift,
                 name: shown,
                 folder,
             }
@@ -526,7 +549,7 @@ fn draw_tabs(app: &mut App, frame: &mut Frame<'_>) {
     let has_list = content + BUTTON > area.w || (bookmark && area.w >= 3.0 * BUTTON);
     // 放不下时最右端显示「⌄」，点击后列出全部标签，使滚出可见范围的标签也能直接切换；
     // 新建按钮位于其左侧。
-    let list = has_list.then(|| {
+    let mut list = has_list.then(|| {
         Rect::new(
             (area.right() - BUTTON).max(area.x),
             button_y,
@@ -534,7 +557,7 @@ fn draw_tabs(app: &mut App, frame: &mut Frame<'_>) {
             BUTTON,
         )
     });
-    let view = match list {
+    let mut view = match list {
         Some(list) => Rect::new(
             area.x,
             area.y,
@@ -562,13 +585,24 @@ fn draw_tabs(app: &mut App, frame: &mut Frame<'_>) {
     let new_x = if overflow {
         view.right() + 6.0
     } else {
-        area.x + content + trailing
+        area.x + content + trailing + if bookmark { 10.0 } else { 0.0 }
     };
     let new_tab = if new_limit - area.x >= BUTTON {
         Rect::new(new_x.min(new_limit - BUTTON), button_y, BUTTON, BUTTON)
     } else {
         Rect::default()
     };
+
+    // 短列表的工具组紧跟最后一个标签，剩下的空白整段用于拖窗。
+    // 溢出时沿用右端的固定位置，切换或横向滚动不影响按钮。
+    if bookmark
+        && !overflow
+        && new_tab.w > 0.0
+        && let Some(list) = &mut list
+    {
+        list.x = new_tab.right() + TAB_LIST_GAP;
+        view.w = (new_tab.x - area.x - 6.0).max(0.0);
+    }
 
     let tabs = &mut app.tabs;
     if bookmark && (tabs.view.w - view.w).abs() > 0.5 {
@@ -611,6 +645,9 @@ fn draw_tabs(app: &mut App, frame: &mut Frame<'_>) {
     // 绘制时滚动位置取整到物理像素：触控板滚动产生小数位移，文字按不同的亚像素位置光栅化时
     // 会逐帧变化，表现为闪烁和模糊。
     let scroll = (tabs.scroll * frame.scale()).round() / frame.scale();
+    if bookmark {
+        app.align_bookmark_actions();
+    }
     let max_scroll = app.tabs.max_scroll();
     let dragged = app.dragged_tab();
     // 每帧重新生成命中区域，并复用上一帧的 `hits` 内存。
@@ -673,7 +710,7 @@ fn draw_tabs(app: &mut App, frame: &mut Frame<'_>) {
             if ghost.active {
                 match style {
                     folio_config::TabStyle::Bookmark => {
-                        glass::control(app, frame, tab, 8.0, true, clip);
+                        glass::control(app, frame, tab, tab.h * 0.5, false, clip);
                     }
                     folio_config::TabStyle::Joined => {
                         let full = Rect::new(tab.x, tab.y, ghost.width, tab.h);
@@ -692,13 +729,24 @@ fn draw_tabs(app: &mut App, frame: &mut Frame<'_>) {
                 }
             }
             let icon = (tab.x + 10.0, icon_center_y(app, tab, app.fonts.ui));
-            let text_x = if app.writing_workspace() {
+            let text_x = if bookmark {
+                tab.x + BOOKMARK_PAD
+            } else if app.writing_workspace() {
                 tab.x + 12.0
             } else {
                 draw_file_icon(frame, app, icon, &ghost.icon, clip) + 7.0
             };
-            let color = strip.colors.resolve(ghost.active, false).foreground;
-            ui_text(frame, app, text_x, tab, &ghost.name, color, clip);
+            let color = if bookmark && ghost.active {
+                bookmark_ink(app)
+            } else {
+                strip.colors.resolve(ghost.active, false).foreground
+            };
+            let title = if bookmark {
+                app.note_display_name(&ghost.name)
+            } else {
+                &ghost.name
+            };
+            ui_text(frame, app, text_x, tab, title, color, clip);
         });
     }
 
@@ -721,8 +769,10 @@ fn draw_tabs(app: &mut App, frame: &mut Frame<'_>) {
 
         // 竖线跟随右侧标签绘制在其左边的间距正中，让位动画中随标签一起滑动。
         if index > 0 && plain(index) && plain(index - 1) {
+            // 两个静止书签不显示关闭按钮，短分隔线居于文件名之间。
+            let center_shift = if bookmark { 6.0 } else { 0.0 };
             let line = Rect::new(
-                left - TAB_GAP / 2.0 - 0.5,
+                left - TAB_GAP / 2.0 - 0.5 - center_shift,
                 top + (tab_h - TAB_DIVIDER) / 2.0,
                 1.0,
                 TAB_DIVIDER,
@@ -764,6 +814,34 @@ fn draw_tabs(app: &mut App, frame: &mut Frame<'_>) {
         );
     }
 
+    if bookmark {
+        if let Some((index, tab, _)) = active_draw {
+            // 短线对准标题，右侧的关闭按钮和未保存标记不计入居中范围。
+            let title = Rect::new(
+                tab.x + BOOKMARK_PAD,
+                tab.y,
+                (tab.w - BOOKMARK_CHROME).max(0.0),
+                tab.h,
+            );
+            let line = app.bookmark_line(index, title, view);
+            let line = line.intersect(view);
+            if line.w > 0.0 {
+                let ink = if app.reduce_transparency() {
+                    p.text
+                } else {
+                    p.accent
+                };
+                let ink = if app.panes.drawing_background {
+                    ink.alpha(0.48)
+                } else {
+                    ink
+                };
+                frame.rect_clipped(line, ink, 1.5, view);
+            }
+        } else {
+            app.tabs.bookmark = Default::default();
+        }
+    }
     if let Some((index, tab, g)) = active_draw {
         let label = &labels[index];
         if g < 1.0 {
@@ -785,7 +863,7 @@ fn draw_tabs(app: &mut App, frame: &mut Frame<'_>) {
         let tab = Rect::new(left, top, labels[index].width, tab_h);
         // 连体标签的底边与编辑区相接，拖动时阴影不能越过这条接缝。
         let (lift_radius, shadow_height) = match style {
-            folio_config::TabStyle::Bookmark => (8.0, area.h),
+            folio_config::TabStyle::Bookmark => (tab_h * 0.5, area.h),
             folio_config::TabStyle::Joined => (7.0, area.h),
             folio_config::TabStyle::Pill => (PILL_TAB_RADIUS, area.h + 10.0),
         };
@@ -821,6 +899,11 @@ fn draw_tabs(app: &mut App, frame: &mut Frame<'_>) {
         frame.with_opacity(rest, |frame| fade(frame, right, strip_bg, false));
     }
 
+    if bookmark && new_tab.w > 0.0 {
+        bookmark_tools(app, frame, new_tab, list);
+        app.hits.tabs = hits;
+        return;
+    }
     let basis = crate::ui::text_basis(app.fonts.ui, app.metrics.ui);
     draw_cpui_icon_button(
         frame,
@@ -856,6 +939,53 @@ fn draw_tabs(app: &mut App, frame: &mut Frame<'_>) {
         );
     }
     app.hits.tabs = hits;
+}
+
+/// 新建、标签列表和文稿菜单共享玻璃底座，实际热区仍由各自的矩形决定。
+fn bookmark_tools(app: &App, frame: &mut Frame<'_>, plus: Rect, list: Option<Rect>) {
+    let p = &app.palette;
+    let clip = app.layout.top_bar;
+    let more = app.layout.doc_actions;
+    let last = list.unwrap_or(plus);
+    let right = if more.w > 0.0 && (more.x - last.right()).abs() < 3.0 && more.y == last.y {
+        more.right()
+    } else {
+        last.right()
+    };
+    let capsule = Rect::new(plus.x, plus.y, right - plus.x, plus.h).inset(-1.5, -1.5);
+    glass::control(app, frame, capsule, capsule.h * 0.5, true, clip);
+    if list.is_some() {
+        let divider = Rect::new(plus.right() + 0.5, plus.y + 7.0, 1.0, plus.h - 14.0);
+        frame.rect_clipped(divider, p.chrome_border(), 0.5, clip);
+    }
+    for rect in [Some(plus), list].into_iter().flatten() {
+        let open = rect != plus && app.overlays.menu_button == Some(MenuButton::TabList);
+        let hovered = app.shell_hovered(rect, clip);
+        let press = app.glass_press(rect);
+        if open || hovered || press > 0.0 {
+            glass::control(app, frame, rect.inset(1.0, 1.0), 13.0, false, clip);
+        }
+        let ink = if open {
+            p.accent
+        } else if hovered {
+            p.text
+        } else {
+            p.chrome_icon()
+        };
+        let scale = 1.0 - 0.11 * press;
+        if rect == plus {
+            icons::plus(frame, center(rect), 11.5 * scale, ink, clip);
+        } else {
+            icons::chevron(
+                frame,
+                center(rect),
+                8.5 * scale,
+                icons::Direction::Down,
+                ink,
+                clip,
+            );
+        }
+    }
 }
 
 /// 绘制顶栏右端的终端面板开关按钮（`Layout::terminal_button`）：开启终端模块时显示，
@@ -1054,15 +1184,19 @@ fn draw_tab(
     if active {
         match style {
             folio_config::TabStyle::Bookmark => {
-                glass::control(app, frame, tab, 8.0, !behind, view);
-                let inset = 10.0_f32.min(tab.w * 0.25);
-                let line = Rect::new(tab.x + inset, view.bottom() - 4.0, tab.w - 2.0 * inset, 3.0);
-                let ink = if app.reduce_transparency() {
-                    p.text
-                } else {
-                    p.accent
-                };
-                frame.rect_clipped(line, if behind { ink.alpha(0.48) } else { ink }, 1.5, view);
+                // 平时仅保留文字与滑动短线。悬停及点按才显出透镜，松开后仍能完成高光反馈。
+                let press = app.glass_press(tab);
+                let lifted = app.dragged_tab().is_some_and(|(id, _)| id == doc.id);
+                if lifted || hovered || press > 0.0 {
+                    let strength = if lifted || app.reduce_transparency() {
+                        1.0
+                    } else {
+                        (0.32 + 0.68 * press).min(1.0)
+                    };
+                    frame.with_opacity(strength, |frame| {
+                        glass::control(app, frame, tab, tab.h * 0.5, true, view);
+                    });
+                }
             }
             folio_config::TabStyle::Joined => {
                 let border = if app.layout.card.w > 0.0 && app.layout.card_radius > 0.25 {
@@ -1082,7 +1216,7 @@ fn draw_tab(
             }
         }
     } else if style == folio_config::TabStyle::Bookmark && (marked || hovered) {
-        glass::control(app, frame, tab, 8.0, marked, view);
+        glass::control(app, frame, tab, tab.h * 0.5, marked, view);
     } else if marked {
         frame.rect_clipped(
             soft,
@@ -1097,7 +1231,9 @@ fn draw_tab(
     // 图标按 `tab_icon_name` 取；主页标签与写作工作区中的普通文档标签省略前置图标。
     let icon_name = tab_icon_name(doc);
     let icon = (tab.x + 10.0, icon_center_y(app, tab, app.fonts.ui));
-    let cx = if app.writing_workspace() {
+    let cx = if style == folio_config::TabStyle::Bookmark {
+        tab.x + BOOKMARK_PAD + label.title_shift
+    } else if app.writing_workspace() {
         tab.x + 12.0
     } else if doc.reading == Some(folio_editor::Reading::NewTab) {
         icons::with_emphasized(active, || {
@@ -1121,6 +1257,8 @@ fn draw_tab(
     let deleted = doc.is_deleted_on_disk();
     let color = if deleted {
         p.warning
+    } else if active && !behind && style == folio_config::TabStyle::Bookmark {
+        bookmark_ink(app)
     } else if active && joined && !behind {
         p.controls().ghost.normal.foreground
     } else {
@@ -1136,7 +1274,11 @@ fn draw_tab(
         let medium = folio_render::Faux {
             bold: false,
             italic: false,
-            weight: Some(500),
+            weight: Some(if style == folio_config::TabStyle::Bookmark {
+                580
+            } else {
+                500
+            }),
         };
         let base = ui_baseline(app, tab, app.fonts.ui);
         frame.text_faux(
@@ -1229,6 +1371,18 @@ fn draw_tab(
     }
 
     TabHit { index, tab, close }
+}
+
+/// 内置和自定义主题均保留正文的明暗对比。降低透明度时沿用原文字色。
+pub(in crate::view) fn bookmark_ink(app: &App) -> Color {
+    let p = &app.palette;
+    if app.reduce_transparency() {
+        p.text
+    } else {
+        p.accent
+            .mix(p.text, 0.72)
+            .readable(workspace_sidebar_bg(app), 4.5)
+    }
 }
 
 /// 胶囊样式中每个标签的高度（逻辑像素），在 `38 px` 卡片内顶栏中形成对称的 `6 px` 上下左右留白。

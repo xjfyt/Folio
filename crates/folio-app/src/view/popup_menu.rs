@@ -760,7 +760,14 @@ fn draw_level(
         } else {
             p.popup_ui.controls.primary.normal.background
         };
-        frame.rect_clipped(band, pill_bg, RADIUS_ROW, clip);
+        if app.reduce_transparency() {
+            frame.rect_clipped(band, pill_bg, RADIUS_ROW, clip);
+        } else {
+            let radius = (band.h * 0.34).min(10.0);
+            frame.rect_clipped(band, pill_bg, radius, clip);
+            // 滑动底片沿用菜单前景色和原命中范围，只在边缘引入反光。
+            glass::glint(frame, band, radius, true, clip);
+        }
     }
 
     let tree: Node<'_, PopupHit> = ui::vstack()

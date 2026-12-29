@@ -4,7 +4,7 @@ use folio_i18n::t;
 use folio_render::{FontKind, Frame, Rect, find_installed_family, installed_fonts};
 
 use super::super::*;
-use super::widgets;
+use super::{material, widgets};
 use crate::app::Focus;
 use crate::app::settings::{FontFilter, FontTab, missing_count};
 use crate::icons::Direction;
@@ -25,7 +25,7 @@ pub(super) fn draw(
         }
         let caret = draw_inputs(app, frame, sub);
         panel::bar(app, frame, sub);
-        widgets::card_surface(frame, &app.palette, sub.catalog_card, sub.body);
+        material::group(app, frame, sub.catalog_card, sub.body);
         if let Some(state) = app.settings.font_subpage() {
             frame.within(clip, |frame| {
                 draw_catalog_rows(app, frame, sub, state, clip)
@@ -122,7 +122,7 @@ fn draw_chain_section(app: &App, frame: &mut Frame<'_>, sub: &FontSubpageLayout,
         true,
         sub.body,
     );
-    widgets::card_surface(frame, p, clip, sub.body);
+    material::group(app, frame, clip, sub.body);
     let fonts = installed_fonts();
     let drag = app.font_chain_drag();
     for (i, (entry, layout)) in chain.iter().zip(&sub.chain_rows).enumerate() {

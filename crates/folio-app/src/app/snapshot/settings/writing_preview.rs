@@ -56,8 +56,16 @@ fn writing_preview_reveals_icons_for_the_group_without_making_rows_clickable() {
     app.cursor_left();
     shoot(&mut app, "writing-preview-idle");
     let idle = icon(&app, pair);
-    assert!(idle.iter().all(|pixel| *pixel == idle[0]));
-    assert_eq!(icon(&app, tab), idle);
+    let idle_tab = icon(&app, tab);
+    let idle_toolbar = icon(&app, Setting::SelectionToolbar);
+    // 分组玻璃沿纵向渐变，逐行核对 4×4 抖动后的横向底纹。各行的空白像素分别留作基准。
+    for sample in [&idle, &idle_tab, &idle_toolbar] {
+        let (lines, remaining) = sample.as_chunks::<{ (16.0 * SCALE) as usize }>();
+        assert!(remaining.is_empty());
+        for line in lines {
+            assert_eq!(&line[4..], &line[..line.len() - 4]);
+        }
+    }
     let (x, y) = description(pair);
     assert_eq!(app.settings_part_at(x, y), None);
     app.frame.dirty = false;
@@ -66,8 +74,8 @@ fn writing_preview_reveals_icons_for_the_group_without_making_rows_clickable() {
     shoot(&mut app, "writing-preview-group");
     assert_ne!(icon(&app, pair), idle);
     let muted = icon(&app, tab);
-    assert_ne!(muted, idle);
-    assert_eq!(icon(&app, Setting::SelectionToolbar), idle);
+    assert_ne!(muted, idle_tab);
+    assert_eq!(icon(&app, Setting::SelectionToolbar), idle_toolbar);
     assert!(app.settings.preview_hover.deadline.is_none());
     let y = layout.row(tab).unwrap().preview.unwrap().y + 12.0;
     app.on_mouse_move(x, y);
@@ -79,12 +87,12 @@ fn writing_preview_reveals_icons_for_the_group_without_making_rows_clickable() {
     app.cursor_left();
     assert!(app.frame.dirty);
     paint_once(&mut app);
-    assert_eq!(icon(&app, tab), idle);
+    assert_eq!(icon(&app, tab), idle_tab);
     click_part(&mut app, SettingsPart::Preview(tab));
     let (x, y) = settings_point(&app, SettingsPart::PreviewBody);
     app.on_mouse_move(x, y);
     paint_once(&mut app);
-    assert_ne!(icon(&app, tab), idle);
+    assert_ne!(icon(&app, tab), idle_tab);
 }
 
 #[test]

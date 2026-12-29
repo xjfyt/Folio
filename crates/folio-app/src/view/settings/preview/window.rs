@@ -1,7 +1,6 @@
 //! 在同一张文档上展开侧栏和标签，预览当前选择的标签样式。
 use super::*;
 use crate::icons::UiIcon;
-use crate::view::glass;
 use folio_config::{LayoutPreset, TabBarMode, TabStyle};
 
 pub(super) fn tabs(app: &App, frame: &mut Frame<'_>, area: Rect, m: &Moment) {
@@ -152,12 +151,24 @@ pub(super) fn window(
                 bar
             };
             let w = ((bar.w - 19.0) / 2.0).clamp(0.0, 106.0);
+            let stride = w + 5.0 + (1.0 - second) * 10.0;
+            if style == TabStyle::Bookmark {
+                let width = (w * 0.47).min(40.0) + 24.0 * second * (1.0 - second);
+                let x = bar.x + 7.0 + stride * second + (w - width) * 0.5;
+                let line = Rect::new(x, bar.bottom() - 3.5, width, 2.5);
+                let ink = if app.reduce_transparency() {
+                    p.text
+                } else {
+                    p.accent
+                };
+                frame.rect_clipped(line, ink, 1.25, bar);
+            }
             for (i, name) in [t!("settings-demo-tree-note"), t!("settings-demo-tree-map")]
                 .into_iter()
                 .enumerate()
             {
                 let active = i == usize::from(second >= 0.5);
-                let x = bar.x + 7.0 + i as f32 * (w + 5.0 + (1.0 - second) * 10.0);
+                let x = bar.x + 7.0 + i as f32 * stride;
                 let h = if style == TabStyle::Joined {
                     28.0
                 } else {
@@ -167,17 +178,7 @@ pub(super) fn window(
                 frame.with_opacity(if i == 0 { 1.0 } else { second }, |frame| {
                     if active {
                         match style {
-                            TabStyle::Bookmark => {
-                                glass::control(app, frame, tab, 8.0, true, bar);
-                                let width = (tab.w * 0.4).min(32.0);
-                                let line = Rect::new(
-                                    center(tab).0 - width / 2.0,
-                                    tab.bottom() - 1.0,
-                                    width,
-                                    2.0,
-                                );
-                                frame.rect_clipped(line, p.accent, 1.0, bar);
-                            }
+                            TabStyle::Bookmark => {}
                             TabStyle::Pill => frame.rounded(tab, p.editor_bg, 6.0),
                             TabStyle::Joined => {
                                 crate::view::workspace::top_bar::draw_connected_tab_fill(
@@ -191,7 +192,13 @@ pub(super) fn window(
                             }
                         }
                     }
-                    let ink = if active { p.text } else { p.text_muted };
+                    let ink = if !active {
+                        p.text_muted
+                    } else if style == TabStyle::Bookmark {
+                        crate::view::workspace::top_bar::bookmark_ink(app)
+                    } else {
+                        p.text
+                    };
                     let room = (tab.w - if active { 29.0 } else { 16.0 }).max(0.0);
                     let title = ellipsize(frame, name, app.fonts.ui_small, room);
                     label(

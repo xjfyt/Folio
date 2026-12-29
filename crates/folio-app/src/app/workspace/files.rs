@@ -156,6 +156,8 @@ pub struct TabBar {
     pub known: Option<HashSet<DocumentId>>,
     /// 刚打开、正在展开的标签。
     pub opening: Vec<(DocumentId, crate::app::animation::Clock)>,
+    /// 书签指示线随窗格保存，避免分屏切换焦点时跨栏飞行。
+    pub(crate) bookmark: crate::app::animation::bookmark::Glide,
     /// `⌘` 单击、`⇧` 单击选中的各个标签。
     ///
     /// 当前标签在其中、且不止一个时才算多选（见

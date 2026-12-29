@@ -183,6 +183,48 @@ fn action_button_repaints_label_and_fill_together_on_hover_and_press() {
 }
 
 #[test]
+fn glass_switch_pressure_changes_pixels_but_preserves_hits_and_disabled_appearance() {
+    use crate::widgets::{Disableable, Switch, Theme, UiCtx, Widget};
+
+    for theme in [Theme::default_light(), Theme::default_dark()] {
+        let mut renderer = Renderer::offscreen(52., 32., 1.5, theme.surface, None, None).unwrap();
+        let metrics = renderer.metrics(FontKind::Ui, 14.);
+        let basis = crate::TextBasis {
+            ui_size: 14.,
+            x_height: metrics.x_height,
+            cap_height: metrics.cap_height,
+        };
+        let area = Rect::new(8., 6., 34., 20.);
+        let mut draw = |pressure, disabled| {
+            renderer.invalidate();
+            renderer.draw(|frame| {
+                let ctx = UiCtx::new(&theme, basis, 14., 12.);
+                let toggle = Switch::new(true, ())
+                    .progress(0.65)
+                    .glass(pressure)
+                    .disabled(disabled)
+                    .build(ctx);
+                let hits = crate::render_with_input(
+                    frame,
+                    basis,
+                    area,
+                    toggle,
+                    crate::FrameInput::default(),
+                );
+                assert_eq!(hits.rect_of(&()), (!disabled).then_some(area));
+            });
+            let mut pixels = Vec::new();
+            renderer.image().unwrap().write_rgba(&mut pixels);
+            pixels
+        };
+        let resting = draw(0., false);
+        assert_ne!(resting, draw(1., false));
+        assert_eq!(resting, draw(0., false));
+        assert_eq!(draw(0., true), draw(1., true));
+    }
+}
+
+#[test]
 fn rendered_state_swatches_keep_contrast_on_all_builtin_editor_surfaces() {
     use folio_theme::{CONTROL_CONTRAST, ThemeOption, builtin_themes};
     let mut renderer = Renderer::offscreen(2.0, 16.0, 1.0, Color::hex(0), None, None).unwrap();

@@ -15,7 +15,7 @@ pub(super) fn draw(app: &mut App, frame: &mut Frame<'_>, body: Rect) -> Option<R
     let max_scroll = layout.max_scroll();
     let p = &app.palette;
     for group in &layout.groups {
-        widgets::card_surface(frame, p, *group, body);
+        material::group(app, frame, *group, body);
     }
     if app.settings.keyboard
         && app.focus == Focus::Settings

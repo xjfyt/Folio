@@ -90,7 +90,7 @@ pub(super) fn draw(
     let r = panel.rect;
     frame.shadow(r, 12., 16., 4., app.palette.shadow, None);
     frame.rect_clipped(r, app.palette.editor_bg, 12., clip);
-    widgets::card_surface(frame, &app.palette, r, clip);
+    material::group(app, frame, r, clip);
     let body = panel.viewport;
     let Some(state) = app.settings.font_subpage() else {
         return;
