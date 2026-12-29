@@ -87,6 +87,40 @@ fn check_japanese_install(app: &App, choice: LocaleChoice, active: Option<&str>,
 }
 
 #[test]
+fn catalog_credits_the_publisher_in_builtin_and_legacy_languages() {
+    use crate::app::CatalogView;
+    run(|app| {
+        let item = serde_json::json!({
+            "id":JA_ID,"name":"日本語","version":"0.2.2","minPlinth":"0.1.0-beta.1",
+            "repository":"DEEIX-AI/plinth-extensions","tag":"v1","asset":"ja.zip","official":true,
+            "sha256":"a".repeat(64),"categories":["languages"],"permissions":[],
+            "summary":{"en":"Japanese","zh":"日语"}
+        });
+        let parse = |item| {
+            folio_plugin::catalog::parse(
+                &serde_json::to_vec(&serde_json::json!({"schema":1,"extensions":[item]})).unwrap(),
+            )
+        };
+        let release = parse(item.clone()).unwrap().remove(0);
+        let mut forged = item;
+        forged["repository"] = "other/packages".into();
+        assert!(parse(forged).is_err());
+
+        for (language, label) in [(EN, "Catalog maintainer"), (ZH, "目录维护者")] {
+            app.set_settings_language(language);
+            let metadata = CatalogView::metadata(&release);
+            assert!(metadata.contains("DEEIX-AI"), "{metadata}");
+            assert!(metadata.contains(label), "{metadata}");
+        }
+        app.install_language(0);
+        assert_eq!(t!("settings-title"), "設定");
+        let metadata = CatalogView::metadata(&release);
+        assert!(metadata.contains("DEEIX-AI"), "{metadata}");
+        assert!(!metadata.contains("公式"), "{metadata}");
+    });
+}
+
+#[test]
 fn install_still_activates_after_an_unrelated_refresh() {
     run(|app| {
         let done = pending(app, 0);

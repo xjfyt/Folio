@@ -6,10 +6,10 @@ use semver::Version;
 use serde::Deserialize;
 use std::{collections::HashSet, path::Path};
 
-/// The only online index used by the desktop client.
+/// External index requested when the user browses or refreshes the catalog.
 pub const INDEX: &str =
     "https://raw.githubusercontent.com/DEEIX-AI/plinth-extensions/main/index.json";
-const OFFICIAL: &str = "DEEIX-AI/plinth-extensions";
+const CATALOG_REPOSITORY: &str = "DEEIX-AI/plinth-extensions";
 /// Bound network reads even if the server omits Content-Length.
 pub const INDEX_LIMIT: usize = 2 * 1024 * 1024;
 /// Compressed archive bound. Unpacked resources have separate limits.
@@ -37,7 +37,7 @@ pub struct Release {
     pub name: String,
     /// Incoming semantic version.
     pub version: String,
-    /// True only for packages in the upstream DEEIX-AI/plinth-extensions repository.
+    /// The catalog's wire flag for its own packages. It grants no Folio privileges.
     pub official: bool,
     /// Owner and repository, without URL scheme or host.
     pub repository: String,
@@ -121,7 +121,7 @@ impl Release {
         self.repository
             .split_once('/')
             .is_some_and(|(a, b)| segment(a) && segment(b))
-            && self.repository.eq_ignore_ascii_case(OFFICIAL) == self.official
+            && self.repository.eq_ignore_ascii_case(CATALOG_REPOSITORY) == self.official
             && self.id.starts_with("plinth.") == self.official
             && folio_config::plugin::valid_id(&self.id)
             && segment(&self.tag)

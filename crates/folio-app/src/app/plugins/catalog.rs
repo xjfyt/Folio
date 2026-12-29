@@ -54,17 +54,20 @@ impl CatalogView {
 
     pub(crate) fn metadata(r: &Release) -> String {
         let mut meta = r.version.clone();
+        // Show the repository owner before categories, even in a narrow list.
+        meta.push_str("  ·  ");
+        meta.push_str(r.repository.split('/').next().unwrap_or_default());
+        if !r.official {
+            meta.push_str(" · ");
+            meta.push_str(t!("catalog-community"));
+        } else if folio_i18n::external_locale().is_none() {
+            // Legacy language packs call the external publisher "Official".
+            meta.push_str(" · ");
+            meta.push_str(t!("catalog-official"));
+        }
         for category in Self::categories(r) {
             meta.push_str("  ·  ");
             meta.push_str(category.label());
-        }
-        meta.push_str("  ·  ");
-        if r.official {
-            meta.push_str(t!("catalog-official"));
-        } else {
-            meta.push_str(t!("catalog-community"));
-            meta.push_str(" · ");
-            meta.push_str(r.repository.split('/').next().unwrap_or_default());
         }
         meta
     }
