@@ -7,7 +7,7 @@ from pathlib import Path
 import re
 import zipfile
 
-ROOT = Path(__file__).resolve().parents[2] / "crates/plinth-app/language-packs"
+ROOT = Path(__file__).resolve().parents[2] / "crates/folio-app/language-packs"
 SOURCE = "DEEIX-AI/plinth-extensions"
 LOCALES = ("ja-JP", "ko-KR", "de-DE", "fr-FR")
 FILES = ("plugin.json", "ui/main.ftl")

@@ -60,13 +60,13 @@ struct FrameStats {
 }
 
 impl FrameStats {
-    /// 从 `plinth` 的标准输出解析帧耗时与分阶段 p95 字段。
+    /// 从 `folio` 的标准输出解析帧耗时与分阶段 p95 字段。
     fn parse(output: &str) -> Result<Self, String> {
         if field(output, "scroll_frames") != Some(300.0) {
             return Err("未采满 300 帧".into());
         }
-        let p50 = field(output, "p50_ms").ok_or("plinth 没有输出滚动耗时")?;
-        let p95 = field(output, "p95_ms").ok_or("plinth 没有输出滚动耗时")?;
+        let p50 = field(output, "p50_ms").ok_or("Folio 没有输出滚动耗时")?;
+        let p95 = field(output, "p95_ms").ok_or("Folio 没有输出滚动耗时")?;
         if p95 < p50 {
             return Err("帧耗时 P95 低于中位数".into());
         }
@@ -164,10 +164,26 @@ impl Drop for BenchLock {
 
 fn lock_bench(dir: &std::path::Path) -> Result<BenchLock, String> {
     std::fs::create_dir_all(dir).map_err(|e| e.to_string())?;
-    plinth_config::files::lock_file(&dir.join("bench.lock"), false)
+    folio_config::files::lock_file(&dir.join("bench.lock"), false)
         .map_err(|e| format!("无法打开或锁定基准目录 {e}"))?
         .map(BenchLock)
         .ok_or_else(|| "无法独占基准目录，请检查其他测量任务".to_owned())
+}
+
+// --binary 也可用于旧版基线。新版不能把同目录残留的旧辅助程序当作可用终端。
+fn has_terminal_helper(exe: &std::path::Path) -> bool {
+    let Some(name) = exe.file_stem() else {
+        return false;
+    };
+    let exists = |helper: &str| {
+        exe.with_file_name(format!("{helper}{}", std::env::consts::EXE_SUFFIX))
+            .is_file()
+    };
+    if name == "folio" {
+        return exists("folio-pty");
+    }
+    exists("Folio-pty")
+        || (name.eq_ignore_ascii_case(std::ffi::OsStr::new("plinth")) && exists("plinth-pty"))
 }
 
 /// 按写作体验分层执行基准，主记录保留全部指标，另存 P2 压力档案。
@@ -192,9 +208,9 @@ pub fn bench(options: BenchOptions) -> Result<bool, String> {
         return Err("--terminal 仅支持 macOS".into());
     }
     let (exe, commit) = if let Some(path) = options.binary {
-        let exe = plinth_config::files::canonicalize(&path)
+        let exe = folio_config::files::canonicalize(&path)
             .map_err(|e| format!("待测程序 {} {e}", path.display()))?;
-        if !exe.is_file() || (options.terminal && !exe.with_file_name("plinth-pty").is_file()) {
+        if !exe.is_file() || (options.terminal && !has_terminal_helper(&exe)) {
             return Err("检查待测程序和同目录的终端辅助程序".into());
         }
         println!("使用预先构建的程序 {}，请另存版本和哈希", exe.display());
@@ -204,7 +220,7 @@ pub fn bench(options: BenchOptions) -> Result<bool, String> {
         (
             root()
                 .join("target/release")
-                .join(format!("plinth{}", std::env::consts::EXE_SUFFIX)),
+                .join(format!("folio{}", std::env::consts::EXE_SUFFIX)),
             git_short_head(),
         )
     };
@@ -216,7 +232,7 @@ pub fn bench(options: BenchOptions) -> Result<bool, String> {
     let formula = dir.join("formula-2k.md");
     let stress = dir.join("stress-5m.md");
     let readme = root().join("README.md");
-    let showcase = root().join("crates/plinth-markdown/testdata/epidemic-modeling/index.md");
+    let showcase = root().join("crates/folio-markdown/testdata/epidemic-modeling/index.md");
     let large = dir.join("large.rs");
     let huge_rs = dir.join("huge.rs");
     let huge_txt = dir.join("huge.txt");
@@ -337,7 +353,7 @@ pub fn bench(options: BenchOptions) -> Result<bool, String> {
     ] {
         let vault = probe.notes(count).map_err(|e| e.to_string())?;
         let ms = median(5, || {
-            probe.timed(Some(&vault), "first-search:PlinthNeedle", "progress_ms")
+            probe.timed(Some(&vault), "first-search:FolioNeedle", "progress_ms")
         })?;
         add(Heavy, key, ms, "ms");
     }
@@ -464,7 +480,7 @@ fn epoch_ms() -> f64 {
         .map_or(0.0, |d| d.as_secs_f64() * 1000.0)
 }
 
-/// 返回从 plinth 的输出里取到的 `PLINTH <key>=<value>` 中的数值。
+/// 返回从 Folio 的输出里取到的 `PLINTH <key>=<value>` 中的数值。
 fn field(output: &str, key: &str) -> Option<f64> {
     let mut values = output
         .split_whitespace()
@@ -475,7 +491,7 @@ fn field(output: &str, key: &str) -> Option<f64> {
 
 /// 解析 `footprint` 的一行输出，把内存量换算为 MB。
 ///
-/// 输入形如 `plinth [123]: 64-bit    Footprint: 49 MB (16384 bytes per page)`。
+/// 输入形如 `folio [123]: 64-bit    Footprint: 49 MB (16384 bytes per page)`。
 fn parse_footprint(output: &str) -> Option<f64> {
     let rest = output.split("Footprint:").nth(1)?.trim_start();
     let mut parts = rest.split_whitespace();

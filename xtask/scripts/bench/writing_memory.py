@@ -1,4 +1,4 @@
-"""Sample a running Plinth writing session on macOS without accessing its documents."""
+"""Sample a running Folio writing session on macOS without accessing its documents."""
 
 import argparse
 import csv
@@ -15,8 +15,8 @@ def read(*command):
 
 def sample(pid):
     info = read("ps", "-p", pid, "-o", "lstart=,rss=,comm=").split(maxsplit=6)
-    if len(info) != 7 or Path(info[6]).name.lower() != "plinth":
-        raise SystemExit("Expected the PID of a running Plinth window.")
+    if len(info) != 7 or Path(info[6]).name.lower() not in {"folio", "plinth"}:
+        raise SystemExit("Expected the PID of a running Folio window.")
     text = read("footprint", "-p", pid)
     match = re.search(r"Footprint:\s*([0-9.]+)\s*(KB|MB|GB)\b", text)
     if not match:
@@ -44,7 +44,7 @@ def main():
         if identity is None:
             identity, initial = current, footprint
         if current != identity:
-            raise SystemExit("Plinth restarted during the session.")
+            raise SystemExit("Folio restarted during the session.")
         elapsed = time.monotonic() - start
         writer.writerow([round(elapsed, 2), footprint, round(rss, 2), footprint - initial])
         sys.stdout.flush()

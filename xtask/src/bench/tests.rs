@@ -3,9 +3,34 @@
 use super::*;
 
 #[test]
+fn terminal_bench_checks_the_selected_builds_helper() {
+    let dir = tempfile::tempdir().unwrap();
+    let path = |name: &str| {
+        dir.path()
+            .join(format!("{name}{}", std::env::consts::EXE_SUFFIX))
+    };
+    let program = path("folio");
+    let legacy = path("plinth");
+    assert!(!has_terminal_helper(&program));
+    std::fs::write(path("plinth-pty"), []).unwrap();
+    assert!(has_terminal_helper(&legacy));
+    assert!(!has_terminal_helper(&program));
+    std::fs::write(path("folio-pty"), []).unwrap();
+    assert!(has_terminal_helper(&program));
+    assert_eq!(
+        has_terminal_helper(&path("Folio")),
+        path("Folio-pty").is_file()
+    );
+    std::fs::remove_file(path("folio-pty")).unwrap();
+    std::fs::write(path("Folio-pty"), []).unwrap();
+    assert!(has_terminal_helper(&path("Folio")));
+    assert_eq!(has_terminal_helper(&program), path("folio-pty").is_file());
+}
+
+#[test]
 fn parses_footprint_units() {
     assert_eq!(
-        parse_footprint("plinth [1]: 64-bit    Footprint: 49 MB (16384 bytes per page)"),
+        parse_footprint("folio [1]: 64-bit    Footprint: 49 MB (16384 bytes per page)"),
         Some(49.0)
     );
     assert_eq!(
@@ -66,7 +91,7 @@ fn bench_history_round_trips_jsonl_and_flags_regressions() {
     let decoded = BenchRecord::from_json_line(&line).expect("JSONL 行应可无损解析");
     assert_eq!(decoded, baseline);
 
-    let dir = std::env::temp_dir().join(format!("plinth-bench-history-{}", std::process::id()));
+    let dir = std::env::temp_dir().join(format!("folio-bench-history-{}", std::process::id()));
     let path = dir.join("history.jsonl");
     let _ = std::fs::remove_file(&path);
     append_history(&path, &baseline).expect("应成功写入历史文件");

@@ -35,11 +35,11 @@ A native Rust editor with its own rendering engine, Git integration and terminal
 
 %install
 src=%{plinth_files}
-install -Dm755 "$src/plinth" %{buildroot}%{_bindir}/Folio
-install -Dm755 "$src/plinth-pty" %{buildroot}%{_bindir}/Folio-pty
+install -Dm755 "$src/folio" %{buildroot}%{_bindir}/Folio
+install -Dm755 "$src/folio-pty" %{buildroot}%{_bindir}/Folio-pty
 install -Dm644 "$src/plinth.desktop" "$src/plinth-url-handler.desktop" \
   -t %{buildroot}%{_datadir}/applications
-install -Dm644 "$src/plinth.png" %{buildroot}%{_datadir}/icons/hicolor/256x256/apps/Folio.png
+install -Dm644 "$src/folio.png" %{buildroot}%{_datadir}/icons/hicolor/256x256/apps/Folio.png
 sh "$src/install-templates.sh" "%{buildroot}%{_datadir}"
 install -Dm644 "$src/LICENSE" "$src/NOTICE" -t %{buildroot}%{_datadir}/licenses/plinth
 

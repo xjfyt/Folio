@@ -4,7 +4,7 @@ import AppKit
 import CryptoKit
 
 let folder = URL(fileURLWithPath: CommandLine.arguments[1])
-let source = "crates/plinth-app/src/font_library/"
+let source = "crates/folio-app/src/font_library/"
 let catalog = try String(contentsOfFile: source + "catalog.rs", encoding: .utf8)
 let entries = catalog.components(separatedBy: "    Package {").dropFirst()
 let w = 80, h = 48

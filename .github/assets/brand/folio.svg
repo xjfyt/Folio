@@ -1,0 +1,35 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="354" height="115" viewBox="0 0 354 115">
+  <title>Folio</title>
+  <style>
+    @media (prefers-color-scheme: dark) {
+      .name { fill: #FFFDF9 }
+    }
+  </style>
+  <!-- Xi, the original Plinth mark. See NOTICE for attribution. -->
+  <g transform="translate(-16 -11) scale(.137)">
+    <path fill="#14122E" d="M241 411 739 297Q777 366 778 510L729 629 257 666Z"/>
+    <path fill="#4C50FA" d="M175 485C159 387 234 324 370 305C524 283 591 177 724 227C826 265 871 427 726 418C524 396 436 550 256 545Q187 543 175 485Z"/>
+    <g transform="translate(593 482) rotate(-11) scale(1.13)">
+      <g transform="translate(-62 0) rotate(6)">
+        <ellipse rx="57" ry="85" fill="#FFFBEB"/>
+        <ellipse cx="16" cy="-8" rx="32" ry="54" fill="#170E20"/>
+        <circle cx="9" cy="-37" r="10" fill="#FFFDF8"/>
+      </g>
+      <g transform="translate(62 0) rotate(6)">
+        <ellipse rx="57" ry="85" fill="#FFFBEB"/>
+        <ellipse cx="16" cy="-8" rx="32" ry="54" fill="#170E20"/>
+        <circle cx="9" cy="-37" r="10" fill="#FFFDF8"/>
+      </g>
+    </g>
+    <path fill="#402AEF" d="M203 686Q166 551 310 562C567 590 662 424 793 465C882 493 872 638 777 708Q703 763 572 762C456 761 276 843 203 686Z"/>
+    <path fill="#FF7631" d="M285 251C227 242 224 162 284 158C330 156 374 224 350 244Q342 254 285 251Z"/>
+  </g>
+  <g class="name" fill="#181630">
+    <path d="M122 27Q122 18 131 18H168Q176 18 176 26Q176 34 168 34H140V48H154Q162 48 162 56Q162 64 154 64H140V87Q140 96 131 96Q122 96 122 87Z"/>
+    <path fill-rule="evenodd" d="M198 39C215 39 227 51 227 68S215 97 198 97S169 85 169 68S181 39 198 39ZM198 54C190 54 186 60 186 68S190 82 198 82S210 76 210 68S206 54 198 54Z"/>
+    <path d="M234 23Q234 14 242.5 14Q251 14 251 23V74Q251 80 255 80Q262 80 262 88Q262 96 254 96Q234 96 234 76Z"/>
+    <rect x="267" y="40" width="17" height="56" rx="8.5"/>
+    <path fill="#FF7631" d="M275 32C263 31 264 15 274 15C282 15 289 28 283 31Q281 32 275 32Z"/>
+    <path fill-rule="evenodd" d="M319 39C336 39 348 51 348 68S336 97 319 97S290 85 290 68S302 39 319 39ZM319 54C311 54 307 60 307 68S311 82 319 82S331 76 331 68S327 54 319 54Z"/>
+  </g>
+</svg>

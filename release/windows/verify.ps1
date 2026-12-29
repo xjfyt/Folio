@@ -9,9 +9,9 @@ $root = (Resolve-Path "$PSScriptRoot/../..").Path
 $version = (& node "$PSScriptRoot/../common/version.mjs").Trim()
 if ($LASTEXITCODE -ne 0) { throw 'cannot read the VERSION file' }
 $bundle = "$root/target/$Target/release/bundle"
-$work = Join-Path $env:RUNNER_TEMP 'plinth-installer-verification'
+$work = Join-Path $env:RUNNER_TEMP 'folio-installer-verification'
 New-Item -ItemType Directory -Force $work | Out-Null
-$update = "$root/crates/plinth-app/src/updates/installer/update.ps1"
+$update = "$root/crates/folio-app/src/updates/installer/update.ps1"
 # The NSIS installer changes the user's Path and the MSI changes the machine's.
 function Get-CommandPath([string]$Kind) {
     $scope = if ($Kind -eq 'nsis') { 'User' } else { 'Machine' }
@@ -108,7 +108,7 @@ function Assert-StartMenuShortcut {
 }
 $explorer = New-Object -ComObject Shell.Application
 # File associations and the file manager take the icon from the executable itself.
-$shell = Add-Type -Name Shell -Namespace PlinthVerify -PassThru -MemberDefinition '[DllImport("shell32.dll", CharSet = CharSet.Unicode)] public static extern uint ExtractIconEx(string file, int index, IntPtr large, IntPtr small, uint count);'
+$shell = Add-Type -Name Shell -Namespace FolioVerify -PassThru -MemberDefinition '[DllImport("shell32.dll", CharSet = CharSet.Unicode)] public static extern uint ExtractIconEx(string file, int index, IntPtr large, IntPtr small, uint count);'
 if ($shell::ExtractIconEx("$bundle/stage/Folio.exe", -1, [IntPtr]::Zero, [IntPtr]::Zero, 0) -lt 1) { throw 'Folio.exe has no embedded icon' }
 # The taskbar can fall back to the executable's version resource instead of the window title.
 $info = (Get-Item -LiteralPath "$bundle/stage/Folio.exe").VersionInfo
@@ -209,7 +209,7 @@ foreach ($kind in @('nsis', 'msi')) {
         foreach ($type in @('bat', 'cmd')) {
             if (Test-Path -LiteralPath "$classes\plinth.$type") { throw "${kind}: $type must not be registered" }
         }
-        # Listing plinth under the types is the user's choice. Once chosen it survives a later silent
+        # Listing Folio under the types is the user's choice. Once chosen it survives a later silent
         # installation, which is how updates run; /FILETYPES=0 turns it off again.
         if ($kind -eq 'nsis') {
             $listed = { $null -ne (Get-ItemProperty -LiteralPath "$classes\.json\OpenWithProgids" -ErrorAction SilentlyContinue).'plinth.JSON' }

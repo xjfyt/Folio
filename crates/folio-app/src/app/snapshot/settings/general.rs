@@ -1,0 +1,408 @@
+//! 「通用」设置页的外部文件路由测试。
+
+use folio_config::ExternalFileOpen;
+use folio_i18n::t;
+
+use super::*;
+use crate::folio::{ExternalOpenPlan, Folio};
+
+#[test]
+fn about_shows_build_and_product_links_and_keeps_diagnostics_searchable() {
+    for dark in [false, true] {
+        let mut app = blank_app(dark);
+        app.panels.sidebar.legacy_chrome = false;
+        app.settings.standalone = true;
+        app.frame
+            .renderer
+            .as_mut()
+            .unwrap()
+            .resize_offscreen(800.0, 618.0, SCALE);
+        app.relayout();
+        app.open_settings_page(Some(SettingsPage::About));
+        let layout = app.settings_layout();
+        assert_eq!(
+            layout
+                .rows
+                .iter()
+                .map(|row| row.setting)
+                .collect::<Vec<_>>(),
+            [
+                Setting::Version,
+                Setting::ReleaseNotes,
+                Setting::Website,
+                Setting::Documentation,
+            ]
+        );
+        assert_eq!(layout.max_scroll(), 0.0);
+        assert_eq!(Setting::CopyDiagnostics.page(), Some(SettingsPage::General));
+        assert!(Setting::found("诊断", app.settings_modules()).contains(&Setting::CopyDiagnostics));
+        assert!(
+            Setting::found("外观 动效", app.settings_modules()).contains(&Setting::UiAnimations)
+        );
+        assert_eq!(
+            crate::layout::about_link(Setting::Website).as_deref(),
+            Some("https://github.com/xjfyt/Folio")
+        );
+        assert_eq!(
+            crate::layout::about_link(Setting::Documentation).as_deref(),
+            Some("https://github.com/xjfyt/Folio/blob/HEAD/docs/zh-CN/README.md")
+        );
+        shoot(&mut app, if dark { "about-dark" } else { "about-light" });
+        if !dark {
+            for (page, name) in [
+                (SettingsPage::Interface, "interface"),
+                (SettingsPage::Workspaces, "workspaces"),
+                (SettingsPage::Files, "files"),
+                (SettingsPage::General, "general"),
+                (SettingsPage::Appearance, "type"),
+            ] {
+                app.settings_show_page(page);
+                shoot(&mut app, name);
+            }
+        }
+    }
+}
+
+#[test]
+fn external_file_open_choice_and_plan_route_correctly() {
+    let dir = search_folder("settings-external-open");
+    let ws = dir.join("ws");
+    let other_ws = dir.join("other-ws");
+    let outside = dir.join("outside");
+    std::fs::create_dir_all(&ws).unwrap();
+    std::fs::create_dir_all(&other_ws).unwrap();
+    std::fs::create_dir_all(&outside).unwrap();
+
+    let inside_note = ws.join("inside.md");
+    let outside_note = outside.join("note.md");
+    let recorded_note = other_ws.join("recorded.md");
+    std::fs::write(&inside_note, "# Inside\n").unwrap();
+    std::fs::write(&outside_note, "# Outside\n").unwrap();
+    std::fs::write(&recorded_note, "# Recorded\n").unwrap();
+
+    let ws_canon = folio_config::files::canonicalize(&ws).unwrap();
+    let other_canon = folio_config::files::canonicalize(&other_ws).unwrap();
+    let outside_canon = folio_config::files::canonicalize(&outside_note).unwrap();
+    let recorded_canon = folio_config::files::canonicalize(&recorded_note).unwrap();
+
+    // 1. UI 下拉选项切换与默认值。
+    let mut app = app_with(&inside_note, false);
+    app.open_settings();
+    app.settings_show_page(SettingsPage::General);
+    paint(&mut app);
+
+    assert_eq!(
+        app.settings_popup_label(Setting::ExternalFileOpen),
+        t!("settings-external-file-open-new-tab")
+    );
+    click_part(&mut app, SettingsPart::Action(Setting::ExternalFileOpen));
+    assert_eq!(
+        app.overlays.context_menu.as_ref().map(|m| &m.target),
+        Some(&MenuTarget::ExternalFileOpen)
+    );
+    assert!(app.menu_checked(MenuCommand::ExternalFileOpen(1)));
+
+    app.run_menu_command(MenuCommand::ExternalFileOpen(2));
+    assert_eq!(
+        app.config.external_file_open,
+        Some(ExternalFileOpen::NewWindow)
+    );
+    assert_eq!(
+        app.settings_popup_label(Setting::ExternalFileOpen),
+        t!("settings-external-file-open-new-window")
+    );
+
+    // 已经打开的文件重用原文稿，其他文件遵循默认打开方式。
+    let target = |path: &Path| crate::cli::Target {
+        path: path.to_path_buf(),
+        line: None,
+        col: None,
+    };
+
+    let mut folio = Folio::new(None, None);
+    let mut ws_app = app_with(&inside_note, false);
+    ws_app.state.register_notebook(&other_canon);
+    let ws_key = folio.add_detached(ws_app);
+    folio.set_active(ws_key);
+    folio.settle_for_test();
+
+    // 默认在普通窗口中继续打开文稿，同一文稿复用已有标签。
+    assert_eq!(
+        folio.external_open_plan_for_test(&[target(&ws_canon.join("inside.md"))]),
+        ExternalOpenPlan::ExistingWindow(ws_key)
+    );
+    assert_eq!(
+        folio.external_open_plan_for_test(&[target(&outside_canon)]),
+        ExternalOpenPlan::ExistingWindow(ws_key)
+    );
+    folio.app(ws_key).config.external_file_open = Some(ExternalFileOpen::Standalone);
+    assert_eq!(
+        folio.external_open_plan_for_test(&[target(&recorded_canon)]),
+        ExternalOpenPlan::Standalone
+    );
+
+    // NewTab：外部文件优先进当前常规编辑窗口的新标签；若当前全是独立窗口则新建常规窗口。
+    folio.app(ws_key).config.external_file_open = Some(ExternalFileOpen::NewTab);
+    folio.settle_for_test();
+    assert_eq!(
+        folio.external_open_plan_for_test(&[target(&outside_canon)]),
+        ExternalOpenPlan::ExistingWindow(ws_key)
+    );
+
+    let mut solo_only = Folio::new(None, None);
+    let mut solo_app = blank_app(false);
+    solo_app.init_standalone_doc();
+    solo_app.config.external_file_open = Some(ExternalFileOpen::NewTab);
+    let solo_key = solo_only.add_detached(solo_app);
+    solo_only.set_active(solo_key);
+    solo_only.settle_for_test();
+    assert_eq!(
+        solo_only.external_open_plan_for_test(&[target(&outside_canon)]),
+        ExternalOpenPlan::NewWindow
+    );
+
+    // NewWindow：忽略旧版目录记录。
+    folio.app(ws_key).config.external_file_open = Some(ExternalFileOpen::NewWindow);
+    folio.settle_for_test();
+    assert_eq!(
+        folio.external_open_plan_for_test(&[target(&outside_canon)]),
+        ExternalOpenPlan::NewWindow
+    );
+    assert_eq!(
+        folio.external_open_plan_for_test(&[target(&recorded_canon)]),
+        ExternalOpenPlan::NewWindow
+    );
+
+    let _ = std::fs::remove_dir_all(&dir);
+}
+
+fn click_settings_restart(folio: &mut Folio, main: crate::folio::WindowKey) {
+    use crate::folio::UpdateState;
+    let settings = folio.settings_for_test(main, SettingsPage::General);
+    let side = crate::theme::SETTINGS_W;
+    settings.frame.renderer = Some(Renderer::offscreen_with_glyphs(
+        side,
+        side,
+        SCALE,
+        settings.palette.frame_bg,
+        shared_default_glyphs(),
+    ));
+    settings.measure_fonts();
+    let version = "9.9.9".to_owned();
+    *settings.link.shared.update_state.borrow_mut() = UpdateState::Downloading(version.clone(), 90);
+    paint(settings);
+    settings.settings_scroll_setting_into_view(Setting::Updates);
+    let action = SettingsPart::Action(Setting::Updates);
+    let (x, y) = settings_point(settings, action);
+    assert_eq!(settings.settings_part_at(x, y), None);
+    assert!(
+        !settings
+            .settings_button_spec(Setting::Updates)
+            .unwrap()
+            .enabled
+    );
+    *settings.link.shared.update_state.borrow_mut() = UpdateState::Ready(version);
+    paint(settings);
+    let button = settings.settings_button_spec(Setting::Updates).unwrap();
+    assert!(button.enabled);
+    assert_eq!(button.label, t!("workspace-status-update-restart"));
+    let (x, y) = settings_point(settings, action);
+    assert_eq!(
+        settings.settings_part_at(x, y),
+        Some(action),
+        "{x}, {y} {:?}",
+        settings.settings_layout().body
+    );
+    click(settings, (x, y));
+    assert!(settings.link.shared.restart_after_update.get());
+}
+
+#[test]
+fn settings_restart_exits_the_document_windows() {
+    let mut folio = Folio::new(None, None);
+    let main = folio.add_detached(blank_app(false));
+    let other = folio.add_detached(blank_app(false));
+    click_settings_restart(&mut folio, main);
+    assert!(folio.settle_for_test().1);
+    assert!(folio.app(main).closing.quit_requested);
+    assert!(folio.app(other).closing.quit_requested);
+    assert!(folio.restart_after_update());
+}
+
+#[test]
+fn cancelling_settings_restart_does_not_relaunch_on_a_later_quit() {
+    let mut folio = Folio::new(None, None);
+    let main = folio.add_detached(blank_app(false));
+    let editor = folio.app(main);
+    editor.config.hot_exit = Some(false);
+    editor.new_file();
+    editor.run(Command::Insert("unsaved".into()));
+    click_settings_restart(&mut folio, main);
+    assert!(!folio.settle_for_test().1);
+    assert!(folio.app(main).quit_pending());
+    assert!(!folio.restart_after_update());
+    folio.app(main).answer_save_prompt(SaveChoice::Cancel);
+    assert!(!folio.settle_for_test().1);
+    assert!(folio.app(main).editor.active().unwrap().is_dirty());
+
+    folio.app(main).request_quit();
+    folio.app(main).answer_save_prompt(SaveChoice::Discard);
+    assert!(folio.settle_for_test().1);
+    assert!(!folio.restart_after_update());
+}
+
+#[test]
+fn developer_mode_switch_is_searchable_and_updates_the_editor() {
+    let dir = sample_folder("developer-mode-toggle");
+    let path = dir.join("config.json");
+    let mut folio = Folio::new(None, None);
+    let main = folio.add_detached(app_with(&dir.join("short.rs"), false));
+    let editor = folio.app(main);
+    editor.store.config_path = Some(path.clone());
+    editor.redraw();
+    assert!(editor.frame.monitor.is_none());
+    let settings = folio.settings_for_test(main, SettingsPage::General);
+    let key = settings.link.key.unwrap();
+    let side = crate::theme::SETTINGS_W;
+    settings.frame.renderer = Some(Renderer::offscreen_with_glyphs(
+        side,
+        side,
+        SCALE,
+        settings.palette.frame_bg,
+        shared_default_glyphs(),
+    ));
+    settings.measure_fonts();
+    let item = Setting::DeveloperMode;
+    assert!(Setting::found("FPS", settings.settings_modules()).contains(&item));
+    assert!(!settings.switch_on(item));
+    for enabled in [true, false] {
+        let settings = folio.app(key);
+        settings.settings_scroll_setting_into_view(item);
+        paint(settings);
+        click_part(settings, SettingsPart::Switch(item));
+        assert_eq!(settings.switch_on(item), enabled);
+        assert!(settings.performance_bounds().is_none());
+        folio.settle_for_test();
+        let editor = folio.app(main);
+        editor.redraw();
+        assert_eq!(editor.frame.monitor.is_some(), enabled);
+        assert_eq!(Config::load_from(&path).0.ui_developer_mode, Some(enabled));
+        if enabled {
+            shoot(editor, "developer-mode-editor");
+            shoot(folio.app(key), "developer-mode-settings");
+        }
+    }
+}
+
+#[test]
+fn export_preset_navigation_stays_in_the_detail_page_and_returns_to_its_button() {
+    let mut app = blank_app(false);
+    app.open_settings_page(Some(SettingsPage::ImportExport));
+    app.settings_scroll_by(-24.);
+    let scroll = app.settings.scroll;
+    for key in [NamedKey::Tab, NamedKey::ArrowDown] {
+        click_part(
+            &mut app,
+            SettingsPart::Action(Setting::ExportPresetsManager),
+        );
+        assert_eq!(app.settings.selected, Setting::ExportSubpagePreset);
+        press(&mut app, key);
+        assert_eq!(app.settings.selected, Setting::ExportSubpageName);
+        for _ in 0..15 {
+            press(&mut app, key);
+            assert_ne!(app.settings.selected, Setting::ExportSubpageDelete);
+            assert!(app.settings_layout().row(app.settings.selected).is_some());
+        }
+        assert_eq!(
+            app.settings.selected,
+            Setting::ExportSubpageMarkdownWikilinks
+        );
+        press(&mut app, NamedKey::Escape);
+        assert_eq!(app.settings.selected, Setting::ExportPresetsManager);
+        assert_eq!(app.settings.scroll, scroll);
+    }
+}
+
+#[test]
+fn automatic_updates_are_hidden_only_when_updates_are_unsupported() {
+    use crate::folio::UpdateState;
+    let mut app = blank_app(false);
+    app.open_settings();
+    for (state, available) in [
+        (UpdateState::Off, false),
+        (UpdateState::Checking, true),
+        (UpdateState::Idle, true),
+    ] {
+        *app.link.shared.update_state.borrow_mut() = state;
+        let layout = app.settings_layout();
+        assert!(layout.row(Setting::Updates).is_some());
+        assert_eq!(layout.row(Setting::CheckUpdates).is_some(), available);
+        assert_eq!(
+            Setting::found(Setting::CheckUpdates.label(), app.settings_modules())
+                .contains(&Setting::CheckUpdates),
+            available
+        );
+    }
+}
+
+#[test]
+fn compact_settings_reserve_medium_titles_and_stack_wide_segments_with_their_hits() {
+    let mut app = blank_app(false);
+    app.settings.standalone = true;
+    app.frame
+        .renderer
+        .as_mut()
+        .unwrap()
+        .resize_offscreen(620., 410., SCALE);
+    app.relayout();
+    app.open_settings_page(Some(SettingsPage::Markdown));
+    let setting = Setting::MarkdownFrontMatterView;
+    let layout = app.settings_layout();
+    app.settings.scroll = (layout.row(setting).unwrap().row.y - layout.body.y - 80.).max(0.);
+    // 模拟翻译后更宽的中等字重标题，不更改其他测试线程使用的全局语言。
+    let layout = app.settings_layout_with(&mut |style, size, text| {
+        if text == setting.label() && style.weight == Some(500) {
+            250.
+        } else {
+            app.frame.renderer.as_ref().unwrap().measure_faux(
+                folio_render::FontKind::Ui,
+                style,
+                size,
+                text,
+            )
+        }
+    });
+    let row = layout.row(setting).unwrap();
+    assert!(row.preview.unwrap().x >= row.text.x + 250.);
+    assert!(row.control.y >= row.text.bottom());
+    assert!(row.control.bottom() <= row.row.bottom());
+    let (_, segments) = layout.segments.iter().find(|(s, _)| *s == setting).unwrap();
+    for (index, rect) in segments.iter().enumerate() {
+        assert_eq!(
+            layout.part_at(rect.x + rect.w / 2., rect.y + rect.h / 2.),
+            Some(SettingsPart::Segment(setting, index))
+        );
+    }
+}
+
+#[test]
+fn deleting_a_preset_leaves_the_next_tab_at_pdf_settings() {
+    let mut app = blank_app(false);
+    app.open_settings_page(Some(SettingsPage::ImportExport));
+    app.open_export_subpage();
+    for _ in 0..3 {
+        press(&mut app, NamedKey::Tab);
+    }
+    assert_eq!(app.settings.selected, Setting::ExportSubpageDuplicate);
+    press(&mut app, NamedKey::Enter);
+    press(&mut app, NamedKey::Tab);
+    assert_eq!(app.settings.selected, Setting::ExportSubpageDelete);
+    press(&mut app, NamedKey::Enter);
+    assert!(!app.export_subpage_can_delete());
+    assert_eq!(app.settings.selected, Setting::ExportSubpageDuplicate);
+    press(&mut app, NamedKey::Tab);
+    assert_eq!(app.settings.selected, Setting::ExportSubpagePdfPageSize);
+    app.pointer.modifiers = winit::keyboard::ModifiersState::SHIFT;
+    press(&mut app, NamedKey::Tab);
+    assert_eq!(app.settings.selected, Setting::ExportSubpageDuplicate);
+}

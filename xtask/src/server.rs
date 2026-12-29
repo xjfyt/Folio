@@ -1,6 +1,6 @@
-//! 构建远端服务进程（`plinth-server`）。
+//! 构建远端服务进程（`folio-server`）。
 //!
-//! 服务程序写入 `target/remote-server`，供 `plinth_editor::ssh::Client::from_dir` 读取并按需上传。
+//! 服务程序写入 `target/remote-server`，供 `folio_editor::ssh::Client::from_dir` 读取并按需上传。
 //!
 //! Linux 的目标静态链接 musl，不依赖远端的系统库；没有 C 代码，用 Rust 自带的链接器即可在任何
 //! 系统上构建。macOS 的两个目标要 Apple 的 SDK 才能链接，只能在 macOS 上构建；Windows 的两个
@@ -17,12 +17,12 @@ use crate::{root, run};
 /// 主机上是 `Windows-` 加上架构（`x86_64`、`aarch64`），与 `uname` 无关。文件名不带 `.exe`：
 /// 上传到 Windows 主机时才加上。
 pub const PROGRAMS: [(&str, &str); 6] = [
-    ("x86_64-unknown-linux-musl", "plinth-server-Linux-x86_64"),
-    ("aarch64-unknown-linux-musl", "plinth-server-Linux-aarch64"),
-    ("aarch64-apple-darwin", "plinth-server-Darwin-arm64"),
-    ("x86_64-apple-darwin", "plinth-server-Darwin-x86_64"),
-    ("x86_64-pc-windows-msvc", "plinth-server-Windows-x86_64"),
-    ("aarch64-pc-windows-msvc", "plinth-server-Windows-aarch64"),
+    ("x86_64-unknown-linux-musl", "folio-server-Linux-x86_64"),
+    ("aarch64-unknown-linux-musl", "folio-server-Linux-aarch64"),
+    ("aarch64-apple-darwin", "folio-server-Darwin-arm64"),
+    ("x86_64-apple-darwin", "folio-server-Darwin-x86_64"),
+    ("x86_64-pc-windows-msvc", "folio-server-Windows-x86_64"),
+    ("aarch64-pc-windows-msvc", "folio-server-Windows-aarch64"),
 ];
 
 /// 构建好的程序所在的目录。
@@ -90,7 +90,7 @@ pub fn build(only: &[String]) -> Result<PathBuf, String> {
         run(Command::new("rustup").args(["target", "add", target]))?;
         let mut command = Command::new(env!("CARGO"));
         command
-            .args(["build", "--release", "--locked", "-p", "plinth-server"])
+            .args(["build", "--release", "--locked", "-p", "folio-server"])
             .args(["--target", target, "--target-dir"])
             .arg(root().join("target"))
             .current_dir(root());
@@ -99,8 +99,8 @@ pub fn build(only: &[String]) -> Result<PathBuf, String> {
         }
         run(&mut command)?;
         let file = match needs_windows(target) {
-            true => "plinth-server.exe",
-            false => "plinth-server",
+            true => "folio-server.exe",
+            false => "folio-server",
         };
         let program = root()
             .join("target")

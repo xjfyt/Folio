@@ -1,0 +1,933 @@
+//! 写作工作区双模状态栏绘制（底部通栏 `Bar` / 右下角悬浮栏 `Floating`）与窄窗优先级降级。
+
+use std::borrow::Cow;
+
+use folio_config::StatusBarMode;
+use folio_i18n::t;
+use folio_render::{Color, FontKind, Frame, Rect};
+
+use super::*;
+use crate::app::StatusItem;
+use crate::icons::UiIcon;
+
+const FLOAT_MARGIN_X: f32 = 16.0;
+const FLOAT_MARGIN_B: f32 = 12.0;
+const BAR_PAD_X: f32 = 12.0;
+const STATUS_REACH: f32 = 32.0;
+const CHIP_PAD_X: f32 = 4.0;
+const STATUS_ITEM_ICON_W: f32 = 13.5;
+
+#[derive(Clone)]
+struct WritingItem {
+    icon: Option<StatusIcon>,
+    text: String,
+    item: Option<StatusItem>,
+    priority: u8,
+    accent: bool,
+    error: bool,
+    width: f32,
+}
+
+#[derive(Clone, Copy)]
+enum StatusIcon {
+    Icon(UiIcon),
+    Sidebar,
+    Source,
+    Spell,
+    WordSelector,
+    Check,
+    Lock,
+    Dot,
+}
+
+fn measure_item(frame: &mut Frame<'_>, size: f32, icon: Option<StatusIcon>, text: &str) -> f32 {
+    let icon_w = match icon {
+        Some(StatusIcon::Sidebar | StatusIcon::Source | StatusIcon::Spell) => 18.0,
+        Some(StatusIcon::WordSelector) => 16.0,
+        Some(_) if text.is_empty() => 11.0,
+        Some(_) => STATUS_ITEM_ICON_W,
+        None => 0.0,
+    };
+    let text_w = if text.is_empty() {
+        0.0
+    } else {
+        frame.measure(FontKind::Ui, size, text)
+    };
+    (icon_w + text_w).max(12.0)
+}
+
+fn format_position_filtered(doc: &folio_editor::Document, show_selection: bool) -> String {
+    let (line, col) = doc.text().pos_to_line_col(doc.selection.head);
+    if !show_selection {
+        return format!("{}:{}", line + 1, col + 1);
+    }
+    let selected = doc.selection.to() - doc.selection.from();
+    let extra = doc.extra_selections();
+    if extra.is_empty() {
+        match selected {
+            0 => format!("{}:{}", line + 1, col + 1),
+            n => t!(
+                "workspace-status-position-selected",
+                position = format!("{}:{}", line + 1, col + 1),
+                count = n
+            ),
+        }
+    } else {
+        let count = extra.len() + 1;
+        match selected + doc.extra_selected_chars() {
+            0 => t!("workspace-status-selections", count = count),
+            n => t!(
+                "workspace-status-selections-chars",
+                count = count,
+                chars = n
+            ),
+        }
+    }
+}
+
+fn collect_writing_groups(
+    app: &mut App,
+    frame: &mut Frame<'_>,
+    size: f32,
+) -> (Vec<WritingItem>, Vec<WritingItem>) {
+    let show_dates = app.status_bar_show_created() || app.status_bar_show_modified();
+    let active_path = app
+        .editor
+        .active()
+        .filter(|d| !d.is_pending() && (show_dates || app.status_bar_show_backlinks()))
+        .and_then(|d| d.path.as_deref())
+        .map(std::path::Path::to_path_buf);
+    // 旧版明确选过的常驻信息仍然生效。默认路径不查询日期或建立反向链接索引。
+    let (created_date, modified_date) = if show_dates {
+        app.active_file_dates(active_path.as_deref())
+    } else {
+        (None, None)
+    };
+    if app.status_bar_show_backlinks()
+        && active_path
+            .as_deref()
+            .is_some_and(folio_preview::markdown::is_markdown)
+        && app.editor.root().is_some()
+    {
+        app.ensure_note_links();
+    }
+
+    let heading_summary = app
+        .status_bar_show_position()
+        .then(|| app.active_heading_summary())
+        .flatten();
+    let spell_issues = if app.status_bar_show_spell_check() {
+        app.active_spell_issue_count()
+    } else {
+        0
+    };
+    let active_doc = app.editor.active();
+    let picture_entries = picture_status_entries(active_doc);
+    let pdf_entries = pdf_status_entries(app);
+
+    let mut left = Vec::new();
+    let mut right = Vec::new();
+
+    let push_item = |list: &mut Vec<WritingItem>,
+                     frame: &mut Frame<'_>,
+                     icon: Option<StatusIcon>,
+                     text: String,
+                     item: Option<StatusItem>,
+                     priority: u8,
+                     accent: bool,
+                     error: bool| {
+        let width = measure_item(frame, size, icon, &text);
+        list.push(WritingItem {
+            icon,
+            text,
+            item,
+            priority,
+            accent,
+            error,
+            width,
+        });
+    };
+
+    if app.status_bar_mode() == StatusBarMode::Bar
+        && !app.window.standalone_doc
+        && !app.is_start_home()
+    {
+        push_item(
+            &mut left,
+            frame,
+            Some(StatusIcon::Sidebar),
+            String::new(),
+            Some(StatusItem::Sidebar),
+            99,
+            false,
+            false,
+        );
+    }
+    if let Some(doc) = active_doc.filter(|d| d.edits_text() && !d.is_pending()) {
+        let is_md = doc.preview_kind() == Some(folio_editor::PreviewKind::Markdown);
+        let clickable = doc.title.is_none();
+
+        if is_md {
+            let source = doc.preview_mode() == folio_editor::PreviewMode::Source;
+            push_item(
+                &mut left,
+                frame,
+                Some(StatusIcon::Source),
+                String::new(),
+                Some(StatusItem::SourceMode),
+                99,
+                source,
+                false,
+            );
+            if source || app.status_bar_show_position() {
+                // 保留用户明确选择的标题跳转。源码模式默认只显示行列。
+                if let Some((_, heading)) = heading_summary {
+                    let selected = if app.status_bar_show_selection() {
+                        doc.selection.to() - doc.selection.from()
+                    } else {
+                        0
+                    };
+                    let mut text = heading;
+                    if selected > 0 {
+                        text.push_str(&format!(" · {selected}"));
+                    }
+                    let max_heading_w = 200.0_f32.min((app.layout.editor.w * 0.28).max(90.0));
+                    let text = ellipsize(frame, &text, size, max_heading_w).into_owned();
+                    push_item(
+                        &mut left,
+                        frame,
+                        Some(StatusIcon::Icon(UiIcon::Hash)),
+                        text,
+                        Some(StatusItem::HeadingOutline),
+                        11,
+                        false,
+                        false,
+                    );
+                } else {
+                    push_item(
+                        &mut left,
+                        frame,
+                        None,
+                        format_position_filtered(doc, app.status_bar_show_selection()),
+                        Some(StatusItem::Position),
+                        11,
+                        false,
+                        false,
+                    );
+                }
+            }
+
+            if app.status_bar_show_save_state() {
+                let (icon, text, accent) = if doc.readonly_reason().is_some() {
+                    (
+                        Some(StatusIcon::Lock),
+                        t!("workspace-status-readonly").to_owned(),
+                        false,
+                    )
+                } else if app.saving(doc.id) {
+                    (
+                        Some(StatusIcon::Dot),
+                        t!("workspace-status-saving").to_owned(),
+                        true,
+                    )
+                } else if doc.is_dirty() {
+                    let text = if app.effective_auto_save() == folio_config::AutoSave::Off {
+                        t!("workspace-status-unsaved")
+                    } else {
+                        t!("workspace-status-editing")
+                    };
+                    (Some(StatusIcon::Dot), text.to_owned(), true)
+                } else if doc.path.is_none() {
+                    (
+                        Some(StatusIcon::Dot),
+                        t!("workspace-status-unsaved").to_owned(),
+                        false,
+                    )
+                } else {
+                    (
+                        Some(StatusIcon::Check),
+                        if app.status_bar_mode() == StatusBarMode::Floating {
+                            String::new()
+                        } else {
+                            t!("workspace-status-saved").to_owned()
+                        },
+                        false,
+                    )
+                };
+                push_item(
+                    &mut left,
+                    frame,
+                    icon,
+                    text,
+                    Some(StatusItem::SaveState),
+                    99,
+                    accent,
+                    false,
+                );
+            } else if doc.readonly_reason().is_some() {
+                push_item(
+                    &mut left,
+                    frame,
+                    Some(StatusIcon::Lock),
+                    t!("workspace-status-readonly").to_owned(),
+                    Some(StatusItem::SaveState),
+                    13,
+                    false,
+                    false,
+                );
+            }
+            if doc.is_large() {
+                push_item(
+                    &mut left,
+                    frame,
+                    None,
+                    t!("workspace-status-large-file").to_owned(),
+                    None,
+                    12,
+                    false,
+                    false,
+                );
+            }
+
+            if app.status_bar_show_spell_check() {
+                push_item(
+                    &mut right,
+                    frame,
+                    Some(StatusIcon::Spell),
+                    String::new(),
+                    Some(StatusItem::SpellCheck),
+                    98,
+                    app.config.markdown_spell_check == Some(true),
+                    spell_issues > 0,
+                );
+            }
+
+            if source || app.status_bar_show_encoding() {
+                let text = format!("{} · {}", doc.encoding.label(), doc.line_ending.label());
+                push_item(
+                    &mut left,
+                    frame,
+                    None,
+                    text,
+                    clickable.then_some(StatusItem::EncodingEol),
+                    3,
+                    false,
+                    false,
+                );
+            }
+
+            if app.status_bar_show_created()
+                && let Some(date) = created_date
+            {
+                push_item(
+                    &mut right,
+                    frame,
+                    Some(StatusIcon::Icon(UiIcon::Calendar)),
+                    date,
+                    None,
+                    1,
+                    false,
+                    false,
+                );
+            }
+            if app.status_bar_show_modified()
+                && let Some(date) = modified_date
+            {
+                push_item(
+                    &mut right,
+                    frame,
+                    Some(StatusIcon::Icon(UiIcon::Pencil)),
+                    date,
+                    None,
+                    2,
+                    false,
+                    false,
+                );
+            }
+            if app.status_bar_show_backlinks()
+                && let Some(count) = app.active_backlink_count().filter(|&n| n > 0)
+            {
+                push_item(
+                    &mut right,
+                    frame,
+                    Some(StatusIcon::Icon(UiIcon::Link)),
+                    t!("workspace-status-backlinks", count = count),
+                    Some(StatusItem::Backlinks),
+                    6,
+                    false,
+                    false,
+                );
+            }
+            if let Some((total, selected)) = app.word_count() {
+                let read_words = app.read_word_count().unwrap_or(total);
+                let minutes = crate::app::status::words::reading_minutes(read_words);
+                let shown_selected = if app.status_bar_show_selection() {
+                    selected
+                } else {
+                    0
+                };
+                if app.status_bar_show_lines() {
+                    push_item(
+                        &mut right,
+                        frame,
+                        None,
+                        t!("workspace-status-lines", count = doc.text().line_count()),
+                        None,
+                        4,
+                        false,
+                        false,
+                    );
+                }
+                if app.status_bar_show_read_time() && doc.selection.is_empty() && minutes > 1 {
+                    push_item(
+                        &mut right,
+                        frame,
+                        None,
+                        t!("workspace-status-read-time", minutes = minutes),
+                        Some(StatusItem::Words),
+                        5,
+                        false,
+                        false,
+                    );
+                }
+                if app.status_bar_show_words() {
+                    push_item(
+                        &mut right,
+                        frame,
+                        Some(StatusIcon::WordSelector),
+                        word_count_label(total, shown_selected, app.word_count_unit()),
+                        Some(StatusItem::Words),
+                        99,
+                        false,
+                        false,
+                    );
+                }
+            } else if app.status_bar_show_words() && doc.holds_file_text() && !doc.is_large() {
+                // 后台尚未数完时也保留统计入口，不显示其他文稿的旧数字。
+                push_item(
+                    &mut right,
+                    frame,
+                    Some(StatusIcon::WordSelector),
+                    "…".to_owned(),
+                    Some(StatusItem::Words),
+                    99,
+                    false,
+                    false,
+                );
+            }
+            if app.status_bar_show_focus() {
+                let active = app.config.markdown_focus_mode() != folio_config::FocusMode::Off;
+                push_item(
+                    &mut right,
+                    frame,
+                    Some(StatusIcon::Icon(UiIcon::Eye)),
+                    String::new(),
+                    Some(StatusItem::FocusMode),
+                    9,
+                    active,
+                    false,
+                );
+            }
+            if app.status_bar_show_typewriter() {
+                let active = app.config.markdown_typewriter == Some(true);
+                push_item(
+                    &mut right,
+                    frame,
+                    Some(StatusIcon::Icon(UiIcon::Rows2)),
+                    String::new(),
+                    Some(StatusItem::TypewriterMode),
+                    8,
+                    active,
+                    false,
+                );
+            }
+            if app.status_bar_show_text_direction() {
+                let dir = app.markdown_text_direction();
+                let active = dir != folio_config::TextDirection::Auto;
+                push_item(
+                    &mut right,
+                    frame,
+                    Some(StatusIcon::Icon(UiIcon::ArrowLeftRight)),
+                    dir.name().to_uppercase(),
+                    Some(StatusItem::TextDirection),
+                    7,
+                    active,
+                    false,
+                );
+            }
+        } else {
+            push_item(
+                &mut left,
+                frame,
+                None,
+                format_position_filtered(doc, app.status_bar_show_selection()),
+                Some(StatusItem::Position),
+                11,
+                false,
+                false,
+            );
+            if let Some(state) = document_save_state(app, doc) {
+                push_item(
+                    &mut left,
+                    frame,
+                    Some(StatusIcon::Dot),
+                    state,
+                    Some(StatusItem::SaveState),
+                    99,
+                    true,
+                    false,
+                );
+            }
+            push_item(
+                &mut right,
+                frame,
+                None,
+                format!("{} · {}", doc.encoding.label(), doc.line_ending.label()),
+                clickable.then_some(StatusItem::EncodingEol),
+                3,
+                false,
+                false,
+            );
+            push_item(
+                &mut right,
+                frame,
+                None,
+                doc.highlighter.language().name.to_owned(),
+                clickable.then_some(StatusItem::Language),
+                12,
+                false,
+                false,
+            );
+        }
+
+        let zoom = app.config.ui_zoom.unwrap_or(100);
+        if zoom != 100 {
+            push_item(
+                &mut right,
+                frame,
+                None,
+                format!("{zoom}%"),
+                Some(StatusItem::Zoom),
+                12,
+                false,
+                false,
+            );
+        }
+    } else if !picture_entries.is_empty() || !pdf_entries.is_empty() {
+        for (_, text, item) in picture_entries.into_iter().chain(pdf_entries) {
+            push_item(&mut right, frame, None, text, item, 12, false, false);
+        }
+    } else if active_doc.is_none() {
+        push_item(
+            &mut right,
+            frame,
+            None,
+            t!("workspace-status-no-document").to_owned(),
+            None,
+            99,
+            false,
+            false,
+        );
+    }
+
+    if let Some(button) = update_button(app) {
+        push_item(
+            &mut right,
+            frame,
+            None,
+            button.label,
+            Some(StatusItem::Update),
+            99,
+            true,
+            false,
+        );
+    }
+
+    // 自定义项和更新提示不能把拼写检查、统计入口从右端挤走。
+    right.sort_by_key(|entry| match entry.item {
+        Some(StatusItem::SpellCheck) => 1,
+        Some(StatusItem::Words) => 2,
+        _ => 0,
+    });
+    (left, right)
+}
+
+fn group_width(items: &[WritingItem], gap: f32) -> f32 {
+    items.iter().map(|i| i.width).sum::<f32>() + gap * items.len().saturating_sub(1) as f32
+}
+
+fn degrade_for_width(
+    left: &mut Vec<WritingItem>,
+    right: &mut Vec<WritingItem>,
+    max_total_w: f32,
+    gap: f32,
+) {
+    loop {
+        let lw = group_width(left, gap);
+        let rw = group_width(right, gap);
+        let gap_between = if lw > 0.0 && rw > 0.0 { 12.0 } else { 0.0 };
+        if lw + rw + gap_between <= max_total_w {
+            break;
+        }
+        let min_left = left
+            .iter()
+            .enumerate()
+            .filter(|(_, item)| item.priority < 99)
+            .min_by_key(|(_, item)| item.priority);
+        let min_right = right
+            .iter()
+            .enumerate()
+            .filter(|(_, item)| item.priority < 99)
+            .min_by_key(|(_, item)| item.priority);
+        match (min_left, min_right) {
+            (Some((li, l)), Some((ri, r))) => {
+                if r.priority <= l.priority {
+                    right.remove(ri);
+                } else {
+                    left.remove(li);
+                }
+            }
+            (Some((li, _)), None) => {
+                left.remove(li);
+            }
+            (None, Some((ri, _))) => {
+                right.remove(ri);
+            }
+            (None, None) => break,
+        }
+    }
+}
+
+#[allow(clippy::too_many_arguments)]
+fn draw_writing_group(
+    frame: &mut Frame<'_>,
+    app: &App,
+    items: &[WritingItem],
+    size: f32,
+    gap: f32,
+    alpha: f32,
+    floating: bool,
+    container: Rect,
+    mut x: f32,
+    hits: &mut Vec<(Rect, StatusItem)>,
+) -> f32 {
+    let p = &app.palette;
+    for (idx, entry) in items.iter().enumerate() {
+        // 只淡入拼写按钮，字数及阅读时长始终按完整宽度靠右显示。
+        let spell =
+            !floating && entry.item == Some(StatusItem::SpellCheck) && app.document_sidebar();
+        let interactive = !spell || app.document_spell_visible();
+        let opacity = if spell {
+            app.motion.module_fx.document_spell.share(interactive)
+        } else {
+            alpha
+        };
+        let fade = |c: Color| c.alpha(c.a * opacity);
+        let (pad_y, slot_r) = if floating {
+            let slot_h = (container.h - 6.0).max(12.0);
+            (3.0, slot_h / 2.0)
+        } else {
+            (4.0, RADIUS_ROW)
+        };
+        // 时长和字数共用一次命中与悬停反馈，窄窗仍可单独让出时长的位置。
+        if interactive
+            && let Some(item) = entry.item
+            && (idx == 0 || items[idx - 1].item != Some(item))
+        {
+            let mut width = entry.width;
+            if let Some(next) = items.get(idx + 1).filter(|next| next.item == Some(item)) {
+                width += gap + next.width;
+            }
+            let slot = Rect::new(
+                x - CHIP_PAD_X,
+                container.y + pad_y,
+                width + CHIP_PAD_X * 2.0,
+                (container.h - pad_y * 2.0).max(12.0),
+            )
+            .intersect(container);
+            if slot.w > 0.0 {
+                let hovered = app.shell_hovered(slot, container);
+                let pressed = app.overlays.menu_button == Some(MenuButton::Status(item));
+                if pressed {
+                    frame.rect_clipped(slot, fade(p.selected), slot_r, container);
+                } else if hovered {
+                    frame.rect_clipped(slot, fade(p.hover_fill()), slot_r, container);
+                }
+                hits.push((slot, item));
+            }
+        }
+
+        let ink = if entry.error {
+            fade(p.error)
+        } else if entry.accent {
+            fade(p.accent)
+        } else {
+            fade(p.text_muted)
+        };
+        let icon_ink = if entry.error {
+            fade(p.error)
+        } else if entry.accent {
+            fade(p.accent)
+        } else {
+            fade(p.text_dim)
+        };
+
+        let mut tx = x;
+        if let Some(icon) = entry.icon {
+            let cy = if entry.text.is_empty() {
+                container.y + container.h / 2.0
+            } else {
+                text_icon_center_y(app, container, size, &entry.text)
+            };
+            let cx = if entry.text.is_empty() {
+                tx + entry.width / 2.0
+            } else {
+                tx + 5.0
+            };
+            match icon {
+                StatusIcon::Sidebar => {
+                    if app.sidebar_open() || app.panels.sidebar.peek {
+                        icons::chevron(frame, (cx, cy), 8.0, Direction::Left, icon_ink, container);
+                    } else {
+                        frame.stroke(
+                            &[folio_render::Stroke::Circle(cx, cy, 4.5)],
+                            1.2,
+                            icon_ink,
+                            container,
+                        );
+                    }
+                }
+                StatusIcon::Source => {
+                    use folio_render::Stroke::Line;
+                    frame.stroke(
+                        &[
+                            Line(cx - 3.5, cy - 3.5, cx - 7.0, cy),
+                            Line(cx - 7.0, cy, cx - 3.5, cy + 3.5),
+                            Line(cx - 1.5, cy + 5.0, cx + 1.5, cy - 5.0),
+                            Line(cx + 3.5, cy - 3.5, cx + 7.0, cy),
+                            Line(cx + 7.0, cy, cx + 3.5, cy + 3.5),
+                        ],
+                        1.2,
+                        icon_ink,
+                        container,
+                    );
+                }
+                StatusIcon::Spell => {
+                    use folio_render::Stroke::Line;
+                    frame.stroke(
+                        &[
+                            Line(cx - 6.0, cy + 2.0, cx - 3.0, cy - 5.0),
+                            Line(cx - 3.0, cy - 5.0, cx, cy + 2.0),
+                            Line(cx - 5.0, cy, cx - 1.0, cy),
+                            Line(cx, cy + 3.0, cx + 2.0, cy + 5.0),
+                            Line(cx + 2.0, cy + 5.0, cx + 6.0, cy),
+                        ],
+                        1.15,
+                        icon_ink,
+                        container,
+                    );
+                }
+                StatusIcon::WordSelector => {
+                    icons::up_down(frame, (x + entry.width - 6.0, cy), icon_ink, container);
+                }
+                StatusIcon::Icon(icon) => {
+                    icons::with_emphasized(entry.accent || entry.error, || {
+                        icons::ui(frame, icon, (cx, cy), 10.0, icon_ink, container);
+                    });
+                }
+                StatusIcon::Check => {
+                    icons::check(frame, (cx, cy), 4.0, icon_ink, container);
+                }
+                StatusIcon::Lock => {
+                    icons::with_emphasized(entry.accent || entry.error, || {
+                        icons::lock(frame, (cx, cy), icon_ink, container);
+                    });
+                }
+                StatusIcon::Dot => {
+                    frame.rounded(Rect::new(cx - 2.5, cy - 2.5, 5.0, 5.0), icon_ink, 2.5);
+                }
+            }
+            if !matches!(icon, StatusIcon::WordSelector) {
+                tx += STATUS_ITEM_ICON_W;
+            }
+        }
+        if !entry.text.is_empty() {
+            let room = (container.right() - tx).max(0.0);
+            let text: Cow<'_, str> = if entry.width > room + 1.0 {
+                ellipsize(frame, &entry.text, size, room)
+            } else {
+                Cow::Borrowed(&entry.text)
+            };
+            label(frame, app, size, (tx, container), &text, ink, container);
+        }
+        x += entry.width + gap;
+    }
+    x
+}
+
+/// 绘制写作工作区的双模状态栏：`Bar`（底部通栏）或 `Floating`（右下角悬浮栏）。
+pub(super) fn draw_writing_bar(app: &mut App, frame: &mut Frame<'_>, p: &Palette) {
+    let mode = app.status_bar_mode();
+    let size = writing_status_font_size(app);
+    let (mut left, mut right) = collect_writing_groups(app, frame, size);
+    let mut hits = Vec::new();
+    let mut capsules = Vec::new();
+
+    if mode == StatusBarMode::Bar {
+        let bar = app.layout.status;
+        let in_card = app.layout.card.w > 0.0;
+        let bar_bg = if in_card {
+            p.editor_bg
+        } else {
+            p.status_bar_bg
+        };
+        frame.rect(bar, bar_bg);
+
+        let max_w = (bar.w - BAR_PAD_X * 2.0).max(40.0);
+        degrade_for_width(&mut left, &mut right, max_w, WRITING_STATUS_GAP);
+
+        let left_end = draw_writing_group(
+            frame,
+            app,
+            &left,
+            size,
+            WRITING_STATUS_GAP,
+            1.0,
+            false,
+            bar,
+            bar.x + BAR_PAD_X,
+            &mut hits,
+        );
+        let right_w = group_width(&right, WRITING_STATUS_GAP);
+        // draw_writing_group 在最后一项之后已包含一个间距。
+        let right_start = (bar.right() - BAR_PAD_X - right_w).max(left_end);
+        // 按完整布局预留右端空间，显隐时其余状态项和临时提示不移位。
+        if app.document_sidebar()
+            && let Some(tools) = right
+                .iter()
+                .position(|entry| entry.item == Some(StatusItem::SpellCheck))
+        {
+            let width = group_width(&right[tools..], WRITING_STATUS_GAP);
+            let x = (bar.right() - BAR_PAD_X - width - STATUS_REACH).max(bar.x);
+            let y = bar.y - STATUS_REACH;
+            app.hits.status_reveal = Some(Rect::new(
+                x,
+                y,
+                app.layout.window.right() - x,
+                app.layout.window.bottom() - y,
+            ));
+        }
+        draw_writing_group(
+            frame,
+            app,
+            &right,
+            size,
+            WRITING_STATUS_GAP,
+            1.0,
+            false,
+            bar,
+            right_start,
+            &mut hits,
+        );
+
+        let msg_left = left_end + 8.0;
+        let msg_room = right_start - 12.0 - msg_left;
+        if let Some(message) = app.status.message.as_deref()
+            && msg_room > 60.0
+        {
+            let message = ellipsize(frame, message, size, msg_room);
+            let msg_clip = Rect::new(msg_left, bar.y, msg_room, bar.h);
+            label(
+                frame,
+                app,
+                size,
+                (msg_left, bar),
+                &message,
+                p.status_message,
+                msg_clip,
+            );
+        }
+    } else {
+        let editor = app.layout.editor;
+        if editor.w <= 0.0 || editor.h <= 0.0 {
+            app.hits.status.clear();
+            app.hits.status_capsules.clear();
+            return;
+        }
+        let alpha = app.status_floating_alpha();
+        let pill_h = PILL_H.min(editor.h);
+        let pill_y =
+            editor.bottom() - FLOAT_MARGIN_B.min((editor.h - pill_h) / 2.0).max(0.0) - pill_h;
+        // 悬浮模式只保留一个靠右的工具区，临时提示单独靠左，不能挤掉保存状态或字数。
+        let available = (editor.w - FLOAT_MARGIN_X * 2.0).max(0.0);
+        let max_content = (available - PILL_PAD_X * 2.0).max(0.0);
+        left.append(&mut right);
+        degrade_for_width(&mut left, &mut right, max_content, WRITING_STATUS_GAP);
+        let items = left;
+        let width = if items.is_empty() {
+            0.0
+        } else {
+            (group_width(&items, WRITING_STATUS_GAP) + PILL_PAD_X * 2.0).min(available)
+        };
+        let remaining = available - width - 8.0 - PILL_PAD_X * 2.0;
+        let stack_message = remaining < 60.0;
+        if let Some(message) = app.status.message.as_deref()
+            && max_content > 0.0
+        {
+            let max_msg_w = if stack_message {
+                max_content
+            } else {
+                remaining.min(available * 0.55)
+            };
+            let message_y = if stack_message {
+                (pill_y - pill_h - 6.0).max(editor.y)
+            } else {
+                pill_y
+            };
+            let msg = ellipsize(frame, message, size, max_msg_w);
+            let mw = frame.measure(FontKind::Ui, size, &msg);
+            let pill = Rect::new(
+                editor.x + FLOAT_MARGIN_X,
+                message_y,
+                (mw + PILL_PAD_X * 2.0).min((editor.w - FLOAT_MARGIN_X * 2.0).max(0.0)),
+                pill_h,
+            );
+            draw_status_pill_alpha(frame, p, pill, alpha, editor);
+            capsules.push(pill);
+            label(
+                frame,
+                app,
+                size,
+                (pill.x + PILL_PAD_X, pill),
+                &msg,
+                p.status_message.alpha(p.status_message.a * alpha),
+                pill.intersect(editor),
+            );
+        }
+        if width > PILL_PAD_X * 2.0 {
+            let pill = Rect::new(
+                editor.right() - FLOAT_MARGIN_X - width,
+                pill_y,
+                width,
+                pill_h,
+            );
+            draw_status_pill_alpha(frame, p, pill, alpha, editor);
+            capsules.push(pill);
+            draw_writing_group(
+                frame,
+                app,
+                &items,
+                size,
+                WRITING_STATUS_GAP,
+                alpha,
+                true,
+                pill,
+                pill.x + PILL_PAD_X,
+                &mut hits,
+            );
+        }
+    }
+
+    app.hits.status = hits;
+    app.hits.status_capsules = capsules;
+}

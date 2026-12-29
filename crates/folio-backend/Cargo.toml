@@ -1,0 +1,36 @@
+[package]
+name = "folio-backend"
+description = "本机与 SSH 远端文件访问、原子保存及远端进程通信。"
+edition.workspace = true
+rust-version.workspace = true
+publish.workspace = true
+license.workspace = true
+repository.workspace = true
+homepage.workspace = true
+
+[dependencies]
+web-time.workspace = true
+
+[target.'cfg(any(target_os = "linux", target_os = "macos"))'.dependencies]
+rustix.workspace = true
+
+# 保存时判断属主（`geteuid`）、复制扩展属性（`fcopyfile`）和落盘（`F_BARRIERFSYNC`）。
+[target.'cfg(unix)'.dependencies]
+libc.workspace = true
+
+# 服务进程在 Windows 主机上结束命令及其子进程（作业对象）、列出各个盘。
+[target.'cfg(windows)'.dependencies]
+windows-sys = { workspace = true, features = [
+  "Win32_Foundation",
+  "Win32_Security",
+  "Win32_Storage_FileSystem",
+  "Win32_System_JobObjects",
+  "Win32_System_Threading",
+] }
+
+# 其他 crate 的测试共用的辅助函数（见 `testing`）。
+[features]
+test-support = []
+
+[lints]
+workspace = true

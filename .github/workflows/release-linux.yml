@@ -67,10 +67,10 @@ jobs:
       # Compiled against the oldest supported glibc (release/linux/baseline.env), not the runner's.
       - name: Compile
         run: |
-          bash release/linux/baseline.sh bash release/build.sh --target "$TARGET" -p plinth -p plinth-pty
+          bash release/linux/baseline.sh bash release/build.sh --target "$TARGET" -p folio -p folio-pty
           bash release/linux/baseline.sh cargo xtask icons "target/$TARGET/release/bundle/icons"
       - name: Verify glibc baseline
-        run: bash release/linux/verify-baseline.sh "target/$TARGET/release/plinth" "target/$TARGET/release/plinth-pty"
+        run: bash release/linux/verify-baseline.sh "target/$TARGET/release/folio" "target/$TARGET/release/folio-pty"
       - name: Bundle and verify Arch package
         if: steps.plan.outputs.arch == 'true'
         run: bash release/linux/arch/package.sh "$TARGET"

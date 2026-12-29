@@ -1,6 +1,6 @@
 //! 与 xtask/scripts/affected-crates.py 共享独立于登记清单的样例。空读者列表表示未知输入。
 use super::*;
-use plinth_config::files::canonicalize;
+use folio_config::files::canonicalize;
 use proc_macro2::{TokenStream, TokenTree};
 use std::collections::BTreeMap;
 use syn::parse::Parser;
@@ -31,7 +31,7 @@ fn fixtures_select_their_readers_and_downstream_packages() {
         if readers.is_empty() {
             for files in [
                 vec![path.clone()],
-                vec![path, "crates/plinth/src/main.rs".into()],
+                vec![path, "crates/folio/src/main.rs".into()],
             ] {
                 assert_eq!(affected(&members, &files).len(), members.len(), "{file}");
             }
@@ -52,7 +52,7 @@ fn fixtures_select_their_readers_and_downstream_packages() {
 fn unknown_testdata_cannot_be_hidden_by_a_known_change() {
     let members = members(&root()).unwrap();
     let files = [
-        "crates/plinth-app/testdata/theme-reading.md".into(),
+        "crates/folio-app/testdata/theme-reading.md".into(),
         "testdata/new-fixture.bin".into(),
     ];
     assert_eq!(affected(&members, &files).len(), members.len());
@@ -61,10 +61,10 @@ fn unknown_testdata_cannot_be_hidden_by_a_known_change() {
 
 #[test]
 fn missing_crate_or_reader_cannot_be_masked_by_another_reader() {
-    for missing in ["plinth-render", "plinth-theme"] {
+    for missing in ["folio-render", "folio-theme"] {
         let mut members = members(&root()).unwrap();
         members.retain(|m| m.name != missing);
-        let path = "crates/plinth-render/testdata/fonts/Inter-Regular.ttf".into();
+        let path = "crates/folio-render/testdata/fonts/Inter-Regular.ttf".into();
         assert_eq!(
             affected(&members, &[path]).len(),
             members.len(),

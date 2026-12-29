@@ -17,20 +17,21 @@ if ($config.version -ne $version) { throw 'build configuration does not match th
 $release = "$root/target/$Target/release"
 $bundle = "$release/bundle"
 $stage = "$bundle/stage"
+# The signed upstream feed uses this bundle stem. The Folio workflow names downloads separately.
 $stem = "Plinth-$version-$($targetInfo.Platform)"
 New-Item -ItemType Directory -Force $stage | Out-Null
-foreach ($name in @('plinth.exe', 'plinth-pty.exe', 'conpty.dll', 'OpenConsole.exe')) {
+foreach ($name in @('folio.exe', 'folio-pty.exe', 'conpty.dll', 'OpenConsole.exe')) {
     if (-not (Test-Path "$release/$name")) { throw "missing $name" }
-    $installedName = $name -creplace '^plinth', 'Folio'
+    $installedName = $name -creplace '^folio', 'Folio'
     Copy-Item "$release/$name" "$stage/$installedName" -Force
 }
 Copy-Item "$root/LICENSE", "$root/NOTICE" $stage -Force
-Copy-Item "$bundle/icons/plinth.ico" "$stage/Folio.ico" -Force
+Copy-Item "$bundle/icons/folio.ico" "$stage/Folio.ico" -Force
 # WSL runs bin/Folio with sh, which rejects CRLF line endings however the source was checked out.
 New-Item -ItemType Directory -Force "$stage/bin" | Out-Null
-$launcher = [IO.File]::ReadAllText("$PSScriptRoot/plinth").Replace("`r`n", "`n")
+$launcher = [IO.File]::ReadAllText("$PSScriptRoot/folio").Replace("`r`n", "`n")
 [IO.File]::WriteAllText("$stage/bin/Folio", $launcher, (New-Object Text.UTF8Encoding $false))
-Copy-Item "$PSScriptRoot/plinth.cmd" "$stage/bin/Folio.cmd" -Force
+Copy-Item "$PSScriptRoot/folio.cmd" "$stage/bin/Folio.cmd" -Force
 Copy-Item "$PSScriptRoot/path.ps1" $stage -Force
 # Document icons for the file types, one per group of types (see installer.nsi).
 New-Item -ItemType Directory -Force "$stage/icons" | Out-Null

@@ -1,0 +1,19 @@
+[package]
+name = "folio"
+description = "Folio 可执行文件的入口，程序的实现在 folio-app 中。"
+edition.workspace = true
+rust-version.workspace = true
+publish.workspace = true
+license.workspace = true
+repository.workspace = true
+homepage.workspace = true
+
+[dependencies]
+# Desktop ships only the resource host. Command plugins require an explicit experimental build.
+folio-app = { workspace = true, features = ["resource-extensions"] }
+
+[dev-dependencies]
+tempfile.workspace = true
+
+[lints]
+workspace = true

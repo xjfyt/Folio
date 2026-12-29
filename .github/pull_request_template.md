@@ -2,7 +2,7 @@
      `fix: preserve the cursor column after undo`.
      For new features or substantial interaction changes, open an issue and discuss the scope
      before submitting a PR. Link the related issue under Change.
-     See https://github.com/DEEIX-AI/plinth/issues/317 for the contribution policy.
+     See .github/CONTRIBUTING.md for the Folio contribution policy.
      Small fixes and documentation changes can go directly to a PR.
      Remove sections that do not apply. -->
 
@@ -30,7 +30,7 @@
 
      Use these examples as a guide and replace them with your actual results.
      - `cargo fmt --all --check` passed.
-     - `cargo test --locked -p plinth-i18n --lib` passed.
+     - `cargo test --locked -p folio-i18n --lib` passed.
      - On macOS (Apple silicon), I changed the display language and checked that the settings
        labels updated. Windows and Linux were skipped.
      - Before and after screenshots are under Change.

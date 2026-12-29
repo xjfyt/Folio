@@ -372,7 +372,7 @@ func runScrollBench(pid: pid_t, windowID: CGWindowID?, durationSec: Double, whee
     cfg.showsCursor = false
 
     let stream = SCStream(filter: filter, configuration: cfg, delegate: nil)
-    let captureQueue = DispatchQueue(label: "plinth.bench.capture", qos: .userInteractive)
+    let captureQueue = DispatchQueue(label: "folio.bench.capture", qos: .userInteractive)
     do {
         try stream.addStreamOutput(observer, type: .screen, sampleHandlerQueue: captureQueue)
         try await stream.startCapture()
@@ -385,7 +385,7 @@ func runScrollBench(pid: pid_t, windowID: CGWindowID?, durationSec: Double, whee
     stopFlag.initialize(to: false)
     defer { stopFlag.deallocate() }
 
-    let scrollQueue = DispatchQueue(label: "plinth.bench.scroll", qos: .userInteractive)
+    let scrollQueue = DispatchQueue(label: "folio.bench.scroll", qos: .userInteractive)
     var sentEvents = 0
     let timer = DispatchSource.makeTimerSource(queue: scrollQueue)
     timer.schedule(deadline: .now(), repeating: .nanoseconds(16_666_667))

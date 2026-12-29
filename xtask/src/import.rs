@@ -3,8 +3,8 @@
 use std::path::PathBuf;
 use std::process::Command;
 
-use plinth_config::Json;
-use plinth_preview::import::{ImportOptions, ImportReport, ImportSource, import_path};
+use folio_config::Json;
+use folio_preview::import::{ImportOptions, ImportReport, ImportSource, import_path};
 
 use crate::commands::{CliError, ExitCode, Result};
 
@@ -155,7 +155,7 @@ fn report_json(report: &ImportReport) -> Json {
 }
 
 fn curl_fetch(url: &str) -> std::result::Result<Vec<u8>, String> {
-    plinth_preview::import::validate_remote_image_url_with_dns(url)?;
+    folio_preview::import::validate_remote_image_url_with_dns(url)?;
     let output = Command::new("curl")
         .args([
             "-q",
@@ -190,7 +190,7 @@ mod tests {
 
     #[test]
     fn cli_import_writes_json_report_for_markdown_folder() {
-        let dir = std::env::temp_dir().join(format!("plinth-xtask-import-{}", std::process::id()));
+        let dir = std::env::temp_dir().join(format!("folio-xtask-import-{}", std::process::id()));
         let _ = std::fs::remove_dir_all(&dir);
         let src = dir.join("src");
         let dest = dir.join("dest");

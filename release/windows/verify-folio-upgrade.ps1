@@ -23,7 +23,7 @@ $machine = 'HKLM:\Software\Plinth\plinth\MSI'
 if ((Test-Path $machine) -or (Test-Path $user)) { throw 'Expected a clean runner' }
 
 # Read the effective Shell handler, not just the registration written by the installer.
-$assoc = Add-Type -Name Association -Namespace PlinthVerify -PassThru -MemberDefinition @'
+$assoc = Add-Type -Name Association -Namespace FolioVerify -PassThru -MemberDefinition @'
 [DllImport("shlwapi.dll", CharSet = CharSet.Unicode)]
 private static extern int AssocQueryString(uint flags, uint kind, string extension, string verb, System.Text.StringBuilder output, ref uint length);
 public static string Query(string extension, uint kind, string verb) {

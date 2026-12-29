@@ -1033,6 +1033,375 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "77ce24cb58228fbb8aa041425bb1050850ac19177686ea6e0f41a70416f56fdb"
 
 [[package]]
+name = "folio"
+version = "0.0.0"
+dependencies = [
+ "folio-app",
+ "tempfile",
+]
+
+[[package]]
+name = "folio-app"
+version = "0.0.0"
+dependencies = [
+ "arboard",
+ "base64ct",
+ "block2 0.6.2",
+ "ctor",
+ "ed25519-dalek",
+ "folio-backend",
+ "folio-config",
+ "folio-core",
+ "folio-cpui",
+ "folio-editor",
+ "folio-emoji",
+ "folio-ext",
+ "folio-i18n",
+ "folio-lsp",
+ "folio-plugin",
+ "folio-preview",
+ "folio-pty",
+ "folio-render",
+ "folio-richtext",
+ "folio-syntax",
+ "folio-theme",
+ "folio-typeset",
+ "folio-update",
+ "folio-version",
+ "libc",
+ "notify",
+ "objc2 0.6.5",
+ "objc2-core-foundation",
+ "objc2-metal 0.3.2",
+ "rfd",
+ "ropey",
+ "roxmltree",
+ "serde_json",
+ "sha2",
+ "tempfile",
+ "unicode-segmentation",
+ "wayland-backend",
+ "wayland-client",
+ "wayland-protocols",
+ "web-time",
+ "windows",
+ "windows-core",
+ "windows-sys 0.59.0",
+ "winit",
+ "x11-dl",
+ "zbus",
+]
+
+[[package]]
+name = "folio-backend"
+version = "0.0.0"
+dependencies = [
+ "libc",
+ "rustix 1.1.6",
+ "web-time",
+ "windows-sys 0.59.0",
+]
+
+[[package]]
+name = "folio-config"
+version = "0.0.0"
+dependencies = [
+ "folio-backend",
+ "folio-core",
+ "folio-i18n",
+ "folio-syntax",
+ "getrandom 0.2.17",
+ "regex",
+ "rustix 1.1.6",
+ "tempfile",
+ "unicode-normalization",
+]
+
+[[package]]
+name = "folio-core"
+version = "0.0.0"
+dependencies = [
+ "folio-emoji",
+ "ropey",
+ "unicode-segmentation",
+ "unicode-width",
+ "web-time",
+]
+
+[[package]]
+name = "folio-cpui"
+version = "0.0.0"
+dependencies = [
+ "folio-render",
+ "folio-theme",
+ "taffy",
+ "unicode-segmentation",
+]
+
+[[package]]
+name = "folio-editor"
+version = "0.0.0"
+dependencies = [
+ "encoding_rs",
+ "folio-backend",
+ "folio-config",
+ "folio-core",
+ "folio-i18n",
+ "folio-preview",
+ "folio-search",
+ "folio-syntax",
+ "ib-matcher",
+ "ignore",
+ "libc",
+ "memchr",
+ "notify",
+ "nucleo-matcher",
+ "png",
+ "regex",
+ "ropey",
+ "sha2",
+ "web-time",
+]
+
+[[package]]
+name = "folio-emoji"
+version = "0.0.0"
+
+[[package]]
+name = "folio-ext"
+version = "0.0.0"
+dependencies = [
+ "semver",
+ "serde",
+ "serde_json",
+ "toml",
+]
+
+[[package]]
+name = "folio-i18n"
+version = "0.0.0"
+dependencies = [
+ "fluent-bundle",
+ "fluent-syntax",
+ "serde_json",
+ "sys-locale",
+ "unic-langid",
+]
+
+[[package]]
+name = "folio-lsp"
+version = "0.0.0"
+dependencies = [
+ "globset",
+ "libc",
+ "notify",
+ "ropey",
+ "windows-sys 0.59.0",
+]
+
+[[package]]
+name = "folio-markdown"
+version = "0.0.0"
+dependencies = [
+ "memchr",
+ "pulldown-cmark",
+ "serde_yaml",
+]
+
+[[package]]
+name = "folio-plugin"
+version = "0.0.0"
+dependencies = [
+ "fancy-regex",
+ "folio-config",
+ "folio-ext",
+ "folio-i18n",
+ "folio-preview",
+ "folio-theme",
+ "folio-version",
+ "roxmltree",
+ "semver",
+ "serde",
+ "serde_json",
+ "sha2",
+ "tempfile",
+]
+
+[[package]]
+name = "folio-preview"
+version = "0.0.0"
+dependencies = [
+ "folio-backend",
+ "folio-core",
+ "folio-i18n",
+ "folio-markdown",
+ "gif",
+ "image-webp",
+ "memchr",
+ "miniz_oxide 0.8.9",
+ "objc2-core-foundation",
+ "objc2-core-graphics",
+ "png",
+ "pulldown-cmark",
+ "roxmltree",
+ "serde",
+ "serde_json",
+ "sha2",
+ "windows",
+ "zeno",
+ "zune-jpeg",
+]
+
+[[package]]
+name = "folio-pty"
+version = "0.0.0"
+dependencies = [
+ "folio-emoji",
+ "folio-version",
+ "libc",
+ "unicode-width",
+ "vte",
+ "web-time",
+ "windows-sys 0.59.0",
+]
+
+[[package]]
+name = "folio-render"
+version = "0.0.0"
+dependencies = [
+ "folio-emoji",
+ "folio-theme",
+ "fontconfig",
+ "harfrust",
+ "libc",
+ "memmap2",
+ "objc2 0.6.5",
+ "objc2-core-foundation",
+ "objc2-core-graphics",
+ "objc2-core-text",
+ "objc2-io-surface",
+ "objc2-quartz-core 0.3.2",
+ "png",
+ "skrifa",
+ "softbuffer",
+ "unicode-bidi",
+ "unicode-bidi-mirroring",
+ "unicode-linebreak",
+ "unicode-normalization",
+ "unicode-properties",
+ "unicode-segmentation",
+ "wayland-backend",
+ "wayland-client",
+ "web-time",
+ "windows-sys 0.59.0",
+ "winit",
+ "yeslogic-fontconfig-sys",
+ "zeno",
+]
+
+[[package]]
+name = "folio-richtext"
+version = "0.0.0"
+dependencies = [
+ "folio-core",
+ "folio-markdown",
+ "folio-render",
+ "folio-syntax",
+ "folio-theme",
+ "folio-typeset",
+ "ropey",
+ "web-time",
+]
+
+[[package]]
+name = "folio-search"
+version = "0.0.0"
+dependencies = [
+ "chardetng",
+ "encoding_rs",
+ "fancy-regex",
+ "folio-backend",
+ "folio-core",
+ "ignore",
+ "memchr",
+ "regex",
+ "sha2",
+]
+
+[[package]]
+name = "folio-server"
+version = "0.0.0"
+dependencies = [
+ "folio-backend",
+ "folio-search",
+ "folio-watch",
+]
+
+[[package]]
+name = "folio-syntax"
+version = "0.0.0"
+dependencies = [
+ "folio-core",
+ "ropey",
+]
+
+[[package]]
+name = "folio-theme"
+version = "0.0.0"
+dependencies = [
+ "semver",
+ "serde",
+ "serde_json",
+ "toml",
+]
+
+[[package]]
+name = "folio-typeset"
+version = "0.0.0"
+dependencies = [
+ "folio-emoji",
+ "folio-i18n",
+ "folio-markdown",
+ "folio-render",
+ "folio-syntax",
+ "folio-theme",
+ "unicode-bidi",
+ "unicode-segmentation",
+]
+
+[[package]]
+name = "folio-update"
+version = "0.0.0"
+dependencies = [
+ "base64ct",
+ "ed25519-dalek",
+ "roxmltree",
+]
+
+[[package]]
+name = "folio-version"
+version = "0.0.0"
+
+[[package]]
+name = "folio-watch"
+version = "0.0.0"
+dependencies = [
+ "folio-backend",
+ "folio-config",
+ "notify",
+]
+
+[[package]]
+name = "folio-web"
+version = "0.0.0"
+dependencies = [
+ "folio-app",
+ "folio-backend",
+ "folio-render",
+ "wasm-bindgen",
+]
+
+[[package]]
 name = "font-types"
 version = "0.12.7"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -2252,375 +2621,6 @@ name = "plain"
 version = "0.2.3"
 source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "b4596b6d070b27117e987119b4dac604f3c58cfb0b191112e24771b2faeac1a6"
-
-[[package]]
-name = "plinth"
-version = "0.0.0"
-dependencies = [
- "plinth-app",
- "tempfile",
-]
-
-[[package]]
-name = "plinth-app"
-version = "0.0.0"
-dependencies = [
- "arboard",
- "base64ct",
- "block2 0.6.2",
- "ctor",
- "ed25519-dalek",
- "libc",
- "notify",
- "objc2 0.6.5",
- "objc2-core-foundation",
- "objc2-metal 0.3.2",
- "plinth-backend",
- "plinth-config",
- "plinth-core",
- "plinth-cpui",
- "plinth-editor",
- "plinth-emoji",
- "plinth-ext",
- "plinth-i18n",
- "plinth-lsp",
- "plinth-plugin",
- "plinth-preview",
- "plinth-pty",
- "plinth-render",
- "plinth-richtext",
- "plinth-syntax",
- "plinth-theme",
- "plinth-typeset",
- "plinth-update",
- "plinth-version",
- "rfd",
- "ropey",
- "roxmltree",
- "serde_json",
- "sha2",
- "tempfile",
- "unicode-segmentation",
- "wayland-backend",
- "wayland-client",
- "wayland-protocols",
- "web-time",
- "windows",
- "windows-core",
- "windows-sys 0.59.0",
- "winit",
- "x11-dl",
- "zbus",
-]
-
-[[package]]
-name = "plinth-backend"
-version = "0.0.0"
-dependencies = [
- "libc",
- "rustix 1.1.6",
- "web-time",
- "windows-sys 0.59.0",
-]
-
-[[package]]
-name = "plinth-config"
-version = "0.0.0"
-dependencies = [
- "getrandom 0.2.17",
- "plinth-backend",
- "plinth-core",
- "plinth-i18n",
- "plinth-syntax",
- "regex",
- "rustix 1.1.6",
- "tempfile",
- "unicode-normalization",
-]
-
-[[package]]
-name = "plinth-core"
-version = "0.0.0"
-dependencies = [
- "plinth-emoji",
- "ropey",
- "unicode-segmentation",
- "unicode-width",
- "web-time",
-]
-
-[[package]]
-name = "plinth-cpui"
-version = "0.0.0"
-dependencies = [
- "plinth-render",
- "plinth-theme",
- "taffy",
- "unicode-segmentation",
-]
-
-[[package]]
-name = "plinth-editor"
-version = "0.0.0"
-dependencies = [
- "encoding_rs",
- "ib-matcher",
- "ignore",
- "libc",
- "memchr",
- "notify",
- "nucleo-matcher",
- "plinth-backend",
- "plinth-config",
- "plinth-core",
- "plinth-i18n",
- "plinth-preview",
- "plinth-search",
- "plinth-syntax",
- "png",
- "regex",
- "ropey",
- "sha2",
- "web-time",
-]
-
-[[package]]
-name = "plinth-emoji"
-version = "0.0.0"
-
-[[package]]
-name = "plinth-ext"
-version = "0.0.0"
-dependencies = [
- "semver",
- "serde",
- "serde_json",
- "toml",
-]
-
-[[package]]
-name = "plinth-i18n"
-version = "0.0.0"
-dependencies = [
- "fluent-bundle",
- "fluent-syntax",
- "serde_json",
- "sys-locale",
- "unic-langid",
-]
-
-[[package]]
-name = "plinth-lsp"
-version = "0.0.0"
-dependencies = [
- "globset",
- "libc",
- "notify",
- "ropey",
- "windows-sys 0.59.0",
-]
-
-[[package]]
-name = "plinth-markdown"
-version = "0.0.0"
-dependencies = [
- "memchr",
- "pulldown-cmark",
- "serde_yaml",
-]
-
-[[package]]
-name = "plinth-plugin"
-version = "0.0.0"
-dependencies = [
- "fancy-regex",
- "plinth-config",
- "plinth-ext",
- "plinth-i18n",
- "plinth-preview",
- "plinth-theme",
- "plinth-version",
- "roxmltree",
- "semver",
- "serde",
- "serde_json",
- "sha2",
- "tempfile",
-]
-
-[[package]]
-name = "plinth-preview"
-version = "0.0.0"
-dependencies = [
- "gif",
- "image-webp",
- "memchr",
- "miniz_oxide 0.8.9",
- "objc2-core-foundation",
- "objc2-core-graphics",
- "plinth-backend",
- "plinth-core",
- "plinth-i18n",
- "plinth-markdown",
- "png",
- "pulldown-cmark",
- "roxmltree",
- "serde",
- "serde_json",
- "sha2",
- "windows",
- "zeno",
- "zune-jpeg",
-]
-
-[[package]]
-name = "plinth-pty"
-version = "0.0.0"
-dependencies = [
- "libc",
- "plinth-emoji",
- "plinth-version",
- "unicode-width",
- "vte",
- "web-time",
- "windows-sys 0.59.0",
-]
-
-[[package]]
-name = "plinth-render"
-version = "0.0.0"
-dependencies = [
- "fontconfig",
- "harfrust",
- "libc",
- "memmap2",
- "objc2 0.6.5",
- "objc2-core-foundation",
- "objc2-core-graphics",
- "objc2-core-text",
- "objc2-io-surface",
- "objc2-quartz-core 0.3.2",
- "plinth-emoji",
- "plinth-theme",
- "png",
- "skrifa",
- "softbuffer",
- "unicode-bidi",
- "unicode-bidi-mirroring",
- "unicode-linebreak",
- "unicode-normalization",
- "unicode-properties",
- "unicode-segmentation",
- "wayland-backend",
- "wayland-client",
- "web-time",
- "windows-sys 0.59.0",
- "winit",
- "yeslogic-fontconfig-sys",
- "zeno",
-]
-
-[[package]]
-name = "plinth-richtext"
-version = "0.0.0"
-dependencies = [
- "plinth-core",
- "plinth-markdown",
- "plinth-render",
- "plinth-syntax",
- "plinth-theme",
- "plinth-typeset",
- "ropey",
- "web-time",
-]
-
-[[package]]
-name = "plinth-search"
-version = "0.0.0"
-dependencies = [
- "chardetng",
- "encoding_rs",
- "fancy-regex",
- "ignore",
- "memchr",
- "plinth-backend",
- "plinth-core",
- "regex",
- "sha2",
-]
-
-[[package]]
-name = "plinth-server"
-version = "0.0.0"
-dependencies = [
- "plinth-backend",
- "plinth-search",
- "plinth-watch",
-]
-
-[[package]]
-name = "plinth-syntax"
-version = "0.0.0"
-dependencies = [
- "plinth-core",
- "ropey",
-]
-
-[[package]]
-name = "plinth-theme"
-version = "0.0.0"
-dependencies = [
- "semver",
- "serde",
- "serde_json",
- "toml",
-]
-
-[[package]]
-name = "plinth-typeset"
-version = "0.0.0"
-dependencies = [
- "plinth-emoji",
- "plinth-i18n",
- "plinth-markdown",
- "plinth-render",
- "plinth-syntax",
- "plinth-theme",
- "unicode-bidi",
- "unicode-segmentation",
-]
-
-[[package]]
-name = "plinth-update"
-version = "0.0.0"
-dependencies = [
- "base64ct",
- "ed25519-dalek",
- "roxmltree",
-]
-
-[[package]]
-name = "plinth-version"
-version = "0.0.0"
-
-[[package]]
-name = "plinth-watch"
-version = "0.0.0"
-dependencies = [
- "notify",
- "plinth-backend",
- "plinth-config",
-]
-
-[[package]]
-name = "plinth-web"
-version = "0.0.0"
-dependencies = [
- "plinth-app",
- "plinth-backend",
- "plinth-render",
- "wasm-bindgen",
-]
 
 [[package]]
 name = "png"
@@ -4328,17 +4328,17 @@ version = "0.0.0"
 dependencies = [
  "base64ct",
  "ed25519-dalek",
- "plinth-config",
- "plinth-editor",
- "plinth-ext",
- "plinth-plugin",
- "plinth-preview",
- "plinth-render",
- "plinth-syntax",
- "plinth-theme",
- "plinth-typeset",
- "plinth-update",
- "plinth-version",
+ "folio-config",
+ "folio-editor",
+ "folio-ext",
+ "folio-plugin",
+ "folio-preview",
+ "folio-render",
+ "folio-syntax",
+ "folio-theme",
+ "folio-typeset",
+ "folio-update",
+ "folio-version",
  "png",
  "proc-macro2",
  "roxmltree",

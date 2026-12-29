@@ -142,9 +142,9 @@ fn bplist_is_understood_by_plutil() {
 #[test]
 fn pascal_strings_fill_their_field() {
     let mut out = Vec::new();
-    pascal(&mut out, "plinth", 28);
+    pascal(&mut out, "Folio", 28);
     assert_eq!(out.len(), 28);
-    assert_eq!(&out[..7], b"\x06plinth");
+    assert_eq!(&out[..6], b"\x05Folio");
     let mut out = Vec::new();
     pascal(&mut out, &"文".repeat(30), 28);
     assert_eq!(out.len(), 28);

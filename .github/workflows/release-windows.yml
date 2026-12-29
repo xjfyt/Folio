@@ -77,7 +77,7 @@ jobs:
           node release/common/collect-assets.mjs --platform "$PLATFORM" --plan >> "$GITHUB_OUTPUT"
       - name: Compile
         run: |
-          bash release/build.sh --target "$TARGET" -p plinth -p plinth-pty
+          bash release/build.sh --target "$TARGET" -p folio -p folio-pty
           cargo xtask icons "target/$TARGET/release/bundle/icons"
       - name: Fetch console host
         shell: pwsh
@@ -105,7 +105,7 @@ jobs:
           node release/common/sign-updates.mjs --platform "$PLATFORM" --bundle "target/$TARGET/release/bundle"
       - name: Check embedded updater and signed packages
         run: |
-          node release/common/config.mjs --verify "target/$TARGET/release/plinth.exe"
+          node release/common/config.mjs --verify "target/$TARGET/release/folio.exe"
           cargo run --locked --package xtask -- verify-updates --platform "$PLATFORM" --bundle "target/$TARGET/release/bundle"
       - name: Verify Windows signatures
         shell: pwsh
@@ -113,8 +113,8 @@ jobs:
           $ErrorActionPreference = 'Stop'
           $root = "target/$env:TARGET/release"
           $files = @(
-            "$root/plinth.exe"
-            "$root/plinth-pty.exe"
+            "$root/folio.exe"
+            "$root/folio-pty.exe"
             "$root/conpty.dll"
             "$root/OpenConsole.exe"
           )

@@ -15,9 +15,9 @@ release_dir="target/$target/release"
 workdir=$(mktemp -d)
 rootfs=
 trap 'rm -rf -- "$workdir" ${rootfs:+"$rootfs"}' EXIT
-install -m755 "$release_dir/plinth" "$release_dir/plinth-pty" -t "$workdir"
+install -m755 "$release_dir/folio" "$release_dir/folio-pty" -t "$workdir"
 install -m644 release/linux/arch/PKGBUILD release/linux/plinth.desktop release/linux/plinth-url-handler.desktop \
-  "$release_dir/bundle/icons/plinth.png" LICENSE NOTICE -t "$workdir"
+  "$release_dir/bundle/icons/folio.png" LICENSE NOTICE -t "$workdir"
 install -m644 release/linux/verify-file-manager.sh "$workdir/"
 install -m644 release/linux/file-manager/* -t "$workdir"
 
@@ -27,7 +27,7 @@ case "$machine" in
     # Arch Linux ARM 没有官方容器镜像：下载官方 rootfs，按构建系统的公钥指纹验证签名后导入。
     # 容器用不到内核，先移除它，避免升级时生成 initramfs；容器里没有 Landlock，pacman 关闭
     # 文件系统沙箱。
-    image=plinth-archlinuxarm:base-devel
+    image=folio-archlinuxarm:base-devel
     key=68B3537F39A313B3E574D06777193F152BDBE6A6
     url=http://os.archlinuxarm.org/os/ArchLinuxARM-aarch64-latest.tar.gz
     rootfs=$(mktemp -d)
@@ -41,9 +41,9 @@ case "$machine" in
     "${gpg[@]}" --status-fd 1 --verify "$rootfs/rootfs.tar.gz.sig" "$rootfs/rootfs.tar.gz" |
       awk -v key="$key" '$2 == "VALIDSIG" && $NF == key {valid=1} END {exit !valid}' ||
       { echo "Arch Linux ARM rootfs 的签名无效" >&2; exit 1; }
-    docker import "$rootfs/rootfs.tar.gz" plinth-archlinuxarm:rootfs
+    docker import "$rootfs/rootfs.tar.gz" folio-archlinuxarm:rootfs
     docker build --tag "$image" - <<'EOF'
-FROM plinth-archlinuxarm:rootfs
+FROM folio-archlinuxarm:rootfs
 RUN pacman-key --init && pacman-key --populate archlinuxarm \
   && sed -i 's/^#DisableSandboxFilesystem$/DisableSandboxFilesystem/' /etc/pacman.conf \
   && grep -qx DisableSandboxFilesystem /etc/pacman.conf \

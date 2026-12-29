@@ -6,9 +6,9 @@ use std::{
 };
 
 use crate::commands::{CliError, ExitCode, Result};
-use plinth_config::plugin::{authoring, valid_id};
-use plinth_ext::ExtensionsState;
-use plinth_plugin::{self as plugin, Package};
+use folio_config::plugin::{authoring, valid_id};
+use folio_ext::ExtensionsState;
+use folio_plugin::{self as plugin, Package};
 use serde_json::{Value, json};
 
 const HELP: &str = "cargo xtask plugin new DIR --id ID
@@ -33,7 +33,7 @@ fn invalid(message: String) -> CliError {
 }
 
 fn root() -> Result<PathBuf> {
-    plinth_config::files::extensions_dir().ok_or_else(|| invalid("missing config directory".into()))
+    folio_config::files::extensions_dir().ok_or_else(|| invalid("missing config directory".into()))
 }
 
 fn save(path: &Path, data: &[u8]) -> Result<()> {
@@ -76,7 +76,7 @@ fn new(dir: &Path, id: &str) -> Result<()> {
 
 fn summary(p: &Package) -> Value {
     let m = &p.manifest;
-    use plinth_plugin::tools::{Operation, Query};
+    use folio_plugin::tools::{Operation, Query};
     let actions = p.actions().collect::<Vec<_>>();
     let available = |kind| actions.iter().filter(|(op, _)| *op == kind).count();
     let markdown_snippets = p
@@ -84,8 +84,8 @@ fn summary(p: &Package) -> Value {
         .iter()
         .filter(|s| s.scope.is_empty() || s.scope.iter().any(|lang| lang == "markdown"))
         .count();
-    use plinth_plugin::interface::{Place, Target};
-    let schema = plinth_plugin::fields::Schema::new(m);
+    use folio_plugin::interface::{Place, Target};
+    let schema = folio_plugin::fields::Schema::new(m);
     let mut items = p.interface(0, &schema);
     items.extend(p.snippet_items(0));
     let count = |f: fn(&Place) -> bool| items.iter().filter(|i| f(&i.place)).count();
@@ -158,7 +158,7 @@ fn summary(p: &Package) -> Value {
 }
 
 fn state() -> Result<(PathBuf, ExtensionsState)> {
-    let path = plinth_config::files::extensions_state_path()
+    let path = folio_config::files::extensions_state_path()
         .ok_or_else(|| invalid("missing config directory".into()))?;
     let value = plugin::commands::read_state(&path).map_err(CliError::io)?;
     Ok((path, value))
@@ -231,7 +231,7 @@ fn deploy(source: &str, id: Option<&str>) -> Result<Value> {
         &root,
         source,
         |parent, url, folder| {
-            use plinth_editor::{
+            use folio_editor::{
                 git::Git,
                 shell::{Cancel, Shell},
             };

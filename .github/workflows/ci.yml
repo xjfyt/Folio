@@ -2,7 +2,7 @@ name: CI
 
 on:
   push:
-    branches: [main, dev]
+    branches: [main]
   pull_request:
     types: [opened, edited, synchronize, reopened, ready_for_review, labeled, unlabeled]
   workflow_dispatch:
@@ -101,17 +101,17 @@ jobs:
           echo "code=${has_code}" >> "$GITHUB_OUTPUT"
 
           platform_files="$(git diff --no-renames --name-only "${BASE}...${HEAD}" -- \
-            crates/plinth-app/src/macos.rs \
-            crates/plinth-app/src/windows.rs \
-            crates/plinth-app/src/macos/ \
-            crates/plinth-app/src/windows/ \
-            crates/plinth-app/src/update_feed.rs \
-            crates/plinth-app/src/updates.rs \
-            crates/plinth-app/src/updates/ \
-            crates/plinth-update/ \
+            crates/folio-app/src/macos.rs \
+            crates/folio-app/src/windows.rs \
+            crates/folio-app/src/macos/ \
+            crates/folio-app/src/windows/ \
+            crates/folio-app/src/update_feed.rs \
+            crates/folio-app/src/updates.rs \
+            crates/folio-app/src/updates/ \
+            crates/folio-update/ \
             xtask/src/verify_updates.rs \
-            crates/plinth-pty/ \
-            crates/plinth/ \
+            crates/folio-pty/ \
+            crates/folio/ \
             release/ \
             Cargo.toml \
             Cargo.lock \
@@ -192,7 +192,7 @@ jobs:
         with:
           key: lint-v2
           cache-on-failure: true
-          save-if: ${{ github.ref == 'refs/heads/dev' || github.ref == 'refs/heads/main' }}
+          save-if: ${{ github.ref == 'refs/heads/main' }}
 
       - name: Clippy
         run: cargo clippy --workspace --all-targets --locked -- -D warnings
@@ -207,7 +207,7 @@ jobs:
         if: runner.os == 'Linux'
         run: |
           rustup target add wasm32-unknown-unknown
-          RUSTFLAGS="-D warnings" cargo check -p plinth-web --target wasm32-unknown-unknown --locked
+          RUSTFLAGS="-D warnings" cargo check -p folio-web --target wasm32-unknown-unknown --locked
 
   test:
     name: test (${{ matrix.name }})
@@ -236,7 +236,7 @@ jobs:
       - uses: Swatinem/rust-cache@v2
         with:
           cache-on-failure: true
-          save-if: ${{ github.ref == 'refs/heads/dev' || github.ref == 'refs/heads/main' }}
+          save-if: ${{ github.ref == 'refs/heads/main' }}
 
       # The terminal tests start the installed shells (zsh and fish are skipped when missing); the
       # font tests need a monospace font and a CJK font.
@@ -310,7 +310,7 @@ jobs:
         run: |
           rustup target add x86_64-apple-darwin
           log="$RUNNER_TEMP/intel-mac-tests.log"
-          cargo test --locked -p plinth-app --lib --target x86_64-apple-darwin macos:: -- --color never | tee "$log"
+          cargo test --locked -p folio-app --lib --target x86_64-apple-darwin macos:: -- --color never | tee "$log"
           grep -E '^test result: ok\. [1-9][0-9]* passed' "$log" >> "$GITHUB_STEP_SUMMARY" || {
             echo "::error::No passing Intel Mac platform tests found"
             exit 1
@@ -357,7 +357,7 @@ jobs:
         run: |
           $ErrorActionPreference = 'Stop'
           ./release/windows/conpty.ps1 -Destination target/debug
-          cargo test -p plinth-pty --test windows --locked --no-fail-fast
+          cargo test -p folio-pty --test windows --locked --no-fail-fast
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
           Remove-Item target/debug/conpty.dll, target/debug/OpenConsole.exe
 

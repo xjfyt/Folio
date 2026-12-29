@@ -16,6 +16,8 @@ Folio 直接打开现有目录，笔记以普通 Markdown 文件保存在磁盘�
 
 ## 本机存储位置
 
+为方便升级后继续读取原有设置、恢复副本和本地历史，Folio 沿用 `Plinth` 和 `plinth` 目录名。运行 `Folio config path` 可查看实际配置路径。
+
 | 平台 | 恢复副本和本地历史 | 图片缓存 | 崩溃日志 |
 | --- | --- | --- | --- |
 | macOS | `~/Library/Application Support/Plinth` | `~/Library/Caches/io.github.loosand.plinth` | `~/Library/Logs/Plinth` |

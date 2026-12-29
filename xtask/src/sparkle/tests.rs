@@ -102,7 +102,7 @@ fn info_plist_splits_stable_and_beta_feeds_keeping_primary_su_feed() {
 #[test]
 fn incomplete_cached_sparkle_directory_is_not_intact() {
     let dir = std::env::temp_dir().join(format!(
-        "plinth-xtask-sparkle-incomplete-{}",
+        "folio-xtask-sparkle-incomplete-{}",
         std::process::id()
     ));
     let _ = std::fs::remove_dir_all(&dir);

@@ -8,7 +8,7 @@ import unittest
 
 SCRIPT = Path(__file__).with_name("check-markdown-editor.sh")
 LIBS = {
-    "plinth-app": """
+    "folio-app": """
         mod app { mod snapshot { mod preview {
             mod interleaving {
                 #[test] fn edit() { std::fs::File::create_new("ran-edit").unwrap(); }
@@ -27,9 +27,9 @@ LIBS = {
             #[test] fn unrelated() { panic!("outside the quick check"); }
         }}}
     """,
-    "plinth-editor": "#[test] fn markdown_byte_steps() {}",
-    "plinth-markdown": "#[test] fn image_source_window_wiki() {}",
-    "plinth-richtext": """
+    "folio-editor": "#[test] fn markdown_byte_steps() {}",
+    "folio-markdown": "#[test] fn image_source_window_wiki() {}",
+    "folio-richtext": """
         #[test] fn navigation_window_tracks_edits() {}
         #[test] fn ordinary_typing_without_parse_skips_scans() {}
     """,
@@ -42,12 +42,12 @@ class MarkdownCheckTests(unittest.TestCase):
         tmp = tempfile.TemporaryDirectory()
         cls.addClassCleanup(tmp.cleanup)
         root = Path(tmp.name)
-        cls.app = root / "plinth-app"
+        cls.app = root / "folio-app"
         cls.script = root / "xtask/scripts" / SCRIPT.name
         cls.script.parent.mkdir(parents=True)
         cls.script.write_bytes(SCRIPT.read_bytes())
         cls.env = dict(os.environ, CARGO_TARGET_DIR=str(root / "target"), CARGO_NET_OFFLINE="true")
-        (root / "Cargo.toml").write_text('[workspace]\nmembers = ["plinth-*"]\nresolver = "2"\n')
+        (root / "Cargo.toml").write_text('[workspace]\nmembers = ["folio-*"]\nresolver = "2"\n')
         for name, source in LIBS.items():
             package = root / name
             (package / "src").mkdir(parents=True)
@@ -67,7 +67,7 @@ class MarkdownCheckTests(unittest.TestCase):
         )
 
     def test_missing_group_fails_before_other_tests_run(self):
-        result = self.check_script(LIBS["plinth-app"].replace("mod replay", "mod renamed"))
+        result = self.check_script(LIBS["folio-app"].replace("mod replay", "mod renamed"))
         self.assertNotEqual(result.returncode, 0, result.stdout)
         self.assertIn("preview::replay::", result.stdout)
         self.assertFalse((self.app / "ran-edit").exists())
@@ -77,21 +77,21 @@ class MarkdownCheckTests(unittest.TestCase):
         self.addCleanup(self.script.write_bytes, original)
         broken = original.replace(b"preview::replay::", b"preview::replaay::")
         self.script.write_bytes(broken.replace(b"navigation_window_", b"navigation_wndow_"))
-        result = self.check_script(LIBS["plinth-app"])
+        result = self.check_script(LIBS["folio-app"])
         self.assertNotEqual(result.returncode, 0, result.stdout)
         self.assertIn("preview::replaay::", result.stdout)
         self.assertIn("navigation_wndow_", result.stdout)
         self.assertFalse((self.app / "ran-edit").exists())
 
     def test_only_ignored_tests_do_not_count(self):
-        source = LIBS["plinth-app"].replace("fn replay_one", "#[ignore] fn replay_one")
+        source = LIBS["folio-app"].replace("fn replay_one", "#[ignore] fn replay_one")
         result = self.check_script(source)
         self.assertNotEqual(result.returncode, 0, result.stdout)
         self.assertIn("preview::replay::", result.stdout)
         self.assertFalse((self.app / "ran-edit").exists())
 
     def test_new_tests_run_alongside_ignored_tests(self):
-        source = LIBS["plinth-app"].replace(
+        source = LIBS["folio-app"].replace(
             "fn replay_one() {}",
             '#[ignore] fn replay_one() { panic!() } '
             '#[test] fn newly_added() { std::fs::write("ran-new", "").unwrap(); }',
@@ -103,13 +103,13 @@ class MarkdownCheckTests(unittest.TestCase):
         self.assertFalse((self.app / "ran-latency").exists())
 
     def test_actual_failure_is_not_masked(self):
-        source = LIBS["plinth-app"].replace("fn replay_one() {}", "fn replay_one() { panic!() }")
+        source = LIBS["folio-app"].replace("fn replay_one() {}", "fn replay_one() { panic!() }")
         result = self.check_script(source)
         self.assertNotEqual(result.returncode, 0, result.stdout)
         self.assertIn("replay_one", result.stdout)
 
     def test_latency_only_runs_the_exact_ignored_test_in_release(self):
-        source = LIBS["plinth-app"].replace(
+        source = LIBS["folio-app"].replace(
             "fn long_document_ime_latency()",
             "fn long_document_ime_latency_extra() { panic!() } "
             "#[test] #[ignore] fn long_document_ime_latency()",
@@ -120,7 +120,7 @@ class MarkdownCheckTests(unittest.TestCase):
         self.assertFalse((self.app / "ran-edit").exists())
 
     def test_latency_rejects_a_missing_exact_match(self):
-        source = LIBS["plinth-app"].replace("long_document_ime_latency", "long_document_ime_latency_extra")
+        source = LIBS["folio-app"].replace("long_document_ime_latency", "long_document_ime_latency_extra")
         result = self.check_script(source, "--latency")
         self.assertNotEqual(result.returncode, 0, result.stdout)
         self.assertIn("No matching tests", result.stdout)

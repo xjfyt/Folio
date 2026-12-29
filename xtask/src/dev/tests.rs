@@ -15,54 +15,54 @@ fn member(name: &str, dir: &str, deps: &[&str]) -> Member {
 
 #[test]
 fn changes_pull_in_the_crates_that_depend_on_them() {
-    // 依赖链为 `plinth-core` ← `plinth-editor` ← {`plinth-app`, `xtask`}；`plinth-render` 不依赖任何包。
+    // 依赖链为 `folio-core` ← `folio-editor` ← {`folio-app`, `xtask`}；`folio-render` 不依赖任何包。
     let members = [
         member(
-            "plinth-app",
-            "crates/plinth-app",
-            &["plinth-editor", "plinth-core"],
+            "folio-app",
+            "crates/folio-app",
+            &["folio-editor", "folio-core"],
         ),
-        member("plinth-core", "crates/plinth-core", &[]),
-        member("plinth-editor", "crates/plinth-editor", &["plinth-core"]),
-        member("plinth-render", "crates/plinth-render", &[]),
-        member("xtask", "xtask", &["plinth-editor"]),
+        member("folio-core", "crates/folio-core", &[]),
+        member("folio-editor", "crates/folio-editor", &["folio-core"]),
+        member("folio-render", "crates/folio-render", &[]),
+        member("xtask", "xtask", &["folio-editor"]),
     ];
     let affected = |files: &[&str]| {
         let files: Vec<PathBuf> = files.iter().map(PathBuf::from).collect();
         affected(&members, &files)
     };
     assert_eq!(
-        affected(&["crates/plinth-render/src/lib.rs"]),
-        ["plinth-render"]
+        affected(&["crates/folio-render/src/lib.rs"]),
+        ["folio-render"]
     );
-    assert_eq!(affected(&["crates/plinth-app/src/app.rs"]), ["plinth-app"]);
+    assert_eq!(affected(&["crates/folio-app/src/app.rs"]), ["folio-app"]);
     assert_eq!(
-        affected(&["crates/plinth-core/src/text.rs"]),
-        ["plinth-app", "plinth-core", "plinth-editor", "xtask"]
+        affected(&["crates/folio-core/src/text.rs"]),
+        ["folio-app", "folio-core", "folio-editor", "xtask"]
     );
     assert!(affected(&["docs/zh-CN/README.md"]).is_empty());
     let real = super::members(&root()).unwrap();
     for (file, consumer) in [
-        ("docs/changelog/zh-CN.md", "plinth-app"),
-        ("crates/plinth-app/testdata/theme-reading.md", "plinth-app"),
+        ("docs/changelog/zh-CN.md", "folio-app"),
+        ("crates/folio-app/testdata/theme-reading.md", "folio-app"),
         (
-            "crates/plinth-web/assets/zh-CN/声学与波谱/STFT 与语谱图窗函数.md",
-            "plinth-web",
+            "crates/folio-web/assets/zh-CN/声学与波谱/STFT 与语谱图窗函数.md",
+            "folio-web",
         ),
         (
-            "crates/plinth-theme/testdata/plinth.ash/theme.toml",
-            "plinth-app",
+            "crates/folio-theme/testdata/plinth.ash/theme.toml",
+            "folio-app",
         ),
-        ("docs/schemas/theme-v1.schema.json", "plinth-theme"),
-        ("docs/schemas/config-v1.schema.json", "plinth-config"),
-        ("docs/schemas/plugin.schema.json", "plinth-config"),
+        ("docs/schemas/theme-v1.schema.json", "folio-theme"),
+        ("docs/schemas/config-v1.schema.json", "folio-config"),
+        ("docs/schemas/plugin.schema.json", "folio-config"),
         (
-            "crates/plinth-plugin/testdata/transform/plugin.json",
-            "plinth-plugin",
+            "crates/folio-plugin/testdata/transform/plugin.json",
+            "folio-plugin",
         ),
         (
-            "crates/plinth-plugin/testdata/transform/plugin.json",
-            "plinth-app",
+            "crates/folio-plugin/testdata/transform/plugin.json",
+            "folio-app",
         ),
     ] {
         assert!(
@@ -84,25 +84,25 @@ fn workspace_dependencies_follow_the_layers() {
     // 控件可使用底层语义色，但不得引用应用，主题解析也不能反过来依赖控件。
     let upward = [
         member(
-            "plinth-cpui",
-            "crates/plinth-cpui",
-            &["plinth-theme", "plinth-app"],
+            "folio-cpui",
+            "crates/folio-cpui",
+            &["folio-theme", "folio-app"],
         ),
-        member("plinth-theme", "crates/plinth-theme", &["plinth-cpui"]),
+        member("folio-theme", "crates/folio-theme", &["folio-cpui"]),
     ];
     assert_eq!(
         layer_violations(&upward),
-        ["plinth-cpui → plinth-app", "plinth-theme → plinth-cpui"]
+        ["folio-cpui → folio-app", "folio-theme → folio-cpui"]
     );
     // 未登记的依赖会被报告。
-    let extra = ["plinth-core", "plinth-theme", "plinth"]
-        .map(|name| member(name, &format!("crates/{name}"), &["plinth-render"]));
+    let extra = ["folio-core", "folio-theme", "folio"]
+        .map(|name| member(name, &format!("crates/{name}"), &["folio-render"]));
     assert_eq!(
         layer_violations(&extra),
         [
-            "plinth-core → plinth-render",
-            "plinth-theme → plinth-render",
-            "plinth → plinth-render"
+            "folio-core → folio-render",
+            "folio-theme → folio-render",
+            "folio → folio-render"
         ]
     );
 }
@@ -127,7 +127,7 @@ mod source_rules;
 /// Windows 的验证、持锁和启动顺序。Rust 调用点由 `source_rules` 检查。
 #[test]
 fn updater_security_invariants_hold() {
-    let updates = root().join("crates/plinth-app/src/updates");
+    let updates = root().join("crates/folio-app/src/updates");
     let ps1 = std::fs::read_to_string(updates.join("installer/update.ps1")).unwrap();
     let ps1 = ps1
         .lines()

@@ -25,6 +25,6 @@ remap_source_dir() {
 remap_source_dir "$HOME" /home/build
 remap_source_dir "${CARGO_HOME:-$HOME/.cargo}" /cargo
 remap_source_dir "${RUSTUP_HOME:-$HOME/.rustup}" /rustup
-remap_source_dir "$root" /plinth
+remap_source_dir "$root" /folio
 export CARGO_ENCODED_RUSTFLAGS
 exec cargo build --locked --release "$@"

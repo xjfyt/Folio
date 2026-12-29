@@ -128,44 +128,44 @@ def test_workspace_dependencies() -> None:
             file.write_text("\n".join(lines), encoding="utf-8")
         members = load_members(root)
         assert members == [
-            ("plinth-markdown", "crates/md/", set(), True),
-            ("plinth-core", "crates/other/", set(), True),
-            ("plinth-theme", "crates/theme/", {"plinth-markdown"}, True),
-            ("widget", "tools/widget/", {"plinth-theme"}, True),
-            ("xtask", "xtask/", {"plinth-theme", "widget"}, False),
+            ("folio-markdown", "crates/md/", set(), True),
+            ("folio-core", "crates/other/", set(), True),
+            ("folio-theme", "crates/theme/", {"folio-markdown"}, True),
+            ("widget", "tools/widget/", {"folio-theme"}, True),
+            ("xtask", "xtask/", {"folio-theme", "widget"}, False),
         ], members
         files = ["crates/md/src/lib.rs"]
-        assert compute_test_args(members, files) == "-p plinth-markdown -p plinth-theme -p widget -p xtask"
-        assert compute_test_args(members, files, doc_only=True) == "-p plinth-markdown -p plinth-theme -p widget"
+        assert compute_test_args(members, files) == "-p folio-markdown -p folio-theme -p widget -p xtask"
+        assert compute_test_args(members, files, doc_only=True) == "-p folio-markdown -p folio-theme -p widget"
 
 
 def run_self_test() -> None:
     test_workspace_dependencies()
     members = load_members(ROOT)
 
-    assert compute_test_args(members, ["crates/plinth/src/main.rs"]) == "-p plinth"
+    assert compute_test_args(members, ["crates/folio/src/main.rs"]) == "-p folio"
 
-    render_args = compute_test_args(members, ["crates/plinth-render/src/lib.rs"]).split()
+    render_args = compute_test_args(members, ["crates/folio-render/src/lib.rs"]).split()
     render_crates = {render_args[i + 1] for i in range(0, len(render_args), 2)}
     expected_render = {
-        "plinth-render",
-        "plinth-app",
-        "plinth",
-        "plinth-cpui",
-        "plinth-richtext",
-        "plinth-typeset",
-        "plinth-web",
+        "folio-render",
+        "folio-app",
+        "folio",
+        "folio-cpui",
+        "folio-richtext",
+        "folio-typeset",
+        "folio-web",
         "xtask",
     }
     assert expected_render.issubset(render_crates), f"Missing expected crates: {expected_render - render_crates}"
-    assert "plinth-core" not in render_crates
+    assert "folio-core" not in render_crates
 
     for owner, path in EMBEDDED_INPUTS:
         assert (ROOT / path).exists(), f"Missing embedded input: {path}"
         assert owner in compute_test_args(members, [path]).split(), path
-    for missing in ("plinth-render", "plinth-theme"):
+    for missing in ("folio-render", "folio-theme"):
         stale = [member for member in members if member[0] != missing]
-        font = "crates/plinth-render/testdata/fonts/Inter-Regular.ttf"
+        font = "crates/folio-render/testdata/fonts/Inter-Regular.ttf"
         for doc_only in (False, True):
             assert compute_test_args(stale, [font], doc_only) == "--workspace", missing
     # Independent examples shared with xtask. An empty reader list means an unknown fixture.
@@ -179,20 +179,20 @@ def run_self_test() -> None:
                 expected = compute_test_args(members, [dirs[name] for name in readers], doc_only)
                 assert expected != "--workspace", path
             else:
-                mixed = [path, "crates/plinth/src/main.rs"]
+                mixed = [path, "crates/folio/src/main.rs"]
                 assert compute_test_args(members, mixed, doc_only) == "--workspace", path
             assert compute_test_args(members, [path], doc_only) == expected, path
     assert compute_test_args(members, ["Cargo.toml"]) == "--workspace"
     assert compute_test_args(members, [".github/workflows/ci.yml"]) == "--workspace"
-    assert compute_test_args(members, ["crates/plinth/src/main.rs", "README.md"]) == "-p plinth"
-    for file in ["LICENSE", "NOTICE", ".github/workflows/release-sync-website.yml", "bucket/plinth.json"]:
-        assert compute_test_args(members, ["crates/plinth/src/main.rs", file]) == "--workspace", file
+    assert compute_test_args(members, ["crates/folio/src/main.rs", "README.md"]) == "-p folio"
+    for file in ["LICENSE", "NOTICE", ".github/workflows/release-sync-website.yml", "bucket/folio.json"]:
+        assert compute_test_args(members, ["crates/folio/src/main.rs", file]) == "--workspace", file
     assert compute_test_args(members, ["README.md"]) == "--workspace"
     assert compute_test_args(members, ["xtask/src/sparkle.rs"], doc_only=True) == ""
-    assert compute_test_args(members, ["crates/plinth/src/main.rs"], doc_only=True) == ""
-    render_doc = compute_test_args(members, ["crates/plinth-render/src/lib.rs"], doc_only=True).split()
-    assert "plinth-render" in render_doc and "plinth-app" in render_doc
-    assert "xtask" not in render_doc and "plinth" not in render_doc
+    assert compute_test_args(members, ["crates/folio/src/main.rs"], doc_only=True) == ""
+    render_doc = compute_test_args(members, ["crates/folio-render/src/lib.rs"], doc_only=True).split()
+    assert "folio-render" in render_doc and "folio-app" in render_doc
+    assert "xtask" not in render_doc and "folio" not in render_doc
     print("Self-test passed.")
 
 

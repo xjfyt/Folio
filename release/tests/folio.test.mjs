@@ -1,4 +1,5 @@
 import assert from "node:assert/strict";
+import { execFileSync } from "node:child_process";
 import { createHash } from "node:crypto";
 import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
@@ -9,6 +10,7 @@ import { collect, expectedPackages, verifyAssets } from "../folio/publish.mjs";
 
 test("Folio builds Windows packages and verifies publication against main", () => {
   const workflow = name => readFileSync(join(root, ".github/workflows", name + ".yml"), "utf8");
+  assert.match(workflow("ci"), /push:\s+branches: \[main\]/);
   assert.match(workflow("windows-packages"), /push:\s+branches: \[main\]/);
   assert.match(workflow("folio-release"), /\[\[ "\$GITHUB_REF" == refs\/heads\/main \]\]/);
   const publisher = readFileSync(join(root, "release/folio/publish.mjs"), "utf8");
@@ -20,6 +22,47 @@ test("Folio builds and validates its own WebAssembly bundle", () => {
   assert.match(workflow, /FOLIO_WASM_OUT_NAME=folio_web bash release\/web\/build\.sh/);
   assert.match(workflow, /new WebAssembly\.Module\(.*readFileSync\("folio_web_bg\.wasm"\)/);
   assert.doesNotMatch(workflow, /plinth_web_bg\.wasm/);
+});
+
+test("Folio desktop builds use the renamed Cargo targets before packaging", () => {
+  const command = /bash release\/build\.sh --target "\$(?:target|TARGET)" -p folio -p folio-pty\b/;
+  for (const path of ["release/folio/macos.sh", "release/folio/linux.sh", ".github/workflows/windows-packages.yml"]) {
+    assert.match(readFileSync(join(root, path), "utf8"), command, path);
+  }
+});
+
+test("the browser builder uses folio_web and retains the upstream website entry point", {
+  skip: process.platform === "win32",
+}, t => {
+  const cwd = mkdtempSync(join(tmpdir(), "folio-web-"));
+  t.after(() => rmSync(cwd, { recursive: true, force: true }));
+  mkdirSync(join(cwd, "release/web"), { recursive: true });
+  const builder = "release/web/build.sh";
+  writeFileSync(join(cwd, builder), readFileSync(join(root, builder)));
+  writeFileSync(join(cwd, "release/build.sh"), `set -eu
+test "$*" = "-p folio-web --target wasm32-unknown-unknown"
+mkdir -p target/wasm32-unknown-unknown/release
+touch target/wasm32-unknown-unknown/release/folio_web.wasm
+`);
+  writeFileSync(join(cwd, "wasm-bindgen"), `#!/bin/bash
+set -eu
+test -f "$1"
+test "$2" = --out-name
+test "$6" = --out-dir
+for ext in js d.ts; do
+  echo "export class PlinthWasm {}" > "$7/$3.$ext"
+done
+touch "$7/$3"_bg.wasm "$7/$3"_bg.wasm.d.ts
+`, { mode: 0o700 });
+  // Keep the fixture independent of a system-wide Binaryen installation.
+  writeFileSync(join(cwd, "wasm-opt"), '#!/bin/bash\ntest -f "${!#}"\n', { mode: 0o700 });
+  const env = { PATH: cwd + ":/usr/bin:/bin" };
+  execFileSync("/bin/bash", [builder, "dist"], { cwd, env });
+  for (const ext of ["js", "d.ts"]) {
+    assert.match(readFileSync(join(cwd, "dist/folio_web." + ext), "utf8"), /export { PlinthWasm as FolioWasm }/);
+  }
+  execFileSync("/bin/bash", [builder, "legacy"], { cwd, env: { ...env, FOLIO_WASM_OUT_NAME: "plinth_web" } });
+  assert.match(readFileSync(join(cwd, "legacy/plinth_web.js"), "utf8"), /export class PlinthWasm/);
 });
 
 test("Folio requires every desktop architecture and the web library", t => {

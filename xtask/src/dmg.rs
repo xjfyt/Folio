@@ -56,7 +56,7 @@ pub fn app(target: Option<&str>, prebuilt: bool) -> Result<(PathBuf, String), St
         |t| root().join("target").join(t).join("release"),
     );
     let bundle = built.join("bundle");
-    let version = plinth_version::VERSION;
+    let version = folio_version::VERSION;
     let app = bundle.join("Folio.app");
     let _ = std::fs::remove_dir_all(&bundle);
     let contents = app.join("Contents");
@@ -64,8 +64,8 @@ pub fn app(target: Option<&str>, prebuilt: bool) -> Result<(PathBuf, String), St
     std::fs::create_dir_all(contents.join("Resources")).map_err(io)?;
     // 终端模块的辅助进程和主程序放在一起，主程序按自身旁边的位置查找它。
     let helper = contents.join("MacOS/Folio-pty");
-    std::fs::copy(built.join("plinth"), contents.join("MacOS/Folio")).map_err(io)?;
-    std::fs::copy(built.join("plinth-pty"), &helper).map_err(io)?;
+    std::fs::copy(built.join("folio"), contents.join("MacOS/Folio")).map_err(io)?;
+    std::fs::copy(built.join("folio-pty"), &helper).map_err(io)?;
     // 主程序不链接 Sparkle，运行时从 `Contents/Frameworks` 加载；没有更新配置时也带着。
     sparkle::embed(&contents)?;
     let updates = sparkle::UpdateConfig::load();
@@ -478,7 +478,7 @@ fn dmg_background(work: &Path, output: &Path) -> Result<(), String> {
         y0 = y - 12,
         y1 = y + 12,
     );
-    let picture = plinth_preview::image::load_svg(&svg, None, None)?;
+    let picture = folio_preview::image::load_svg(&svg, None, None)?;
     let one = work.join("background.png");
     let two = work.join("background@2x.png");
     write_png(&one, &picture.render(w, h))?;
@@ -505,7 +505,7 @@ fn dmg_background(work: &Path, output: &Path) -> Result<(), String> {
 }
 
 /// 应用图标的源文件，相对 workspace 根目录。
-const ICON_SOURCE: &str = "crates/plinth-app/assets/icon.svg";
+const ICON_SOURCE: &str = "crates/folio-app/assets/icon.svg";
 
 /// `ICON_SOURCE` 中图标底板的宽度（像素），以 1024 × 1024 的画布计，即底板 `<rect>` 的 `width`。
 ///
@@ -551,7 +551,7 @@ pub(crate) fn app_icon(work: &Path, output: &Path) -> Result<(), String> {
     let source = root().join(ICON_SOURCE);
     let text = std::fs::read_to_string(&source)
         .map_err(|e| format!("读不到 {}：{e}", source.display()))?;
-    let picture = plinth_preview::image::load_svg(&text, None, None)?;
+    let picture = folio_preview::image::load_svg(&text, None, None)?;
 
     let iconset = work.join(format!("{ICON_NAME}.iconset"));
     let _ = std::fs::remove_dir_all(&iconset);
@@ -577,9 +577,9 @@ pub(crate) fn app_icon(work: &Path, output: &Path) -> Result<(), String> {
 /// 整个图标按 [`MACOS_ICON_TILE`] 与 [`ICON_TILE`] 之比缩小后居中放在透明画布上，底板因此位于
 /// 模板规定的位置。
 pub(crate) fn macos_icon(
-    picture: &plinth_preview::image::Picture,
+    picture: &folio_preview::image::Picture,
     size: u32,
-) -> plinth_preview::image::Pixels {
+) -> folio_preview::image::Pixels {
     let inner = ((size as f32) * MACOS_ICON_TILE / ICON_TILE).round() as u32;
     let art = picture.render(inner, inner);
     let offset = (size - inner) / 2;
@@ -590,7 +590,7 @@ pub(crate) fn macos_icon(
         let at = (y + offset as usize) * row + 4 * offset as usize;
         rgba[at..at + from.len()].copy_from_slice(from);
     }
-    plinth_preview::image::Pixels {
+    folio_preview::image::Pixels {
         width: size,
         height: size,
         rgba,
@@ -598,7 +598,7 @@ pub(crate) fn macos_icon(
 }
 
 /// 把 RGBA 像素（未预乘）写成 PNG。
-fn write_png(path: &Path, pixels: &plinth_preview::image::Pixels) -> Result<(), String> {
+fn write_png(path: &Path, pixels: &folio_preview::image::Pixels) -> Result<(), String> {
     let file = File::create(path).map_err(|e| format!("{}：{e}", path.display()))?;
     let mut encoder = png::Encoder::new(BufWriter::new(file), pixels.width, pixels.height);
     encoder.set_color(png::ColorType::Rgba);

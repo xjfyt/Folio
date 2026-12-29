@@ -47,7 +47,7 @@ jobs:
         run: |
           # Only use the version metadata. Personal builds do not poll upstream feeds.
           env -u GITHUB_ENV node release/common/config.mjs --output "$RUNNER_TEMP/build-config.json"
-          bash release/build.sh --target "$TARGET" -p plinth -p plinth-pty
+          bash release/build.sh --target "$TARGET" -p folio -p folio-pty
           cargo xtask icons "target/$TARGET/release/bundle/icons"
       - name: Install packaging tools and stage console host
         shell: pwsh

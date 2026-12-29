@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Black-box performance benchmark comparing Plinth, Typora 1.14, and Typora 2.0-beta2."""
+"""Black-box performance benchmark comparing Folio, Typora 1.14, and Typora 2.0-beta2."""
 
 from __future__ import annotations
 
@@ -19,12 +19,12 @@ from typing import Any
 
 ROOT = Path(__file__).resolve().parents[3]
 TARGET = ROOT / os.environ.get("CARGO_TARGET_DIR", "target")
-PROBE_BIN = str(TARGET / "plinth-bench-probe")
+PROBE_BIN = str(TARGET / "folio-bench-probe")
 PROBE_SRC = Path(__file__).with_name("probe.swift")
-PLINTH_BIN = str(TARGET / "release/plinth")
+FOLIO_BIN = str(TARGET / "release/folio")
 TYPORA1_APP = "/Applications/Typora.app"
 TYPORA2_APP = "/Applications/Typora 2.app"
-CORPUS_DIR = TARGET / "plinth-bench-corpus"
+CORPUS_DIR = TARGET / "folio-bench-corpus"
 RESULTS_JSON = CORPUS_DIR / "results.json"
 
 RUNS_PER_CASE = 3
@@ -34,16 +34,16 @@ SCROLL_FILES = {"medium_200kb.md", "large_1mb.md"}
 @dataclass(frozen=True)
 class TargetApp:
     name: str
-    kind: str  # "plinth" | "typora1" | "typora2"
+    kind: str  # "folio" | "typora1" | "typora2"
     exec_match: str
     bundle_id: str | None
 
 
 TARGETS = [
     TargetApp(
-        name="Plinth (release)",
-        kind="plinth",
-        exec_match=PLINTH_BIN,
+        name="Folio (release)",
+        kind="folio",
+        exec_match=FOLIO_BIN,
         bundle_id=None,
     ),
     TargetApp(
@@ -168,8 +168,8 @@ def find_target_pids(target: TargetApp) -> list[int]:
     matched: list[int] = []
     for pid, _ppid, cmd in procs:
         exe = cmd.split(" -", 1)[0].strip()
-        if target.kind == "plinth":
-            if cmd.startswith(PLINTH_BIN):
+        if target.kind == "folio":
+            if cmd == target.exec_match or cmd.startswith(target.exec_match + " "):
                 matched.append(pid)
         else:
             if cmd.startswith(target.exec_match) or exe == target.exec_match:
@@ -338,9 +338,9 @@ def run_single_trial(target: TargetApp, filepath: Path, do_scroll: bool) -> dict
 
     t0 = time.monotonic()
     proc: subprocess.Popen[bytes] | None = None
-    if target.kind == "plinth":
+    if target.kind == "folio":
         proc = subprocess.Popen(
-            [PLINTH_BIN, "-n", str(filepath)],
+            [target.exec_match, "-n", str(filepath)],
             stdout=subprocess.DEVNULL,
             stderr=subprocess.DEVNULL,
         )

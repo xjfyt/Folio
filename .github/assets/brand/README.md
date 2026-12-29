@@ -1,17 +1,16 @@
-# Plinth brand assets · 品牌素材
+# Folio brand assets · 品牌素材
 
-![Plinth](plinth.svg)
+![Folio](folio.svg)
 
-The Plinth wordmark uses Fredoka at weight 610 and width 99. The dot on the **i** echoes the drop above Xi, the character peeking between the blue curves. All lettering is outlined, so the SVGs work without a font download.
+The Folio wordmark pairs the original Xi symbol with outlined lettering. The orange dot on the **i** echoes the drop above Xi. The SVG switches lettering color with the viewer’s appearance and requires no fonts.
 
-横标采用 Fredoka，字重 610、宽度 99。字母 **i** 的点沿用小隙（Xi）头顶的水滴轮廓。文字已转曲，无需安装字体。
+Folio 横标沿用小隙（Xi）图形，字母 **i** 上的橙色水滴与小隙头顶的水滴呼应。文字使用矢量轮廓，随系统明暗切换颜色，无需安装字体。
 
 | Use · 用途 | SVG |
 | --- | --- |
-| Follows the viewer’s color scheme · 随系统明暗切换 | [Adaptive · 自适应](plinth.svg) |
-| Fixed background · 固定底色 | [On light · 浅底深字](plinth-on-light.svg) · [On dark · 深底浅字](plinth-on-dark.svg) |
+| Folio wordmark · 自适应横标 | [Folio](folio.svg) |
 | Xi without lettering · 独立图形 | [Color · 透明彩色](mark.svg) · [Single color · 单色](mono.svg) (`currentColor`) |
-| App and installer · 应用与安装包 | [App icon · 应用图标](../../../crates/plinth-app/assets/icon.svg) |
+| App and installer · 应用与安装包 | [App icon · 应用图标](../../../crates/folio-app/assets/icon.svg) |
 
 ## Desktop icons · 桌面图标
 
@@ -21,16 +20,18 @@ Run from the repository root after changing the app icon. The Windows executable
 
 ```sh
 cargo xtask icons target/brand
-cp target/brand/plinth.ico crates/plinth-app/assets/plinth.ico
+cp target/brand/folio.ico crates/folio-app/assets/folio.ico
 cargo test --locked -p xtask icons::tests
 ```
 
-On macOS, run `cargo xtask macos-icon target/brand/Plinth.icns` to inspect the Dock icon. Keep the 920 px tile centered on the 1024 px canvas.
+On macOS, run `cargo xtask macos-icon target/brand/Folio.icns` to inspect the Dock icon. Keep the 920 px tile centered on the 1024 px canvas.
 
-macOS 可用 `cargo xtask macos-icon target/brand/Plinth.icns` 检查程序坞图标。保留 1024 像素画布和居中的 920 像素底板。
+macOS 可用 `cargo xtask macos-icon target/brand/Folio.icns` 检查程序坞图标。保留 1024 像素画布和居中的 920 像素底板。
 
-## Website · 官网
+## Upstream artwork · 上游素材
 
-The separate `plinth-site` repository owns its copies of `public/plinth.svg`, `public/mark.svg`, `public/icon.svg` and `src/app/icon.svg`. The browser editor embeds the app icon at build time.
+Xi comes from [Plinth](https://github.com/DEEIX-AI/plinth). The original Plinth wordmarks use Fredoka at weight 610 and width 99. See [NOTICE](../../../NOTICE) for credits.
 
-官网素材由独立的 `plinth-site` 仓库维护。在线编辑器在构建 WASM 时嵌入应用图标。
+小隙图形来自上游 Plinth。原版横标采用 Fredoka，字重 610、宽度 99。完整署名见 [NOTICE](../../../NOTICE)。
+
+[Plinth · Adaptive · 自适应](plinth.svg) · [On light · 浅底深字](plinth-on-light.svg) · [On dark · 深底浅字](plinth-on-dark.svg)

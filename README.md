@@ -1,4 +1,4 @@
-<h1 align="center">Folio</h1>
+<h1 align="center"><img src="./.github/assets/brand/folio.svg" alt="Folio" width="228" /></h1>
 
 <p align="center">
   <b>A local-first Markdown editor for macOS, Windows and Linux, built in Rust.</b><br />
@@ -34,7 +34,7 @@
 </p>
 
 <p align="center">
-  <img src="./.github/assets/plinth-windows-files.png" width="100%" alt="Folio on Windows with three open files in the sidebar and a Markdown document with a quote, table and code block." />
+  <img src="./.github/assets/folio-windows-files.png" width="100%" alt="Folio on Windows with three open files in the sidebar and a Markdown document with a quote, table and code block." />
 </p>
 
 ## Why Folio
@@ -49,9 +49,7 @@ The menu bar, tabs and motion effects are on by default. Use the controls at the
 
 Move the caret into a bold phrase to reveal its Markdown markers. Move away to see the formatted result. Collapse the YAML properties, jump to a heading in the outline, and work with formulas and Mermaid diagrams offline.
 
-<p align="center">
-  <img src="./.github/assets/readme-write.webp" width="100%" alt="Plinth rendering display LaTeX align equations and a native Mermaid sequence diagram directly inside a Markdown note with zero browser runtime." />
-</p>
+Open [Harmonic Series & Temperament](crates/folio-web/assets/en/Harmonic%20Series%20%26%20Temperament.md) in Folio to try inline math, display equations and local diagrams.
 
 ### Browse files and headings
 
@@ -65,11 +63,7 @@ Move the pointer to the bottom of the sidebar and choose **Open Folder…**, or 
 
 Paste images directly into a new Markdown draft. On the first save, Folio copies the images and updates links according to your preferences. Choose **File → Export → Export as Word (.docx)** to create an editable document without Pandoc. The exporter skips remote downloads and uses alt text for images it cannot embed.
 
-Open the [studio notebook](crates/plinth-web/assets/en) and explore the [JSON routing graph](crates/plinth-web/assets/en/studio-rig-routing.json). You can also preview images, SVG, CSV, XLSX, DOCX and PDF files. Format support varies by platform.
-
-<p align="center">
-  <img src="./.github/assets/readme-reference.webp" width="100%" alt="Plinth displaying plinth-config.json as an interactive, zoomable JSON node graph beside the workspace tree." />
-</p>
+Open the [studio notebook](crates/folio-web/assets/en) and explore the [JSON routing graph](crates/folio-web/assets/en/studio-rig-routing.json). You can also preview images, SVG, CSV, XLSX, DOCX and PDF files. Format support varies by platform.
 
 ## Performance
 
@@ -85,17 +79,17 @@ Save and quit Folio before upgrading. Use `-setup.exe` for per-user installation
 
 ### Build from source
 
-Install rustup and your platform's build tools. Run the following commands at the repository root using the [pinned toolchain](rust-toolchain.toml). Keep the `plinth-pty` helper beside the desktop binary for the integrated terminal.
+Install rustup and your platform's build tools. Run the following commands at the repository root using the [pinned toolchain](rust-toolchain.toml). Keep the `folio-pty` helper beside the desktop binary for the integrated terminal.
 
 ```sh
-cargo build --locked -p plinth -p plinth-pty
-cargo run --locked -p plinth -- --version
-cargo run --locked -p plinth -- --new-instance crates/plinth-web/assets/en
+cargo build --locked -p folio -p folio-pty
+cargo run --locked -p folio -- --version
+cargo run --locked -p folio -- --new-instance crates/folio-web/assets/en
 ```
 
 ### Command line
 
-Run `Folio --help` to see the available commands. On macOS, install **Launcher Command (Folio)** in **Settings → General**. For a source build, use `target/debug/plinth`. Other editors and AI assistants can open the same folder directly. Save pending edits before an external tool changes a note and review any conflicts in Folio.
+Run `Folio --help` to see the available commands. On macOS, install **Launcher Command (Folio)** in **Settings → General**. For a source build, use `target/debug/folio`. Other editors and AI assistants can open the same folder directly. Save pending edits before an external tool changes a note and review any conflicts in Folio.
 
 ```sh
 Folio

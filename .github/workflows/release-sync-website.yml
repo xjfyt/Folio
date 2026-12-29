@@ -121,9 +121,10 @@ jobs:
           "$RUNNER_TEMP/wasm-tools/bin/wasm-bindgen" --version
           "$RUNNER_TEMP/wasm-tools/binaryen/bin/wasm-opt" --version
 
-      - name: Build plinth-web WASM bundle
+      - name: Build the upstream website WASM bundle
         env:
           BUILDER: ${{ steps.wasm-tools.outputs.builder }}
+          FOLIO_WASM_OUT_NAME: plinth_web
         run: bash "$BUILDER" "$RUNNER_TEMP/plinth-wasm"
 
       - name: Bundle source notices and Stable changelogs

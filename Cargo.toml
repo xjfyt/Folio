@@ -1,7 +1,7 @@
 [workspace]
 resolver = "3"
 members = ["crates/*", "xtask"]
-default-members = ["crates/plinth"]
+default-members = ["crates/folio"]
 
 [workspace.package]
 edition = "2024"
@@ -13,29 +13,29 @@ homepage = "https://github.com/xjfyt/Folio"
 
 [workspace.dependencies]
 rustix = { version = "1", features = ["fs"] }
-plinth-config = { path = "crates/plinth-config" }
-plinth-core = { path = "crates/plinth-core" }
-plinth-emoji = { path = "crates/plinth-emoji" }
-plinth-syntax = { path = "crates/plinth-syntax" }
-plinth-render = { path = "crates/plinth-render", default-features = false }
-plinth-editor = { path = "crates/plinth-editor" }
-plinth-preview = { path = "crates/plinth-preview" }
-plinth-pty = { path = "crates/plinth-pty" }
-plinth-i18n = { path = "crates/plinth-i18n" }
-plinth-markdown = { path = "crates/plinth-markdown" }
-plinth-version = { path = "crates/plinth-version" }
-plinth-update = { path = "crates/plinth-update" }
-plinth-backend = { path = "crates/plinth-backend" }
-plinth-search = { path = "crates/plinth-search" }
-plinth-watch = { path = "crates/plinth-watch" }
-plinth-app = { path = "crates/plinth-app" }
-plinth-cpui = { path = "crates/plinth-cpui" }
-plinth-richtext = { path = "crates/plinth-richtext" }
-plinth-typeset = { path = "crates/plinth-typeset" }
-plinth-theme = { path = "crates/plinth-theme" }
-plinth-ext = { path = "crates/plinth-ext" }
-plinth-plugin = { path = "crates/plinth-plugin" }
-plinth-lsp = { path = "crates/plinth-lsp" }
+folio-config = { path = "crates/folio-config" }
+folio-core = { path = "crates/folio-core" }
+folio-emoji = { path = "crates/folio-emoji" }
+folio-syntax = { path = "crates/folio-syntax" }
+folio-render = { path = "crates/folio-render", default-features = false }
+folio-editor = { path = "crates/folio-editor" }
+folio-preview = { path = "crates/folio-preview" }
+folio-pty = { path = "crates/folio-pty" }
+folio-i18n = { path = "crates/folio-i18n" }
+folio-markdown = { path = "crates/folio-markdown" }
+folio-version = { path = "crates/folio-version" }
+folio-update = { path = "crates/folio-update" }
+folio-backend = { path = "crates/folio-backend" }
+folio-search = { path = "crates/folio-search" }
+folio-watch = { path = "crates/folio-watch" }
+folio-app = { path = "crates/folio-app" }
+folio-cpui = { path = "crates/folio-cpui" }
+folio-richtext = { path = "crates/folio-richtext" }
+folio-typeset = { path = "crates/folio-typeset" }
+folio-theme = { path = "crates/folio-theme" }
+folio-ext = { path = "crates/folio-ext" }
+folio-plugin = { path = "crates/folio-plugin" }
+folio-lsp = { path = "crates/folio-lsp" }
 globset = { version = "0.4", default-features = false }
 serde = { version = "1", features = ["derive", "rc"] }
 serde_json = "1"
@@ -72,7 +72,7 @@ ignore = "0.4"
 # 格式化超时时连同子进程一起杀掉整个进程组（`kill(-pgid)`）。
 # 本来就在依赖树里（winit、memmap2 都用它）。
 libc = "0.2"
-# 终端的 VT 序列切分（VT 解析状态机），只有辅助进程 plinth-pty 用到。
+# 终端的 VT 序列切分（VT 解析状态机），只有辅助进程 folio-pty 用到。
 vte = { version = "0.15", default-features = false, features = ["std"] }
 notify = { version = "8", default-features = false, features = ["macos_fsevent"] }
 # 不是 UTF-8 的文件（GBK、Big5、Shift JIS、UTF-16……）的编解码和按内容猜编码。
@@ -81,7 +81,7 @@ chardetng = "0.1"
 # 图片预览：PNG、JPEG、GIF、WebP 的解码，纯 Rust，各平台一样
 # （BMP、ICO 自己解，SVG 用 zeno 画）。
 # macOS 上要缩小的 JPEG 例外，交给系统的 ImageIO 按目标大小解码
-# （plinth-preview 的 src/image/imageio.rs）。
+# （folio-preview 的 src/image/imageio.rs）。
 png = "0.18"
 zune-jpeg = { version = "0.5", default-features = false, features = ["std"] }
 gif = { version = "0.14", default-features = false, features = ["std"] }
@@ -127,7 +127,7 @@ undocumented_unsafe_blocks = "warn"
 doc_markdown = "warn"
 
 # 调试信息只留行号：崩溃、panic 的回溯仍然有文件和行号，只是调试器里看不了局部变量（要看时本地
-# 临时改回 `true`）。依赖不留调试信息。实测：干净构建 plinth-app 的测试 29 → 24 s，
+# 临时改回 `true`）。依赖不留调试信息。实测：干净构建 folio-app 的测试 29 → 24 s，
 # target 1.4 → 0.9 GB，改一个文件后的增量构建不变。
 [profile.dev]
 debug = "line-tables-only"
@@ -139,23 +139,23 @@ opt-level = 2
 debug = false
 
 # 逐像素合成在未优化时耗时增加数十倍。
-[profile.dev.package.plinth-render]
+[profile.dev.package.folio-render]
 opt-level = 2
 
 # 预览解码/缩放与 Markdown 解析排版均属计算密集型内部 crate，dev 构建同样开优化。
-[profile.dev.package.plinth-preview]
+[profile.dev.package.folio-preview]
 opt-level = 2
 
-[profile.dev.package.plinth-typeset]
+[profile.dev.package.folio-typeset]
 opt-level = 2
 
-[profile.dev.package.plinth-richtext]
+[profile.dev.package.folio-richtext]
 opt-level = 2
 
-[profile.dev.package.plinth-markdown]
+[profile.dev.package.folio-markdown]
 opt-level = 2
 
-[profile.dev.package.plinth-core]
+[profile.dev.package.folio-core]
 opt-level = 2
 
 # 优化级别取 2：与 3 相比滚动、高亮、查找、终端吞吐都在测量误差以内，二进制小约 0.6 MB。
@@ -172,51 +172,51 @@ panic = "abort"
 opt-level = "s"
 
 # 应用层按体积优化（二进制小约 0.7 MB）：其中是事件处理、命令、布局和各界面的绘制；逐像素合成、
-# 文本存储、语法高亮、查找在各自的 crate 中，级别不变。可执行文件单独在 `plinth` crate 中：
+# 文本存储、语法高亮、查找在各自的 crate 中，级别不变。可执行文件单独在 `folio` crate 中：
 # 链接时优化的流程由可执行 crate 的级别决定，该 crate 设为 `"s"` 时二进制反而增大。
-[profile.release.package.plinth-app]
+[profile.release.package.folio-app]
 opt-level = "s"
 
 # Cargo 的 `package."*"` 仅覆盖外部依赖，不覆盖 workspace 内部 crate；把非热点的内部
-# crate 同样按体积优化（`plinth`、`plinth-render`、`plinth-core`、`plinth-syntax`、`plinth-editor`
+# crate 同样按体积优化（`folio`、`folio-render`、`folio-core`、`folio-syntax`、`folio-editor`
 # 仍保持 `opt-level = 2`）。
-[profile.release.package.plinth-backend]
+[profile.release.package.folio-backend]
 opt-level = "s"
 
-[profile.release.package.plinth-config]
+[profile.release.package.folio-config]
 opt-level = "s"
 
-[profile.release.package.plinth-cpui]
+[profile.release.package.folio-cpui]
 opt-level = "s"
 
-[profile.release.package.plinth-emoji]
+[profile.release.package.folio-emoji]
 opt-level = "s"
 
-[profile.release.package.plinth-ext]
+[profile.release.package.folio-ext]
 opt-level = "s"
 
-[profile.release.package.plinth-i18n]
+[profile.release.package.folio-i18n]
 opt-level = "s"
 
-[profile.release.package.plinth-markdown]
+[profile.release.package.folio-markdown]
 opt-level = "s"
 
-[profile.release.package.plinth-preview]
+[profile.release.package.folio-preview]
 opt-level = "s"
 
-[profile.release.package.plinth-pty]
+[profile.release.package.folio-pty]
 opt-level = "s"
 
-[profile.release.package.plinth-richtext]
+[profile.release.package.folio-richtext]
 opt-level = "s"
 
-[profile.release.package.plinth-theme]
+[profile.release.package.folio-theme]
 opt-level = "s"
 
-[profile.release.package.plinth-typeset]
+[profile.release.package.folio-typeset]
 opt-level = "s"
 
-[profile.release.package.plinth-version]
+[profile.release.package.folio-version]
 opt-level = "s"
 
 # 文件内查找、全局搜索：按体积优化时纯文字查找慢约 7%。

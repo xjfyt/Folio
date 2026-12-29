@@ -10,21 +10,21 @@ homepage.workspace = true
 
 [dependencies]
 tempfile.workspace = true
-plinth-ext.workspace = true
-plinth-editor.workspace = true
-plinth-plugin.workspace = true
+folio-ext.workspace = true
+folio-editor.workspace = true
+folio-plugin.workspace = true
 serde.workspace = true
 serde_json.workspace = true
 ed25519-dalek.workspace = true
-plinth-update.workspace = true
-plinth-config.workspace = true
-plinth-theme.workspace = true
-plinth-render.workspace = true
-plinth-syntax.workspace = true
-plinth-typeset.workspace = true
-plinth-version.workspace = true
+folio-update.workspace = true
+folio-config.workspace = true
+folio-theme.workspace = true
+folio-render.workspace = true
+folio-syntax.workspace = true
+folio-typeset.workspace = true
+folio-version.workspace = true
 # 打包时把应用图标的 SVG 渲染成各个尺寸的 PNG，与应用内预览 SVG 用的是同一个渲染器。
-plinth-preview.workspace = true
+folio-preview.workspace = true
 png.workspace = true
 roxmltree.workspace = true
 

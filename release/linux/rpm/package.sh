@@ -15,9 +15,9 @@ workdir="$(mktemp -d)"
 trap 'rm -rf -- "$workdir"' EXIT
 files="$workdir/files"
 mkdir -p "$files"
-install -m755 "$release_dir/plinth" "$release_dir/plinth-pty" -t "$files"
+install -m755 "$release_dir/folio" "$release_dir/folio-pty" -t "$files"
 install -m644 release/linux/plinth.desktop release/linux/plinth-url-handler.desktop \
-  "$release_dir/bundle/icons/plinth.png" LICENSE NOTICE -t "$files"
+  "$release_dir/bundle/icons/folio.png" LICENSE NOTICE -t "$files"
 install -m644 release/linux/verify-file-manager.sh "$workdir/"
 install -m644 release/linux/file-manager/* -t "$files"
 install -m644 release/linux/rpm/plinth.spec -t "$workdir"

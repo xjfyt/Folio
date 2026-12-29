@@ -21,29 +21,29 @@ fn equivalent_declarations_enforce_the_same_layers_and_select_downstream_tests()
     let root = workspace();
     let theme = root.path().join("crates/theme/Cargo.toml");
     for declaration in [
-        "[dependencies.plinth-markdown]\nworkspace = true",
-        "[dependencies]\nplinth-markdown.workspace = true",
-        "[dependencies]\nmd = { package = 'plinth-markdown', path = '../md' }",
-        "[dependencies]\nplinth-markdown.workspace = true\n[dev-dependencies]\nplinth-markdown.workspace = true",
+        "[dependencies.folio-markdown]\nworkspace = true",
+        "[dependencies]\nfolio-markdown.workspace = true",
+        "[dependencies]\nmd = { package = 'folio-markdown', path = '../md' }",
+        "[dependencies]\nfolio-markdown.workspace = true\n[dev-dependencies]\nfolio-markdown.workspace = true",
     ] {
         fs::write(
             &theme,
-            format!("[package]\nname = \"plinth-theme\"\n{declaration}"),
+            format!("[package]\nname = \"folio-theme\"\n{declaration}"),
         )
         .unwrap();
         let graph = members(root.path()).unwrap();
         assert_eq!(
             layer_violations(&graph),
             [
-                "plinth-theme → plinth-markdown",
-                "widget → plinth-theme",
+                "folio-theme → folio-markdown",
+                "widget → folio-theme",
                 "xtask → widget"
             ],
             "{declaration}"
         );
         assert_eq!(
             affected(&graph, &["crates/md/src/lib.rs".into()]),
-            ["plinth-markdown", "plinth-theme", "widget", "xtask"],
+            ["folio-markdown", "folio-theme", "widget", "xtask"],
             "{declaration}"
         );
     }
@@ -55,12 +55,12 @@ fn only_workspace_dependencies_count_even_with_matching_external_names() {
     let graph = members(root.path()).unwrap();
     assert_eq!(graph.len(), 5);
     let deps = |name: &str| &graph.iter().find(|m| m.name == name).unwrap().deps;
-    assert!(deps("plinth-core").is_empty());
+    assert!(deps("folio-core").is_empty());
     // 开发依赖可指向包自身，不涉及跨包分层。
-    assert!(deps("plinth-markdown").is_empty());
+    assert!(deps("folio-markdown").is_empty());
     assert_eq!(
         deps("xtask"),
-        &BTreeSet::from(["plinth-theme".into(), "widget".into()])
+        &BTreeSet::from(["folio-theme".into(), "widget".into()])
     );
     assert_eq!(
         affected(&graph, &["tools/widget/widget.rs".into()]),

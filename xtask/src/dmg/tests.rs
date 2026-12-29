@@ -15,6 +15,9 @@ fn folio_preserves_the_bundle_identity_and_disables_unconfigured_updates() {
         ] {
             assert!(plist.contains(&format!("<key>{key}</key>\n\t<string>{value}</string>")));
         }
+        let (_, urls) = plist.split_once("<key>CFBundleURLSchemes</key>").unwrap();
+        let (schemes, _) = urls.split_once("</array>").unwrap();
+        assert!(schemes.contains("<string>plinth</string>"));
         assert!(!plist.contains("SUFeedURL"));
     }
 }
@@ -85,7 +88,7 @@ fn info_plist_declares_the_open_service_for_text_files_and_folders() {
 
     // 整个文件是合法的属性列表。
     if cfg!(target_os = "macos") {
-        let file = std::env::temp_dir().join(format!("plinth-info-{}.plist", std::process::id()));
+        let file = std::env::temp_dir().join(format!("folio-info-{}.plist", std::process::id()));
         std::fs::write(&file, &plist).unwrap();
         let lint = Command::new("plutil")
             .arg("-lint")

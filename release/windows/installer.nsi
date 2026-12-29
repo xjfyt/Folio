@@ -307,7 +307,7 @@ FunctionEnd
   ClearErrors
 !macroend
 
-; Registers App Paths so `plinth` can be launched from Win+R.
+; Registers App Paths so `Folio` can be launched from Win+R.
 !macro RegisterAppPath
   WriteRegStr HKCU "Software\Microsoft\Windows\CurrentVersion\App Paths\Folio.exe" "" "$INSTDIR\Folio.exe"
   WriteRegStr HKCU "Software\Microsoft\Windows\CurrentVersion\App Paths\Folio.exe" "Path" "$INSTDIR"

@@ -2,7 +2,7 @@
 
 use std::path::{Path, PathBuf};
 
-use plinth_update::{PayloadError, appcast_items, public_key, signed_part};
+use folio_update::{PayloadError, appcast_items, public_key, signed_part};
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Platform {
@@ -90,7 +90,7 @@ pub fn run(args: &[String]) -> Result<(), String> {
     let bundle = bundle.ok_or("verify-updates 需要 --bundle <目录>")?;
     let encoded = std::env::var("PLINTH_UPDATE_PUBLIC_KEY")
         .map_err(|_| "未设置环境变量 PLINTH_UPDATE_PUBLIC_KEY".to_owned())?;
-    verify_bundle(platform, &bundle, &encoded, plinth_version::VERSION)
+    verify_bundle(platform, &bundle, &encoded, folio_version::VERSION)
 }
 
 /// 核对 `bundle` 目录下指定平台的 appcast 与对应更新包，确认版本号、文件长度及 Ed25519 签名全部匹配。
@@ -118,7 +118,7 @@ pub fn verify_bundle(
 
     for &(installer, directory, suffix) in platform.packages() {
         let item = appcast_items(&doc, platform.os(), platform.arch(), installer)
-            .max_by(|a, b| plinth_config::compare_versions(&a.version, &b.version))
+            .max_by(|a, b| folio_config::compare_versions(&a.version, &b.version))
             .ok_or_else(|| {
                 format!(
                     "{} 中找不到 os={} arch={} installer={:?} 的更新条目",
@@ -160,7 +160,7 @@ mod tests {
     use super::*;
 
     use base64ct::{Base64, Encoding};
-    use plinth_update::SPARKLE_NS as SPARKLE;
+    use folio_update::SPARKLE_NS as SPARKLE;
 
     fn sign_feed(xml: &str, key: &SigningKey) -> String {
         let sig = Base64::encode_string(&key.sign(xml.as_bytes()).to_bytes());
@@ -172,8 +172,7 @@ mod tests {
 
     #[test]
     fn verify_bundle_accepts_valid_linux_and_windows_appcasts_and_rejects_tampering() {
-        let dir =
-            std::env::temp_dir().join(format!("plinth-verify-updates-{}", std::process::id()));
+        let dir = std::env::temp_dir().join(format!("folio-verify-updates-{}", std::process::id()));
         let _ = std::fs::remove_dir_all(&dir);
         std::fs::create_dir_all(dir.join("updates")).unwrap();
         std::fs::create_dir_all(dir.join("appimage")).unwrap();

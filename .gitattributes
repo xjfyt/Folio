@@ -4,17 +4,17 @@
 *.mjs text eol=lf
 release/linux/AppRun text eol=lf
 release/linux/file-manager/configure text eol=lf
-release/windows/plinth text eol=lf
+release/windows/folio text eol=lf
 .githooks/* text eol=lf
 # Preserve the exact terminal recordings and Windows package inputs.
-crates/plinth-pty/tests/fixtures/*.out -text
-crates/plinth-pty/tests/fixtures/*.screen text eol=lf
-release/windows/plinth.cmd -text whitespace=cr-at-eol
+crates/folio-pty/tests/fixtures/*.out -text
+crates/folio-pty/tests/fixtures/*.screen text eol=lf
+release/windows/folio.cmd -text whitespace=cr-at-eol
 release/windows/portable-data-readme.txt -text whitespace=cr-at-eol
 # shell 集成脚本由 Linux、WSL 和远端主机上的 shell 读取：总以 LF 检出，Windows 上同样如此。
-crates/plinth-pty/shell/* text eol=lf
+crates/folio-pty/shell/* text eol=lf
 # Preserve signed Sparkle appcast bytes on all checkouts.
 release/tests/appcasts/*.xml -text
 release/common/legacy-stable/*.xml -text
 # Generated offline language resources must reproduce their catalog ZIP on every OS.
-crates/plinth-app/language-packs/** text eol=lf linguist-generated=true
+crates/folio-app/language-packs/** text eol=lf linguist-generated=true

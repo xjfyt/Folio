@@ -21,6 +21,8 @@ location is `~/Library/Application Support/Plinth` on macOS, `%APPDATA%\Plinth` 
 
 ## Local storage
 
+Folio keeps the original `Plinth` and `plinth` directory names so upgrades can find your settings, recovery copies and local history. Run `Folio config path` to check your configuration location.
+
 | Platform | Recovery copies and local history | Image cache | Crash logs |
 | --- | --- | --- | --- |
 | macOS | `~/Library/Application Support/Plinth` | `~/Library/Caches/io.github.loosand.plinth` | `~/Library/Logs/Plinth` |

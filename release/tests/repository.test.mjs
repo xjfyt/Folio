@@ -78,15 +78,15 @@ printf '%s\\n' "$@" > "$HOME/args"
   for (const encoded of [undefined, "-C\x1flink-arg=with spaces"]) {
     const env = { HOME: home, PATH: home + ":/usr/bin:/bin", RUSTFLAGS: "-D warnings",
       CARGO_HOME: join(home, "other cargo"), CARGO_ENCODED_RUSTFLAGS: encoded };
-    execFileSync("/bin/bash", [join(root, "release/build.sh"), "-p", "plinth"], { env });
+    execFileSync("/bin/bash", [join(root, "release/build.sh"), "-p", "folio"], { env });
     const original = encoded ? encoded.split("\x1f") : ["-D", "warnings"];
     assert.deepEqual(readFileSync(flags, "utf8").split("\x1f"), [
       ...original, `--remap-path-prefix=${home}=/home/build`, `--remap-path-prefix=${env.CARGO_HOME}=/cargo`,
-      `--remap-path-prefix=${home}/.rustup=/rustup`, `--remap-path-prefix=${root}=/plinth`,
+      `--remap-path-prefix=${home}/.rustup=/rustup`, `--remap-path-prefix=${root}=/folio`,
     ]);
-    assert.deepEqual(readFileSync(args, "utf8").trim().split("\n"), ["build", "--locked", "--release", "-p", "plinth"]);
+    assert.deepEqual(readFileSync(args, "utf8").trim().split("\n"), ["build", "--locked", "--release", "-p", "folio"]);
   }
-  assert.match(readFileSync(join(root, "release/web/build.sh"), "utf8"), /bash release\/build\.sh -p plinth-web/);
+  assert.match(readFileSync(join(root, "release/web/build.sh"), "utf8"), /bash release\/build\.sh -p folio-web/);
 });
 
 test("a CRLF checkout preserves scripts, signed appcasts and Windows package inputs", t => {
@@ -98,13 +98,13 @@ test("a CRLF checkout preserves scripts, signed appcasts and Windows package inp
   });
   git("init", "-q");
   const scripts = [
-    "release/windows/plinth", "release/linux/AppRun", "release/linux/file-manager/configure",
+    "release/windows/folio", "release/linux/AppRun", "release/linux/file-manager/configure",
     "release/build.sh", "release/web/build.sh", "release/distribution/sync-r2.mjs", "xtask/scripts/affected-crates.py",
     "xtask/scripts/check-markdown-editor.sh", ".githooks/pre-push", ".githooks/check-commits.sh",
   ];
   const signedFeeds = ["release/tests/appcasts", "release/common/legacy-stable"].flatMap(dir =>
     readdirSync(join(root, dir)).filter(name => name.endsWith(".xml")).map(name => join(dir, name)));
-  const exact = ["release/windows/plinth.cmd", "release/windows/portable-data-readme.txt", ...signedFeeds];
+  const exact = ["release/windows/folio.cmd", "release/windows/portable-data-readme.txt", ...signedFeeds];
   for (const file of [".gitattributes", ...scripts, ...exact]) {
     mkdirSync(dirname(join(cwd, file)), { recursive: true });
     writeFileSync(join(cwd, file), readFileSync(join(root, file)));

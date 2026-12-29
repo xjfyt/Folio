@@ -36,11 +36,13 @@ class CompatibilityTests(unittest.TestCase):
             path = self.root / "crates" / file
             path.parent.mkdir(parents=True)
             path.touch()
-        tags = ["v0.0.8", "v0.1.0-beta.7"]
+        tags = ["v0.0.8", "v0.1.0-beta.7", "v0.1.4"]
         for tag in tags:
             version.write_text(tag[1:])
             git("add", ".")
             git("update-ref", "refs/tags/" + tag, git("write-tree"))
+        for name in ("app", "editor"):
+            git("mv", f"crates/plinth-{name}", f"crates/folio-{name}")
         version.write_text("staged")
         git("add", "VERSION")
         version.write_text("unstaged")
@@ -48,6 +50,12 @@ class CompatibilityTests(unittest.TestCase):
 
         def step(data, work, phase):
             calls.append((phase, (work / "VERSION").read_text()))
+            prefix = "folio" if phase == "upgrade" else "plinth"
+            crates = work / "crates"
+            app = crates / f"{prefix}-app/src/app/workspace/local_history.rs"
+            editor = crates / f"{prefix}-editor/src/backup/tests.rs"
+            self.assertIn(f"use {prefix}_config::Config;", app.read_text())
+            self.assertIn("fn compat_round_trip_editor()", editor.read_text())
             marker = data / "marker"
             if phase == "create":
                 self.assertFalse(marker.exists())
@@ -61,6 +69,7 @@ class CompatibilityTests(unittest.TestCase):
         self.assertEqual(calls, [
             ("create", "0.0.8"), ("upgrade", "staged"), ("rollback", "0.0.8"),
             ("create", "0.1.0-beta.7"), ("upgrade", "staged"), ("rollback", "0.1.0-beta.7"),
+            ("create", "0.1.4"), ("upgrade", "staged"), ("rollback", "0.1.4"),
         ])
 
     def test_overrides_do_not_point_to_the_developers_files(self):
@@ -85,7 +94,11 @@ class CompatibilityTests(unittest.TestCase):
                 with self.assertRaisesRegex(RuntimeError, "missing successful probe"):
                     compat.run_step(self.root, self.root, "upgrade")
             run.return_value.stdout = editor + history
-            compat.run_step(self.root, self.root, "upgrade")
+            for prefix in ("plinth", "folio"):
+                (self.root / "crates" / f"{prefix}-editor").mkdir(parents=True)
+                compat.run_step(self.root, self.root, "upgrade")
+                self.assertEqual(run.call_args.args[0][4:8],
+                                 ["-p", f"{prefix}-editor", "-p", f"{prefix}-app"])
             note.write_bytes(b"base\r\n")
             with self.assertRaisesRegex(RuntimeError, "original note"):
                 compat.run_step(self.root, self.root, "rollback")

@@ -30,7 +30,7 @@ require_quick_groups() {
 }
 
 if [[ $# == 1 && $1 == --quick ]]; then
-    quick=(cargo test --locked --quiet --lib -p plinth-app -p plinth-editor -p plinth-markdown -p plinth-richtext)
+    quick=(cargo test --locked --quiet --lib -p folio-app -p folio-editor -p folio-markdown -p folio-richtext)
     filters=(
         preview::interleaving:: preview::replay:: ime_caret_matches_the_settled_frame
         source_drawer:: combination_matrix:: invariant_16_ markdown_byte_
@@ -39,11 +39,11 @@ if [[ $# == 1 && $1 == --quick ]]; then
     require_quick_groups
     "${quick[@]}" -- "${filters[@]}" | require_tests
 elif [[ $# == 1 && $1 == --latency ]]; then
-    cargo test --locked --quiet --release --lib -p plinth-app -- \
+    cargo test --locked --quiet --release --lib -p folio-app -- \
         app::snapshot::preview::writing_latency::long_document_ime_latency \
         --exact --ignored --nocapture --test-threads=1 | require_tests
 elif [[ $# == 0 ]]; then
-    packages=(-p plinth-core -p plinth-editor -p plinth-markdown -p plinth-richtext -p plinth-typeset -p plinth-app)
+    packages=(-p folio-core -p folio-editor -p folio-markdown -p folio-richtext -p folio-typeset -p folio-app)
     cargo fmt --check "${packages[@]}"
     cargo test --locked --quiet --no-fail-fast "${packages[@]}"
     cargo clippy --locked --quiet --all-targets "${packages[@]}" -- -D warnings

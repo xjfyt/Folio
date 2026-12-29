@@ -75,7 +75,7 @@ node release/common/publish.mjs --tag "v$(cat VERSION)" --sha "$(git rev-parse H
 
 2026-12-20 在 macOS 26.6（arm64）用修复后的 0.1.0-beta.7 调试构建、本地回环服务、隔离配置和临时密钥实测。中英文界面启动后遇到错签清单均未弹窗，手动检查同一清单时均提示签名无法验证。设置窗口在前台时，只有该窗口收到提示。延迟启动检查的响应并连续点击两次菜单，服务收到一次请求，应用显示一次提示。另测了缺少签名、无效内容、HTTP 404 和断开服务，均未下载更新包。恢复正确签名的同版清单后，Sparkle 显示已是最新版。
 
-复测可先运行 `cargo test -p plinth-app --lib update_check_`。实机测试要同时核对窗口和请求记录，避免把没有发出请求误判为后台静默。上述记录仅覆盖本地检查流程。
+复测可先运行 `cargo test -p folio-app --lib update_check_`。实机测试要同时核对窗口和请求记录，避免把没有发出请求误判为后台静默。上述记录仅覆盖本地检查流程。
 
 ## 2026-12-17 的通道核验
 
@@ -92,4 +92,4 @@ node release/common/publish.mjs --tag "v$(cat VERSION)" --sha "$(git rev-parse H
 - 包签名错误、长度不符和 HTTP 503 分别显示原因并允许重试，失败后没有替换原文件或留下待装包。
 - Linux 直接运行未打包的程序时，设置页和状态栏都提示通过下载页获取更新，仅请求清单。
 
-复测时同时核对界面、请求记录和文件摘要。自动化用例可运行 `cargo test -p plinth-app --lib -- update restart` 和 `cargo test -p plinth-i18n --lib`。
+复测时同时核对界面、请求记录和文件摘要。自动化用例可运行 `cargo test -p folio-app --lib -- update restart` 和 `cargo test -p folio-i18n --lib`。

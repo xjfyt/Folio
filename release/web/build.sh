@@ -2,16 +2,16 @@
 set -euo pipefail
 
 ROOT="$(cd "$(dirname "$0")/../.." && pwd)"
-OUT_NAME="${FOLIO_WASM_OUT_NAME:-plinth_web}"
+OUT_NAME="${FOLIO_WASM_OUT_NAME:-folio_web}"
 [[ "$OUT_NAME" == plinth_web || "$OUT_NAME" == folio_web ]] || exit 2
-OUT_DIR="${PLINTH_WASM_OUT_DIR:-$ROOT/target/wasm-dist}"
+OUT_DIR="${FOLIO_WASM_OUT_DIR:-${PLINTH_WASM_OUT_DIR:-$ROOT/target/wasm-dist}}"
 
 usage() {
   cat <<'EOF'
 Usage: bash release/web/build.sh [--out-dir <dir> | <dir>]
 
-Build plinth-web for wasm32-unknown-unknown and write the JS/TS/WASM bundle to <dir>.
-Defaults to $PLINTH_WASM_OUT_DIR or target/wasm-dist.
+Build folio-web for wasm32-unknown-unknown and write the JS/TS/WASM bundle to <dir>.
+Defaults to $FOLIO_WASM_OUT_DIR, then $PLINTH_WASM_OUT_DIR or target/wasm-dist.
 EOF
 }
 
@@ -44,10 +44,10 @@ done
 cd "$ROOT"
 mkdir -p "$OUT_DIR"
 
-echo "==> Building plinth-web (wasm32-unknown-unknown release)..."
-bash release/build.sh -p plinth-web --target wasm32-unknown-unknown
+echo "==> Building folio-web (wasm32-unknown-unknown release)..."
+bash release/build.sh -p folio-web --target wasm32-unknown-unknown
 
-WASM_IN="${CARGO_TARGET_DIR:-$ROOT/target}/wasm32-unknown-unknown/release/plinth_web.wasm"
+WASM_IN="${CARGO_TARGET_DIR:-$ROOT/target}/wasm32-unknown-unknown/release/folio_web.wasm"
 
 echo "==> Generating JS/TS bindings via wasm-bindgen..."
 wasm-bindgen \

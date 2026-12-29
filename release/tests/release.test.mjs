@@ -512,7 +512,7 @@ test("Windows shell launcher forwards desktop commands and converts absolute WSL
   t.after(() => rmSync(dir, { recursive: true, force: true }));
   mkdirSync(join(dir, "bin"));
   const launcher = join(dir, "bin", "Folio");
-  copyFileSync(join(root, "release/windows/plinth"), launcher);
+  copyFileSync(join(root, "release/windows/folio"), launcher);
   writeFileSync(join(dir, "Folio.exe"), '#!/bin/sh\nprintf "%s\\n" "$@"\n', { mode: 0o755 });
   writeFileSync(join(dir, "wslpath"), '#!/bin/sh\n[ "$1" = -w ] || exit 1\nprintf "C:%s\\n" "$2"\n', { mode: 0o755 });
   const args = (...words) => execFileSync("sh", [launcher, ...words], {
@@ -769,7 +769,7 @@ test("all platform release workflows and packagers bundle Folio-pty helper", () 
   const xtaskMain = readFileSync(join(root, "xtask/src/main.rs"), "utf8");
   const xtaskDmg = readFileSync(join(root, "xtask/src/dmg.rs"), "utf8");
   assert.match(xtaskMain, /release\/build\.sh/);
-  assert.match(xtaskMain, /"-p",\s*"plinth",\s*"-p",\s*"plinth-pty"/);
+  assert.match(xtaskMain, /"-p",\s*"folio",\s*"-p",\s*"folio-pty"/);
   assert.match(xtaskDmg, /"Folio\.app"/);
   assert.match(xtaskDmg, /"MacOS\/Folio"/);
   assert.match(xtaskDmg, /MacOS\/Folio-pty/);
@@ -777,7 +777,7 @@ test("all platform release workflows and packagers bundle Folio-pty helper", () 
 
   const macosWorkflow = readFileSync(join(root, ".github/workflows/release-macos.yml"), "utf8");
   const macosVerify = readFileSync(join(root, "release/macos/verify.sh"), "utf8");
-  assert.match(macosWorkflow, /bash release\/build\.sh --target "\$TARGET" -p plinth -p plinth-pty/);
+  assert.match(macosWorkflow, /bash release\/build\.sh --target "\$TARGET" -p folio -p folio-pty/);
   assert.match(macosVerify, /Contents\/MacOS\/Folio-pty/);
 
   const linuxWorkflow = readFileSync(join(root, ".github/workflows/release-linux.yml"), "utf8");
@@ -786,10 +786,10 @@ test("all platform release workflows and packagers bundle Folio-pty helper", () 
   const archPackage = readFileSync(join(root, "release/linux/arch/package.sh"), "utf8");
   const rpmPackage = readFileSync(join(root, "release/linux/rpm/package.sh"), "utf8");
   const rpmSpec = readFileSync(join(root, "release/linux/rpm/plinth.spec"), "utf8");
-  assert.match(linuxWorkflow, /baseline\.sh bash release\/build\.sh --target "\$TARGET" -p plinth -p plinth-pty/);
-  assert.match(linuxWorkflow, /verify-baseline\.sh "target\/\$TARGET\/release\/plinth" "target\/\$TARGET\/release\/plinth-pty"/);
+  assert.match(linuxWorkflow, /baseline\.sh bash release\/build\.sh --target "\$TARGET" -p folio -p folio-pty/);
+  assert.match(linuxWorkflow, /verify-baseline\.sh "target\/\$TARGET\/release\/folio" "target\/\$TARGET\/release\/folio-pty"/);
   assert.match(linuxWorkflow, /grep -q \.\/usr\/bin\/Folio-pty/);
-  assert.match(linuxPackage, /\$release\/plinth-pty/);
+  assert.match(linuxPackage, /\$release\/folio-pty/);
   assert.match(linuxPackage, /--executable "\$appdir\/usr\/bin\/Folio"/);
   assert.match(linuxPackage, /--executable "\$appdir\/usr\/bin\/Folio-pty"/);
   assert.match(archPkgbuild, /\/usr\/bin\/Folio"/);
@@ -806,7 +806,7 @@ test("all platform release workflows and packagers bundle Folio-pty helper", () 
   const windowsNsi = readFileSync(join(root, "release/windows/installer.nsi"), "utf8");
   const windowsWxs = readFileSync(join(root, "release/windows/installer.wxs"), "utf8");
   const windowsVerify = readFileSync(join(root, "release/windows/verify.ps1"), "utf8");
-  assert.match(windowsWorkflow, /bash release\/build\.sh --target "\$TARGET" -p plinth -p plinth-pty/);
+  assert.match(windowsWorkflow, /bash release\/build\.sh --target "\$TARGET" -p folio -p folio-pty/);
   assert.match(windowsWorkflow, /conpty\.ps1 -Destination "target\/\$env:TARGET\/release" -Target \$env:TARGET/);
   assert.match(windowsConpty, /win-x64\/native\/conpty\.dll/);
   assert.match(windowsConpty, /win-arm64\/native\/conpty\.dll/);
@@ -819,12 +819,12 @@ test("all platform release workflows and packagers bundle Folio-pty helper", () 
     assert.match(script, /conpty\.dll/);
     assert.match(script, /OpenConsole\.exe/);
   }
-  assert.match(windowsSign, /plinth-pty\.exe/);
+  assert.match(windowsSign, /folio-pty\.exe/);
 });
 
 test("Windows installer verification passes and checks PLINTH_UPDATE_SHA256", () => {
   const updateScript = readFileSync(
-    join(root, "crates/plinth-app/src/updates/installer/update.ps1"),
+    join(root, "crates/folio-app/src/updates/installer/update.ps1"),
     "utf8",
   );
   const windowsVerify = readFileSync(join(root, "release/windows/verify.ps1"), "utf8");

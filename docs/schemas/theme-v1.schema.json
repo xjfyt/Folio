@@ -1,6 +1,6 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
-  "title": "Plinth theme.toml v1",
+  "title": "Folio theme.toml v1",
   "description": "Shape of the TOML document after parsing. Package files and contrast are checked by cargo xtask theme check.",
   "type": "object",
   "additionalProperties": false,

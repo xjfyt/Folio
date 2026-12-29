@@ -1,0 +1,1179 @@
+use super::*;
+
+#[test]
+fn notebook_defaults_to_new_tab_and_restores_it_on_last_doc_close() {
+    use crate::app::StartAction as Entry;
+    let (mut app, root) = note_app("minc-default-home-tab");
+    let mint = root.join("薄荷.md");
+    shoot(&mut app, "start-workspace");
+    let hit = |app: &App, entry: Entry| {
+        app.hits
+            .start
+            .iter()
+            .find(|(_, target)| *target == entry)
+            .unwrap()
+            .0
+    };
+    assert!(app.new_tab_shown());
+    assert_eq!(app.editor.documents.len(), 1);
+    assert_eq!(app.hits.tabs.len(), 1);
+    assert!(app.tabs.new_tab.w > 0.0);
+    assert_eq!(
+        app.hits
+            .start
+            .iter()
+            .map(|(_, entry)| *entry)
+            .collect::<Vec<_>>(),
+        [
+            Entry::QuickOpen,
+            Entry::NewFile,
+            Entry::OpenFolder,
+            Entry::Settings,
+            Entry::ToggleRecent
+        ]
+    );
+    let field = hit(&app, Entry::QuickOpen);
+    press(&mut app, field);
+    assert!(app.product_search_dialog());
+    let dialog = app.layout.picker;
+    app.close_picker();
+    assert!(app.run_action(crate::keymap::Action::QuickOpen));
+    assert_eq!(app.layout.picker, dialog);
+    app.close_picker();
+    app.open_path(&mint);
+    paint(&mut app);
+    assert_eq!(app.editor.documents.len(), 1);
+    assert_eq!(app.editor.active().unwrap().path.as_ref(), Some(&mint));
+    app.close_tab(0);
+    paint(&mut app);
+    assert!(app.new_tab_shown());
+    let recent = hit(&app, Entry::ToggleRecent);
+    press(&mut app, recent);
+    assert!(app.history.start_recent_expanded);
+    assert_eq!(field, hit(&app, Entry::QuickOpen));
+    shoot(&mut app, "start-recent");
+    let file = hit(&app, Entry::RecentFile(0));
+    press(&mut app, file);
+    assert_eq!(app.editor.active().unwrap().path.as_ref(), Some(&mint));
+    let doc = app.editor.active().unwrap().id;
+    let blank = (app.layout.tree.x + 24.0, app.layout.tree.bottom() - 10.0);
+    click(&mut app, blank);
+    paint(&mut app);
+    assert!(app.new_tab_shown());
+    assert_eq!(app.editor.documents.len(), 2);
+    assert!(app.editor.document(doc).is_some());
+    click(&mut app, blank);
+    assert_eq!(app.editor.documents.len(), 2);
+    app.activate_tab(0);
+    paint(&mut app);
+    click(&mut app, blank);
+    assert!(app.new_tab_shown());
+    assert_eq!(app.editor.documents.len(), 2);
+    let _ = std::fs::remove_dir_all(root.parent().unwrap());
+}
+
+#[test]
+fn start_page_lists_only_recent_files_and_retains_a_new_draft() {
+    use crate::app::StartAction as Entry;
+    let mut app = blank_app(false);
+    app.panels.sidebar.legacy_chrome = false;
+    let dir = sample_folder("start-recent-folder");
+    app.state.recent.push(dir.clone());
+    let file = dir.join("notes.md");
+    std::fs::write(&file, "# Notes").unwrap();
+    app.state.recent_files.push(file.clone());
+    app.relayout();
+    shoot(&mut app, "start-empty");
+    let behind = app.hits.start.clone();
+    let new_file = behind
+        .iter()
+        .find(|(_, action)| *action == Entry::NewFile)
+        .unwrap()
+        .0;
+    assert!(app.is_start_home());
+    assert!(!app.history.start_recent_expanded);
+    app.run_start_action(Entry::QuickOpen);
+    assert!(app.product_search_dialog());
+    assert!(!app.product_search_shows_filters());
+    assert_eq!(app.overlays.picker.hits, [0]);
+    assert_eq!(
+        app.overlays.picker.locations,
+        [crate::app::Recent::File(file)]
+    );
+    let parts = crate::app::workspace::picker::picker_parts(&app, app.picker_rect());
+    assert_eq!(parts.list.h, parts.row_height);
+    shoot(&mut app, "start-folderless-search");
+    app.overlays
+        .picker
+        .input
+        .set_text("no-search-result-987654");
+    app.picker_refresh();
+    app.relayout();
+    assert!(app.overlays.picker.hits.is_empty());
+    shoot(&mut app, "start-no-match");
+    assert_eq!(app.hits.start, behind);
+    let parts = crate::app::workspace::picker::picker_parts(&app, app.picker_rect());
+    assert_eq!(parts.footer.h, 0.0);
+    // 背后的新建按钮仍在原位，点一次只收起浮层。
+    assert!(new_file.y > app.picker_rect().bottom());
+    press(&mut app, new_file);
+    assert!(!app.overlays.picker.open);
+    assert!(app.is_start_home());
+    assert_eq!(app.hits.start, behind);
+    app.run_start_action(Entry::ToggleRecent);
+    shoot(&mut app, "start-recent-files");
+    assert!(
+        !app.hits
+            .start
+            .iter()
+            .any(|(_, entry)| matches!(entry, Entry::Recent(_)))
+    );
+    assert_eq!(app.state.recent, std::slice::from_ref(&dir));
+    assert!(
+        app.hits
+            .start
+            .iter()
+            .any(|(_, entry)| *entry == Entry::RecentFile(0))
+    );
+    app.run_start_action(Entry::ToggleRecent);
+    paint(&mut app);
+    assert!(
+        !app.hits
+            .start
+            .iter()
+            .any(|(_, entry)| *entry == Entry::RecentFile(0))
+    );
+    app.run_start_action(Entry::NewFile);
+    assert!(
+        app.editor
+            .active()
+            .is_some_and(|doc| doc.reading.is_none() && doc.path.is_none())
+    );
+    app.run(Command::Insert("unsaved".into()));
+    let draft = app.editor.active().unwrap().id;
+    app.set_sidebar(true);
+    app.panels.sidebar.motion = None;
+    app.relayout();
+    paint(&mut app);
+    shoot(&mut app, "start-draft-sidebar");
+    let blank = (
+        app.layout.sidebar.x + 20.0,
+        app.layout.sidebar.bottom() - 46.0,
+    );
+    click(&mut app, blank);
+    assert!(!app.start_page_shown());
+    assert_eq!(app.editor.active().unwrap().id, draft);
+    assert_eq!(app.editor.tab_count(), 1);
+    assert!(app.editor.document(draft).unwrap().is_dirty());
+    let _ = std::fs::remove_dir_all(dir);
+}
+
+#[test]
+fn quick_open_in_document_windows_lists_files_without_legacy_workspace_aliases() {
+    use crate::app::{Recent, StartAction};
+    use crate::keymap::Action;
+    let mut app = blank_app(false);
+    app.panels.sidebar.legacy_chrome = false;
+    let dir = folio_config::files::canonicalize(sample_folder("start-locations")).unwrap();
+    let root = dir.join("Notebook");
+    let notes = root.join("研究");
+    std::fs::create_dir_all(&notes).unwrap();
+    let file = notes.join("薄荷.md");
+    let external = dir.join("memo.md");
+    std::fs::write(&file, "# 薄荷").unwrap();
+    std::fs::write(&external, "# Memo").unwrap();
+
+    app.workspaces.workspaces.clear();
+    app.workspaces.ensure_mounted(&root);
+    assert!(app.workspaces.rename_by_path(&root, "录音手记"));
+    app.state.recent = vec![root.clone()];
+    app.state.recent_files = vec![file.clone(), external.clone()];
+    assert_eq!(app.workspace_path_label(&root), root.display().to_string());
+    assert_eq!(
+        app.workspace_path_label(&notes),
+        notes.display().to_string()
+    );
+    assert_eq!(app.workspace_path_label(&dir), dir.display().to_string());
+    app.relayout();
+    app.config.remember_recent_files = Some(false);
+    app.run_start_action(StartAction::QuickOpen);
+    assert!(app.overlays.picker.locations.is_empty());
+    assert!(app.overlays.picker.hits.is_empty());
+    app.close_picker();
+    app.config.remember_recent_files = Some(true);
+    app.run_start_action(StartAction::ToggleRecent);
+    shoot(&mut app, "start-paths");
+    app.run_start_action(StartAction::ToggleRecent);
+    assert!(app.run_action(Action::QuickOpen));
+    assert!(app.product_search_dialog());
+    assert_eq!(
+        app.overlays.picker.locations,
+        [Recent::File(file), Recent::File(external.clone())]
+    );
+    assert_eq!(app.overlays.picker.hits, [0, 1]);
+    shoot(&mut app, "start-locations");
+    app.overlays.picker.input.set_text("薄荷");
+    app.picker_refresh();
+    assert_eq!(
+        app.quick_open_selection(),
+        Some(crate::app::workspace::picker::QuickHit::Location(0))
+    );
+    app.overlays.picker.input.set_text("memo");
+    app.picker_refresh();
+    assert_eq!(
+        app.quick_open_selection(),
+        Some(crate::app::workspace::picker::QuickHit::Location(1))
+    );
+    paint(&mut app);
+    let parts = crate::app::workspace::picker::picker_parts(&app, app.picker_rect());
+    press(&mut app, parts.row(0, 0.0));
+    assert!(app.editor.root().is_none());
+    assert_eq!(app.editor.active().unwrap().path.as_ref(), Some(&external));
+    app.set_sidebar(true);
+    app.panels.sidebar.motion = None;
+    app.relayout();
+    shoot(&mut app, "start-file-sidebar");
+    let blank = (
+        app.layout.sidebar.x + 20.0,
+        app.layout.sidebar.bottom() - 46.0,
+    );
+    click(&mut app, blank);
+    paint(&mut app);
+    assert!(!app.start_page_shown());
+    assert_eq!(app.editor.active().unwrap().path.as_ref(), Some(&external));
+    // 仅够显示一行时，仍能点击当前文稿。
+    let full_height = app.layout.sidebar.h;
+    let row = app.panels.sidebar.navigation.open_tabs[0].0;
+    app.layout.sidebar.h = row.bottom() - app.layout.sidebar.y + 1.0;
+    app.place_notebook_sidebar();
+    assert_eq!(app.panels.sidebar.navigation.open_tabs, [(row, 0)]);
+    app.layout.sidebar.h = full_height;
+    app.place_notebook_sidebar();
+    press(&mut app, row);
+    assert_eq!(app.editor.active().unwrap().path.as_ref(), Some(&external));
+
+    app.open_picker();
+    app.overlays.picker.input.set_text("录音手记");
+    app.picker_refresh();
+    assert!(app.quick_open_selection().is_none());
+    app.close_picker();
+    assert!(app.editor.root().is_none());
+    assert!(app.panels.sidebar.browser.is_none());
+    assert_eq!(app.state.recent, [root]);
+    assert_eq!(app.editor.active().unwrap().path.as_ref(), Some(&external));
+    let _ = std::fs::remove_dir_all(dir);
+}
+
+#[test]
+fn new_tab_accepts_typing_and_ime_without_opening_a_draft() {
+    use winit::event::{ElementState, Ime};
+    use winit::keyboard::{Key, KeyLocation, NativeKeyCode, PhysicalKey};
+    let (mut app, root) = note_app("new-tab-typing");
+    paint(&mut app);
+    assert!(app.takes_text());
+    let key = crate::app::input::keyboard::KeyPress {
+        state: ElementState::Pressed,
+        logical_key: Key::Character("c".into()),
+        physical_key: PhysicalKey::Unidentified(NativeKeyCode::Unidentified),
+        location: KeyLocation::Standard,
+        text: Some("c".into()),
+        repeat: false,
+    };
+    app.on_key_press(&key, "c", None);
+    assert!(app.product_search_dialog());
+    assert_eq!(app.overlays.picker.input.text(), "c");
+    app.close_picker();
+    app.on_ime(Ime::Preedit("bo".into(), Some((2, 2))));
+    assert_eq!(app.ime.field_preedit, "bo");
+    app.on_ime(Ime::Commit("薄荷".into()));
+    assert_eq!(app.overlays.picker.input.text(), "薄荷");
+    shoot(&mut app, "start-search");
+    assert!(app.new_tab_shown());
+    app.picker_accept();
+    paint(&mut app);
+    assert_eq!(
+        app.editor.active().unwrap().path.as_deref(),
+        Some(root.join("薄荷.md").as_path())
+    );
+    assert_eq!(app.editor.documents.len(), 1);
+    let _ = std::fs::remove_dir_all(root.parent().unwrap());
+}
+
+#[test]
+fn new_tab_in_compact_windows_respects_history_and_keeps_folder_navigation() {
+    use crate::app::StartAction as Entry;
+    use crate::keymap::Action;
+
+    let (mut app, root) = note_app("new-tab-compact");
+    app.select_theme(true);
+    app.config.remember_recent_files = Some(false);
+    app.history.start_recent_expanded = true;
+    app.frame
+        .renderer
+        .as_mut()
+        .unwrap()
+        .resize_offscreen(540.0, 410.0, SCALE);
+    app.measure_fonts();
+    app.relayout();
+    shoot(&mut app, "start-compact");
+    assert!(app.new_tab_shown());
+    assert!(app.hits.start.iter().all(|(rect, action)| {
+        rect.w > 0.0
+            && rect.h > 0.0
+            && *rect == rect.intersect(app.layout.editor)
+            && !matches!(
+                action,
+                Entry::ToggleRecent | Entry::Recent(_) | Entry::RecentFile(_)
+            )
+    }));
+    if cfg!(target_os = "macos") {
+        assert_eq!(app.keyboard_action(Action::CloseTab), Action::CloseWindow);
+    }
+    // 紧凑窗口和普通窗口用同一个快速打开面板。
+    app.open_picker();
+    assert!(app.product_search_dialog());
+    app.frame
+        .renderer
+        .as_mut()
+        .unwrap()
+        .resize_offscreen(320.0, 304.0, SCALE);
+    app.relayout();
+    paint(&mut app);
+    assert!(app.product_search_dialog());
+    app.close_picker();
+    app.config.remember_recent_files = Some(true);
+    app.history.files.push(root.join("薄荷.md"));
+    shoot(&mut app, "start-compact-recent");
+    assert!(app.hits.start.iter().any(|(rect, action)| {
+        *action == Entry::RecentFile(0) && *rect == rect.intersect(app.layout.editor)
+    }));
+    let folder = root.join("Recipes");
+    let index = app
+        .editor
+        .workspace
+        .as_ref()
+        .unwrap()
+        .row_of(&folder)
+        .unwrap();
+    app.set_dir_expanded(index, None);
+    assert!(app.new_tab_shown());
+    app.close_tab(0);
+    assert!(app.new_tab_shown());
+    let _ = std::fs::remove_dir_all(root.parent().unwrap());
+}
+
+#[test]
+fn in_document_outline_toggles_and_collapses_overlay_on_outside_click() {
+    use crate::app::{OutlineDisplay, OutlineTarget};
+    use crate::keymap::Action;
+
+    fn settle(app: &mut App) {
+        for _ in 0..8 {
+            app.wait_for_markdown();
+            paint(app);
+        }
+    }
+
+    let (mut app, root) = note_app("in-doc-toc");
+    let doc_path = root.join("toc-demo.md");
+    std::fs::write(
+        &doc_path,
+        "# Top Heading\n\nBody paragraph.\n\n## Sub Section\n",
+    )
+    .unwrap();
+    app.open_path(&doc_path);
+    app.set_sidebar(false);
+    app.panels.sidebar.motion = None;
+    settle(&mut app);
+
+    assert!(app.markdown_outline_eligible());
+    assert_eq!(app.panels.outline.display, OutlineDisplay::Ticks);
+    let rail = app.layout.outline_rail;
+    assert!(rail.w > 0.0 && app.layout.outline.w == 0.0);
+
+    // 1. Wide window: hovering rail opens floating popover, pinning docks cleanly without shifting editor.
+    let editor_before = (app.layout.editor.x, app.layout.editor.w);
+    app.on_mouse_move(rail.x + rail.w * 0.5, rail.y + rail.h * 0.5);
+    settle_hover(&mut app);
+    app.panels.outline.popover_motion = None;
+    paint(&mut app);
+    assert_eq!(app.panels.outline.display, OutlineDisplay::Popover);
+    assert_eq!((app.layout.editor.x, app.layout.editor.w), editor_before);
+
+    let hit_rect = |app: &App, target: OutlineTarget| -> Rect {
+        app.hits
+            .outline
+            .iter()
+            .find(|(_, t)| *t == target)
+            .unwrap_or_else(|| panic!("missing outline hit target {target:?}"))
+            .0
+    };
+    let pin = hit_rect(&app, OutlineTarget::Pin);
+    press(&mut app, pin);
+    paint(&mut app);
+    assert!(app.panels.outline.pinned);
+    assert_eq!(app.panels.outline.display, OutlineDisplay::Docked);
+    assert_eq!((app.layout.editor.x, app.layout.editor.w), editor_before);
+
+    let row1 = hit_rect(&app, OutlineTarget::Row(1));
+    press(&mut app, row1);
+    settle(&mut app);
+    let doc = app.editor.active().unwrap();
+    assert!(doc.text().pos_to_line_col(doc.selection.head).0 > 0);
+
+    let unpin = hit_rect(&app, OutlineTarget::Pin);
+    press(&mut app, unpin);
+    app.dismiss_outline_popover();
+    app.panels.outline.popover_motion = None;
+    paint(&mut app);
+    assert!(!app.panels.outline.pinned);
+    assert_eq!(app.panels.outline.display, OutlineDisplay::Ticks);
+
+    // 2. Narrow window: ShowOutline opens forced popover and dismisses when clicking outside on the canvas.
+    app.frame.renderer =
+        Some(Renderer::offscreen(800.0, 700.0, SCALE, app.palette.frame_bg, None, None).unwrap());
+    app.relayout();
+    paint(&mut app);
+    let editor_narrow = (app.layout.editor.x, app.layout.editor.w);
+    app.run_action(Action::ShowOutline);
+    app.panels.outline.popover_motion = None;
+    paint(&mut app);
+    assert!(app.panels.outline.popover_open && !app.panels.outline.can_dock);
+    assert_eq!((app.layout.editor.x, app.layout.editor.w), editor_narrow);
+
+    let outside = Rect::new(
+        app.layout.outline.right() + 24.0,
+        app.layout.editor.y + 80.0,
+        20.0,
+        20.0,
+    );
+    press(&mut app, outside);
+    app.panels.outline.popover_motion = None;
+    paint(&mut app);
+    assert!(!app.panels.outline.popover_open && app.layout.outline.w == 0.0);
+
+    let _ = std::fs::remove_dir_all(root.parent().unwrap());
+}
+
+#[test]
+fn writing_sidebar_resizes_below_its_default_and_restores_the_saved_width() {
+    use crate::app::workspace::notebook::SidebarTarget;
+
+    let (mut app, root) = note_app("writing-narrow-sidebar");
+    app.state.panel_width = None;
+    app.restore_panel_width();
+    paint(&mut app);
+    assert_eq!(app.layout.sidebar.w, 230.0);
+    let y = app.layout.tree.y + 40.0;
+    app.on_mouse_move(app.layout.sidebar.right(), y);
+    app.on_mouse_down(MouseButton::Left);
+    app.on_mouse_move(200.0, y);
+    assert_eq!(app.layout.sidebar.w, 200.0);
+    app.on_mouse_move(140.0, y);
+    app.on_mouse_up(MouseButton::Left);
+    assert!(app.panels.sidebar.visible);
+    assert_eq!(app.state.panel_width, Some(180.0));
+
+    app.panels.sidebar.width = app.default_sidebar_width();
+    app.restore_panel_width();
+    paint(&mut app);
+    assert_eq!(app.layout.sidebar.w, 180.0);
+    let nav = &app.panels.sidebar.navigation;
+    assert!(nav.folder_menu.right() <= nav.search.x);
+    assert!(nav.search.right() <= nav.new_menu.x);
+    assert!(nav.new_menu.right() <= app.layout.sidebar.right());
+    for (button, target) in [
+        (nav.search, SidebarTarget::Search),
+        (nav.new_menu, SidebarTarget::NewMenu),
+        (nav.new_folder, SidebarTarget::NewFolder),
+        (nav.collapse_all, SidebarTarget::CollapseAll),
+    ] {
+        assert_eq!(
+            app.notebook_sidebar_at(button.x + button.w / 2.0, button.y + button.h / 2.0),
+            Some(target)
+        );
+    }
+    let bar = nav.explorer_bar;
+    app.on_mouse_move(bar.x + 10.0, bar.y + bar.h / 2.0);
+    shoot(&mut app, "writing-narrow-sidebar");
+
+    let splitter = (app.layout.sidebar.right(), y);
+    click(&mut app, splitter);
+    click(&mut app, splitter);
+    assert_eq!(app.layout.sidebar.w, 230.0);
+    assert_eq!(app.state.panel_width, Some(230.0));
+    let _ = std::fs::remove_dir_all(root.parent().unwrap());
+}
+
+#[test]
+fn sidebar_click_uses_event_position_even_when_cursor_has_left() {
+    let (mut app, root) = note_app("sidebar-event-position");
+    app.open_path(&root.join("薄荷.md"));
+    app.frame.renderer = Some(
+        folio_render::Renderer::offscreen(560.0, 720.0, SCALE, app.palette.frame_bg, None, None)
+            .unwrap(),
+    );
+    app.relayout();
+    app.show_files();
+    app.panels.sidebar.motion = None;
+    paint(&mut app);
+    assert!(app.panels.sidebar.peek);
+    let search = app.panels.sidebar.navigation.search;
+
+    // 按键前派发的坐标在搜索按钮上，但查询系统指针时它已离开窗口。
+    app.window_cursor_moved(440.0, 220.0, true);
+    app.window_cursor_moved(search.x + search.w / 2.0, search.y + search.h / 2.0, false);
+    assert!(!app.cursor_inside());
+    app.on_mouse_down(MouseButton::Left);
+    app.on_mouse_up(MouseButton::Left);
+    assert!(app.overlays.picker.open);
+}
+
+#[test]
+fn floating_editor_has_a_continuous_border_on_all_four_sides() {
+    let (mut app, root) = note_app("writing-card-outline");
+    app.config.ui_tab_bar_mode = Some(folio_config::TabBarMode::MultiOnly);
+    app.config.ui_animations = Some(false);
+    app.open_path(&root.join("薄荷.md"));
+    app.set_sidebar(true);
+    for joined in [false, true] {
+        if joined {
+            app.config.ui_tab_bar_mode = Some(folio_config::TabBarMode::Always);
+            app.config.ui_tab_style = Some(folio_config::TabStyle::Joined);
+            app.relayout();
+        }
+        shoot(&mut app, if joined { "card-joined" } else { "card-solo" });
+        let card = app.layout.card;
+        assert!(app.layout.card_radius > 0.0);
+        let renderer = app.frame.renderer.as_ref().unwrap();
+        let image = renderer.image().unwrap();
+        let scale = renderer.scale_factor();
+        let pixel = |x: f32, y: f32| {
+            image.pixels[(y * scale) as usize * image.width as usize + (x * scale) as usize]
+        };
+        let x = card.x + card.w * 0.75;
+        let y = card.y + card.h * 0.5;
+        // 阴影会令各边的亮度略有差异。逐边比较描线和外侧背景，防止漏画或重复描边。
+        let edges = [
+            (card.x - 0.5, y, -2.0, 0.0),
+            (card.right() + 0.5, y, 2.0, 0.0),
+            (x, card.y - 0.5, 0.0, -2.0),
+            (x, card.bottom() + 0.5, 0.0, 2.0),
+        ];
+        let reference = pixel(x, card.bottom() + 0.5) & 0xff;
+        for (x, y, dx, dy) in edges {
+            let edge = pixel(x, y) & 0xff;
+            let outside = pixel(x + dx, y + dy) & 0xff;
+            assert!(
+                edge + 6 < outside && edge.abs_diff(reference) <= 4,
+                "joined={joined} ({x}, {y}): edge={edge}, outside={outside}, bottom={reference}"
+            );
+        }
+    }
+    let _ = std::fs::remove_dir_all(root.parent().unwrap());
+}
+
+#[test]
+fn collapsed_header_keeps_new_tab_still_on_hover() {
+    let (mut app, root) = note_app("collapsed-header-new-tab");
+    app.config.ui_tab_bar_mode = Some(folio_config::TabBarMode::MultiOnly);
+    let note = root.join("i.md");
+    std::fs::write(&note, "# i\n").unwrap();
+    app.open_path(&note);
+    app.set_sidebar(false);
+    app.pointer.cursor_inside = false;
+    app.track_modules();
+    paint(&mut app);
+    assert!(!app.tab_strip_shown());
+    assert_eq!(app.layout.sidebar_button.w, 0.0);
+
+    // 从右侧靠近短标题旁的 +，包括按钮左缘，整个过程都不应把目标推走。
+    let plus = app.tabs.new_tab;
+    let y = plus.y + plus.h * 0.5;
+    for x in [
+        plus.right() + 8.0,
+        plus.right() - 1.0,
+        plus.x,
+        plus.x + plus.w * 0.5,
+    ] {
+        app.on_mouse_move(x, y);
+        app.track_modules();
+        paint(&mut app);
+        assert_eq!(app.tabs.new_tab, plus, "pointer x={x}");
+        if plus.contains(x, y) {
+            assert_eq!(app.pointer.hover, Hover::NewTab);
+        }
+    }
+    press(&mut app, plus);
+    assert_eq!(app.editor.tab_count(), 2);
+    assert!(app.new_tab_shown());
+    let _ = std::fs::remove_dir_all(root.parent().unwrap());
+}
+
+#[test]
+fn writing_workspace_card_tabs_and_header_behavior() {
+    let (mut app, root) = note_app("writing-card-behavior");
+    app.config.ui_tab_bar_mode = Some(folio_config::TabBarMode::MultiOnly);
+    app.config.status_bar_mode = Some(folio_config::StatusBarMode::Floating);
+    let mint = root.join("薄荷.md");
+    let tea = root.join("Recipes/茶.md");
+    paint(&mut app);
+
+    // The picker sits immediately before the new menu in the workspace header.
+    let nav = &app.panels.sidebar.navigation;
+    assert_eq!(nav.files_tab, Rect::default());
+    assert!(nav.folder_menu.w > 0.0 && nav.new_menu.x > nav.folder_menu.right());
+    assert_eq!(nav.search.y, nav.folder_menu.y);
+    assert_eq!(nav.search.y, nav.new_menu.y);
+    assert_eq!(nav.explorer_bar.y, nav.search.bottom());
+    let search = nav.search;
+    press(&mut app, search);
+    assert!(app.overlays.picker.open);
+    let _ = app.run_action(crate::keymap::Action::QuickOpen);
+    assert!(!app.overlays.picker.open);
+
+    // Closing sidebar in single-file mode expands the card and reveals top-left tools only on top-left hover.
+    app.open_path(&mint);
+    paint(&mut app);
+    app.set_sidebar(false);
+    app.panels.sidebar.motion = None;
+    app.pointer.cursor_inside = false;
+    app.relayout();
+    paint(&mut app);
+    assert_eq!(app.layout.card.y, 0.0);
+    assert_eq!(app.layout.sidebar_button.w, 0.0);
+
+    app.pointer.cursor_inside = true;
+    app.on_mouse_move(420.0, 18.0);
+    app.relayout();
+    paint(&mut app);
+    assert_eq!(app.layout.sidebar_button.w, 0.0);
+
+    let sb_x = app.layout.sidebar_button.x;
+    app.on_mouse_move(sb_x + 12.0, 18.0);
+    app.relayout();
+    paint(&mut app);
+    assert_eq!(app.layout.sidebar_button.w, crate::theme::SIDEBAR_TRIGGER_W);
+    assert!(app.hits.workspace_history[0].w > 0.0);
+
+    // Multi-tab Joined sits flush above the card (always showing terminal button); Pill sits inside the card.
+    // Collapsing the sidebar expands both Joined and Pill flush to the window.
+    app.set_sidebar(true);
+    app.panels.sidebar.motion = None;
+    app.config.terminal_enabled = Some(true);
+    app.terminal.open = false;
+    app.pointer.cursor_inside = true;
+    app.on_mouse_move(420.0, 200.0);
+    app.config.ui_tab_bar_mode = Some(folio_config::TabBarMode::Always);
+    app.new_tab();
+    app.open_path(&tea);
+    app.config.ui_tab_style = Some(folio_config::TabStyle::Joined);
+    app.track_modules();
+    app.relayout();
+    paint(&mut app);
+    assert!(app.tab_strip_shown());
+    assert!(app.hits.crumbs.is_empty());
+    let tab0 = app.hits.tabs[0].tab;
+    assert_eq!(app.layout.card.y, crate::theme::OUTER_TAB_BAR_END);
+    assert_eq!(app.layout.card_radius, crate::theme::RADIUS_ISLAND);
+    assert!((tab0.x - app.layout.card.x).abs() <= 0.5);
+    assert!(tab0.bottom() <= app.layout.card.y + 0.5);
+    assert_eq!(app.layout.terminal_button.w, crate::theme::BUTTON);
+
+    app.set_sidebar(false);
+    app.panels.sidebar.motion = None;
+    app.on_mouse_move(420.0, 200.0);
+    app.track_modules();
+    app.relayout();
+    paint(&mut app);
+    let collapsed_joined_tab0 = app.hits.tabs[0].tab;
+    assert_eq!(app.layout.card.x, 0.0);
+    assert_eq!(app.layout.card.w, app.layout.window.w);
+    assert_eq!(app.layout.card.bottom(), app.layout.window.bottom());
+    assert_eq!(app.layout.card.y, crate::theme::OUTER_TAB_BAR_END);
+    assert_eq!(app.layout.card_radius, 0.0);
+    assert_eq!(app.layout.sidebar_button.w, 0.0);
+    assert!((collapsed_joined_tab0.x - app.layout.sidebar_button.x).abs() <= 0.5);
+    assert_eq!(app.layout.terminal_button.w, crate::theme::BUTTON);
+
+    let sb_x = app.layout.sidebar_button.x;
+    app.on_mouse_move(sb_x + 6.0, 18.0);
+    app.track_modules();
+    app.relayout();
+    paint(&mut app);
+    let hovered_joined_tab0 = app.hits.tabs[0].tab;
+    assert_eq!(app.layout.sidebar_button.w, crate::theme::SIDEBAR_TRIGGER_W);
+    assert!(hovered_joined_tab0.x >= app.layout.sidebar_button.right() + 5.5);
+
+    app.on_mouse_move(420.0, 200.0);
+    app.track_modules();
+    app.relayout();
+    paint(&mut app);
+    assert_eq!(app.layout.sidebar_button.w, 0.0);
+
+    app.set_sidebar(true);
+    app.panels.sidebar.motion = None;
+    app.config.ui_tab_style = Some(folio_config::TabStyle::Pill);
+    app.track_modules();
+    app.relayout();
+    paint(&mut app);
+    let tab0 = app.hits.tabs[0].tab;
+    assert_eq!(app.layout.card.y, crate::theme::CARD_MARGIN);
+    assert!(tab0.y >= app.layout.card.y);
+    assert!(tab0.bottom() <= app.layout.top_bar.bottom());
+    assert!((tab0.x - (app.layout.card.x + 6.0)).abs() <= 0.5);
+    assert!(((tab0.y - app.layout.card.y) - (tab0.x - app.layout.card.x)).abs() <= 0.5);
+    assert_eq!(app.layout.terminal_button.w, 0.0);
+
+    // Collapsing the sidebar in Pill mode expands the card flush to the window and auto-hides the top-left sidebar button.
+    app.set_sidebar(false);
+    app.panels.sidebar.motion = None;
+    app.on_mouse_move(420.0, 200.0);
+    app.track_modules();
+    app.relayout();
+    paint(&mut app);
+    let collapsed_tab0 = app.hits.tabs[0].tab;
+    assert_eq!(app.layout.card.y, 0.0);
+    assert_eq!(app.layout.card_radius, 0.0);
+    assert_eq!(app.layout.sidebar_button.w, 0.0);
+    assert!((collapsed_tab0.x - app.layout.sidebar_button.x).abs() <= 0.5);
+
+    let sb_x = app.layout.sidebar_button.x;
+    app.on_mouse_move(sb_x + 6.0, 18.0);
+    app.track_modules();
+    app.relayout();
+    paint(&mut app);
+    let hovered_tab0 = app.hits.tabs[0].tab;
+    assert_eq!(app.layout.sidebar_button.w, crate::theme::SIDEBAR_TRIGGER_W);
+    assert!(hovered_tab0.x >= app.layout.sidebar_button.right() + 5.5);
+
+    app.on_mouse_move(420.0, 200.0);
+    app.track_modules();
+    app.relayout();
+    paint(&mut app);
+    assert_eq!(app.layout.sidebar_button.w, 0.0);
+
+    // Terminal button in Pill and single-doc modes is hidden until hovering the top-right corner or opened.
+    app.set_sidebar(true);
+    app.panels.sidebar.motion = None;
+    app.track_modules();
+    app.relayout();
+    paint(&mut app);
+    assert_eq!(app.layout.terminal_button.w, 0.0);
+
+    let hot_x = app.layout.top_bar.right() - 16.0;
+    app.on_mouse_move(hot_x, 18.0);
+    app.track_modules();
+    app.relayout();
+    paint(&mut app);
+    assert_eq!(app.layout.terminal_button.w, crate::theme::BUTTON);
+
+    app.on_mouse_move(420.0, 200.0);
+    app.track_modules();
+    app.relayout();
+    paint(&mut app);
+    assert_eq!(app.layout.terminal_button.w, 0.0);
+
+    app.terminal.open = true;
+    app.track_modules();
+    app.relayout();
+    paint(&mut app);
+    assert_eq!(app.layout.terminal_button.w, crate::theme::BUTTON);
+
+    // Single-document mode uses the 1-row clean header
+    // and hides the terminal button until hovering the top-right corner.
+    app.terminal.open = false;
+    app.config.ui_tab_bar_mode = Some(folio_config::TabBarMode::MultiOnly);
+    while app.editor.tabs().len() > 1 {
+        let last = app.editor.tabs().len() - 1;
+        app.close_tab(last);
+    }
+    assert!(!app.tab_strip_shown());
+    app.on_mouse_move(420.0, 200.0);
+    app.track_modules();
+    app.relayout();
+    paint(&mut app);
+    assert_eq!(app.layout.terminal_button.w, 0.0);
+
+    let solo_hot_x = app.layout.top_bar.right() - 16.0;
+    app.on_mouse_move(solo_hot_x, 18.0);
+    app.track_modules();
+    app.relayout();
+    paint(&mut app);
+    assert_eq!(app.layout.terminal_button.w, crate::theme::BUTTON);
+
+    // Always keeps the tab strip visible even when the sidebar closes.
+    app.config.ui_tab_bar_mode = Some(folio_config::TabBarMode::Always);
+    app.set_sidebar(true);
+    app.panels.sidebar.motion = None;
+    app.track_modules();
+    app.relayout();
+    paint(&mut app);
+    assert!(app.tab_strip_shown());
+    assert!(app.layout.view_header.h > 0.0);
+
+    app.set_sidebar(false);
+    app.panels.sidebar.motion = None;
+    app.on_mouse_move(420.0, 200.0);
+    app.track_modules();
+    app.relayout();
+    paint(&mut app);
+    assert!(app.tab_strip_shown());
+    assert_eq!(app.hits.tabs.len(), 1);
+
+    app.config.ui_tab_bar_mode = Some(folio_config::TabBarMode::MultiOnly);
+    app.track_modules();
+    app.relayout();
+    paint(&mut app);
+    assert!(!app.tab_strip_shown());
+    assert_eq!(app.layout.view_header.h, 0.0);
+    assert_eq!(app.layout.card.y, 0.0);
+    assert_eq!(app.layout.sidebar_button.w, 0.0);
+
+    let sb_x = app.layout.sidebar_button.x;
+    app.on_mouse_move(sb_x + 6.0, 18.0);
+    app.track_modules();
+    app.relayout();
+    paint(&mut app);
+    assert_eq!(app.layout.sidebar_button.w, crate::theme::SIDEBAR_TRIGGER_W);
+    assert!(app.hits.workspace_history[0].w > 0.0);
+    assert!(app.hits.workspace_history[0].y < crate::theme::TOP_BAR_END);
+
+    // Moving cursor away from sidebar_button retracts immediately even if hover was previously Hover::SidebarButton.
+    app.set_hover(Hover::SidebarButton);
+    app.on_mouse_move(420.0, 200.0);
+    assert_eq!(app.layout.sidebar_button.w, 0.0);
+    paint(&mut app);
+    assert_eq!(app.layout.sidebar_button.w, 0.0);
+
+    let _ = std::fs::remove_dir_all(root.parent().unwrap());
+}
+
+#[test]
+fn writing_sidebar_pins_and_workspace_switcher_management() {
+    use crate::app::input::context_menu::{MenuCommand, MenuIcon, MenuTarget, PopupRow};
+    use crate::app::workspace::notebook::SidebarSection;
+    use crate::icons::UiIcon;
+
+    let (mut app, root) = note_app("writing-sidebar-pins");
+    let parent = root.parent().unwrap();
+    let mint = root.join("薄荷.md");
+    let recipes = root.join("Recipes");
+    let tea = recipes.join("茶.md");
+    let alpha_dir = parent.join("AlphaVault");
+    let beta_dir = parent.join("BetaVault");
+    let keep_file = beta_dir.join("keep.md");
+    std::fs::create_dir_all(&alpha_dir).unwrap();
+    std::fs::create_dir_all(&beta_dir).unwrap();
+    std::fs::write(&keep_file, "# Keep\n").unwrap();
+
+    app.set_note_pinned(&recipes, true);
+    app.set_note_pinned(&mint, true);
+    app.open_path(&tea);
+    app.state.notebook_workspaces.push(alpha_dir.clone());
+    app.state.notebook_workspaces.push(beta_dir.clone());
+    paint(&mut app);
+
+    // Pinned folder & note click selection / opening and collapsible section headers.
+    let sections = &app.panels.sidebar.navigation.sections;
+    assert_eq!(sections.len(), 1);
+    assert_eq!(sections[0].1, SidebarSection::Pinned);
+    assert_eq!(app.panels.sidebar.navigation.pinned_items.len(), 2);
+    let folder_row = app.panels.sidebar.navigation.pinned_items[0].0;
+    press(&mut app, folder_row);
+    paint(&mut app);
+    assert_eq!(
+        app.editor
+            .workspace
+            .as_ref()
+            .and_then(|ws| ws.selected_entry())
+            .map(|e| e.path.as_path()),
+        Some(recipes.as_path())
+    );
+    let note_row = app.panels.sidebar.navigation.pinned_items[1].0;
+    press(&mut app, note_row);
+    paint(&mut app);
+    assert_eq!(
+        app.editor.active().and_then(|d| d.path.as_ref()),
+        Some(&mint)
+    );
+
+    let pinned_head = app.panels.sidebar.navigation.sections[0].0;
+    press(&mut app, pinned_head);
+    paint(&mut app);
+    assert!(app.panels.sidebar.navigation.pinned_items.is_empty());
+    press(&mut app, pinned_head);
+    paint(&mut app);
+    assert_eq!(app.panels.sidebar.navigation.pinned_items.len(), 2);
+
+    // Compose button opens downward SidebarNew popup menu.
+    let new_menu = app.panels.sidebar.navigation.new_menu;
+    press(&mut app, new_menu);
+    shoot(&mut app, "writing-sidebar-new");
+    let menu = app
+        .overlays
+        .context_menu
+        .as_ref()
+        .expect("SidebarNew menu open");
+    assert_eq!(menu.target, MenuTarget::SidebarNew);
+    let icons: Vec<_> = menu.popup.as_ref().unwrap().levels[0]
+        .rows
+        .iter()
+        .filter_map(|row| match row {
+            PopupRow::Item {
+                icon: Some(MenuIcon::Anchor(icon)),
+                ..
+            } => Some(*icon),
+            _ => None,
+        })
+        .collect();
+    assert_eq!(
+        icons,
+        [UiIcon::FilePlus, UiIcon::FolderPlus, UiIcon::WorkspacePlus]
+    );
+    app.dismiss_popup();
+
+    // Switcher right-click: active row disables Hide from List; pinning inactive sorts first; hiding leaves files intact.
+    let trigger = app.panels.sidebar.navigation.folder_menu;
+    press(&mut app, trigger);
+    paint(&mut app);
+    let row0 = app
+        .overlays
+        .context_menu
+        .as_ref()
+        .unwrap()
+        .popup
+        .as_ref()
+        .unwrap()
+        .levels[0]
+        .row_rects[0];
+    right_click(&mut app, (row0.x + row0.w * 0.5, row0.y + row0.h * 0.5));
+    assert!(
+        menu_commands(&app)
+            .into_iter()
+            .any(|(c, enabled)| c == MenuCommand::WorkspaceHideFromList && !enabled)
+    );
+    app.dismiss_popup();
+
+    press(&mut app, trigger);
+    paint(&mut app);
+    let row2 = app
+        .overlays
+        .context_menu
+        .as_ref()
+        .unwrap()
+        .popup
+        .as_ref()
+        .unwrap()
+        .levels[0]
+        .row_rects[2];
+    right_click(&mut app, (row2.x + row2.w * 0.5, row2.y + row2.h * 0.5));
+    app.run_menu_command(MenuCommand::WorkspacePinToggle);
+    assert!(app.state.is_folder_pinned(&beta_dir));
+
+    press(&mut app, trigger);
+    paint(&mut app);
+    let menu = app.overlays.context_menu.as_ref().unwrap();
+    assert_eq!(
+        menu.target,
+        MenuTarget::NotebookWorkspaces {
+            roots: vec![beta_dir.clone(), root.clone(), alpha_dir],
+        }
+    );
+    assert!(matches!(
+        &menu.popup.as_ref().unwrap().levels[0].rows[0],
+        PopupRow::Item {
+            icon: Some(MenuIcon::Workspace { pinned: true, .. }),
+            ..
+        }
+    ));
+    let pinned_rect = menu.popup.as_ref().unwrap().levels[0].row_rects[0];
+    right_click(
+        &mut app,
+        (
+            pinned_rect.x + pinned_rect.w * 0.5,
+            pinned_rect.y + pinned_rect.h * 0.5,
+        ),
+    );
+    app.run_menu_command(MenuCommand::WorkspaceHideFromList);
+    assert!(!app.state.is_folder_pinned(&beta_dir));
+    assert!(!app.state.notebook_workspaces.contains(&beta_dir));
+    assert!(keep_file.is_file());
+
+    let _ = std::fs::remove_dir_all(parent);
+}
+
+#[test]
+fn windows_custom_title_bar_aligns_controls_above_writing_card() {
+    let prev_lights = crate::layout::traffic_lights_end();
+    crate::layout::set_traffic_lights_end(0.0);
+
+    let (mut app, root) = note_app("win-titlebar-align");
+    app.config.ui_tab_bar_mode = Some(folio_config::TabBarMode::MultiOnly);
+    let tea = root.join("Recipes/茶.md");
+    let mint = root.join("薄荷.md");
+    app.window.app_menu = true;
+    app.config.ui_menu_bar = Some(false);
+    app.window.controls = true;
+    app.open_path(&tea);
+    for _ in 0..3 {
+        app.wait_for_markdown();
+        paint(&mut app);
+    }
+
+    assert!(!app.tab_strip_shown());
+    assert_eq!(app.layout.card.y, crate::theme::TOP_BAR_END);
+    assert_eq!(app.layout.top_bar.y, 0.0);
+    assert!((app.layout.top_bar.bottom() - app.layout.card.y).abs() <= 0.5);
+    assert!((app.layout.controls.right() - app.layout.card.right()).abs() <= 0.5);
+
+    let center_y = |r: Rect| r.y + r.h * 0.5;
+    let cy = center_y(app.layout.controls);
+    assert!((cy - 20.0).abs() <= 0.5, "controls center y={cy}");
+    assert!((center_y(app.layout.app_menu_button) - cy).abs() <= 0.5);
+    assert!((center_y(app.layout.sidebar_button) - cy).abs() <= 0.5);
+    assert!((center_y(app.layout.doc_actions) - cy).abs() <= 0.5);
+    assert!(
+        app.layout.doc_actions.right() <= app.layout.controls.x - 10.0,
+        "doc_actions={:?}, controls={:?}",
+        app.layout.doc_actions,
+        app.layout.controls
+    );
+    let single_controls = app.layout.controls;
+
+    // Multi-tab Joined mode keeps controls vertically locked at the same row.
+    app.new_tab();
+    app.open_path(&mint);
+    for _ in 0..3 {
+        app.wait_for_markdown();
+        paint(&mut app);
+    }
+    assert!(app.tab_strip_shown());
+    app.config.ui_tab_style = Some(folio_config::TabStyle::Joined);
+    app.relayout();
+    paint(&mut app);
+    assert_eq!(app.layout.card.y, crate::theme::OUTER_TAB_BAR_END);
+    assert_eq!(app.layout.controls.y, single_controls.y);
+    assert_eq!(app.layout.controls.h, single_controls.h);
+    assert!((app.layout.controls.right() - app.layout.card.right()).abs() <= 0.5);
+
+    // Multi-tab Pill mode places pills in the outer top bar on Windows without shifting controls.
+    app.config.ui_tab_style = Some(folio_config::TabStyle::Pill);
+    app.relayout();
+    paint(&mut app);
+    assert_eq!(app.layout.card.y, crate::theme::TOP_BAR_END);
+    assert_eq!(app.layout.controls.y, single_controls.y);
+    assert_eq!(app.layout.controls.h, single_controls.h);
+    assert!((app.layout.controls.right() - app.layout.card.right()).abs() <= 0.5);
+
+    // macOS mode keeps CARD_MARGIN inset for single-doc view.
+    crate::layout::set_traffic_lights_end(prev_lights);
+    app.window.app_menu = false;
+    app.window.controls = false;
+    while app.editor.tabs().len() > 1 {
+        let last = app.editor.tabs().len() - 1;
+        app.close_tab(last);
+    }
+    app.relayout();
+    paint(&mut app);
+    assert_eq!(app.layout.card.y, crate::theme::CARD_MARGIN);
+    assert_eq!(app.layout.controls.w, 0.0);
+}
+
+#[test]
+fn first_tab_left_edge_aligns_with_sidebar_and_pane_dividers() {
+    use crate::keymap::Action;
+
+    let (mut app, root) = note_app("tab-align-sidebar-edge");
+    let mint = root.join("薄荷.md");
+    let tea = root.join("Recipes/茶.md");
+    app.open_path(&mint);
+    app.set_sidebar(true);
+    app.panels.sidebar.motion = None;
+    app.config.ui_tab_bar_mode = Some(folio_config::TabBarMode::Always);
+    app.config.ui_tab_style = Some(folio_config::TabStyle::Joined);
+    app.relayout();
+    paint(&mut app);
+
+    // 1. Always 模式单标签 + 侧栏展开：首标签左缘与侧栏右边线、卡片左缘严格对齐。
+    assert!(app.tab_strip_shown());
+    let tab0 = app.hits.tabs[0].tab;
+    assert!(
+        (tab0.x - app.layout.sidebar.right()).abs() <= 0.5,
+        "Always single-tab tab0.x={} should align with sidebar.right={}",
+        tab0.x,
+        app.layout.sidebar.right()
+    );
+    assert!((tab0.x - app.layout.card.x).abs() <= 0.5);
+
+    // 2. 多标签 + Flat 平面模式 + 侧栏展开：首标签左缘仍与侧栏右边线严格对齐。
+    app.new_tab();
+    app.open_path(&tea);
+    app.config.ui_editor_surface = Some(folio_config::SurfaceStyle::Flat);
+    app.relayout();
+    paint(&mut app);
+    let flat_tab0 = app.hits.tabs[0].tab;
+    assert!(
+        (flat_tab0.x - app.layout.sidebar.right()).abs() <= 0.5,
+        "Flat multi-tab tab0.x={} should align with sidebar.right={}",
+        flat_tab0.x,
+        app.layout.sidebar.right()
+    );
+
+    // 3. 分屏模式：左侧窗格首标签左缘与侧栏右边线对齐，右侧窗格标签栏左缘与分屏边线对齐。
+    app.config.ui_editor_surface = Some(folio_config::SurfaceStyle::Theme);
+    app.run_action(Action::SplitRight);
+    app.relayout();
+    paint(&mut app);
+    assert!(app.editor.panes.is_split());
+    assert_eq!(app.panes.rects.len(), 2);
+    let left_pane = app.panes.rects[0];
+    let right_pane = app.panes.rects[1];
+    assert!(
+        (left_pane.tabs.x - app.layout.sidebar.right()).abs() <= 0.5,
+        "Split left pane tabs.x={} should align with sidebar.right={}",
+        left_pane.tabs.x,
+        app.layout.sidebar.right()
+    );
+    assert!(
+        (right_pane.tabs.x - right_pane.whole.x).abs() <= 0.5,
+        "Split right pane tabs.x={} should align with right_pane.whole.x={}",
+        right_pane.tabs.x,
+        right_pane.whole.x
+    );
+    // 收起再展开侧栏后，分屏左侧窗格标签仍能准确回到侧栏右边线。
+    app.set_sidebar(false);
+    app.panels.sidebar.motion = None;
+    app.relayout();
+    paint(&mut app);
+    let collapsed_left = app.panes.rects[0];
+    assert!(collapsed_left.tabs.x >= app.layout.sidebar_button.right());
+    app.set_sidebar(true);
+    app.panels.sidebar.motion = None;
+    app.relayout();
+    paint(&mut app);
+    let restored_left = app.panes.rects[0];
+    assert!(
+        (restored_left.tabs.x - app.layout.sidebar.right()).abs() <= 0.5,
+        "Restored split left pane tabs.x={} should align with sidebar.right={}",
+        restored_left.tabs.x,
+        app.layout.sidebar.right()
+    );
+
+    // 4. 传统（非写作工作区）布局：首标签左缘与侧栏右边线对齐。
+    let mut legacy = app_with(&mint, false);
+    legacy.open_path(&tea);
+    legacy.set_sidebar(true);
+    legacy.panels.sidebar.motion = None;
+    legacy.relayout();
+    paint(&mut legacy);
+    let legacy_tab0 = legacy.hits.tabs[0].tab;
+    assert!(
+        (legacy_tab0.x - legacy.layout.sidebar.right()).abs() <= 0.5,
+        "Legacy layout tab0.x={} should align with sidebar.right={}",
+        legacy_tab0.x,
+        legacy.layout.sidebar.right()
+    );
+
+    let _ = std::fs::remove_dir_all(root.parent().unwrap());
+}

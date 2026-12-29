@@ -7,7 +7,7 @@ import subprocess
 import tempfile
 
 ROOT = Path(__file__).resolve().parents[2]
-BASELINES = ("v0.0.8", "v0.0.11", "v0.1.0-beta.7")
+BASELINES = ("v0.1.4", "v0.1.3", "v0.1.2", "v0.1.1", "v0.0.8", "v0.0.11", "v0.1.0-beta.7")
 
 # Use the actual backup writer and restoration logic from each checkout.
 EDITOR = r'''
@@ -42,7 +42,7 @@ fn compat_round_trip_editor() {
 APP = r'''
 #[test]
 fn compat_round_trip_history_and_config() {
-    use plinth_config::Config;
+    use folio_config::Config;
     let root = PathBuf::from(std::env::var_os("COMPAT_ROOT").unwrap());
     let path = root.join("config.json");
     let history = root.join("local-history");
@@ -75,15 +75,21 @@ fn compat_round_trip_history_and_config() {
 '''
 
 
+def crate_prefix(work):
+    # Folio releases through 0.1.4 still used the original Rust package names.
+    return "folio" if (work / "crates/folio-editor").is_dir() else "plinth"
+
+
 def checkout(path, rev):
     path.mkdir()
     with subprocess.Popen(["git", "archive", rev], cwd=ROOT, stdout=subprocess.PIPE) as git:
         subprocess.run(["tar", "-xf", "-", "-C", path], stdin=git.stdout, check=True)
     if git.returncode:
         raise RuntimeError(f"git archive failed for {rev}")
+    prefix = crate_prefix(path)
     for rel, test in [
-        ("plinth-editor/src/backup/tests.rs", EDITOR),
-        ("plinth-app/src/app/workspace/local_history.rs", APP),
+        (f"{prefix}-editor/src/backup/tests.rs", EDITOR),
+        (f"{prefix}-app/src/app/workspace/local_history.rs", APP.replace("folio_config", f"{prefix}_config")),
     ]:
         target = path / "crates" / rel
         if not target.is_file() or target.is_symlink():
@@ -108,8 +114,9 @@ def test_env(root, work, step):
 
 def run_step(root, work, step):
     print(f"{step}: {work.name}", flush=True)
+    prefix = crate_prefix(work)
     result = subprocess.run(
-        ["cargo", "test", "--locked", "--lib", "-p", "plinth-editor", "-p", "plinth-app",
+        ["cargo", "test", "--locked", "--lib", "-p", f"{prefix}-editor", "-p", f"{prefix}-app",
          "compat_round_trip_", "--", "--format", "pretty", "--color", "never"],
         cwd=work, env=test_env(root, work, step), text=True, stdout=subprocess.PIPE,
     )
@@ -129,12 +136,12 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__, allow_abbrev=False)
     parser.add_argument("--staged", action="store_true", help="test the index instead of committed HEAD")
     parser.add_argument("--from", dest="tags", choices=BASELINES, nargs="+", default=BASELINES[:1],
-                        help="local tags to test (default: v0.0.8)")
+                        help=f"local tags to test (default: {BASELINES[0]})")
     args = parser.parse_args()
     command = ["git", "write-tree"] if args.staged else ["git", "rev-parse", "HEAD^{tree}"]
     tree = subprocess.check_output(command, cwd=ROOT, text=True).strip()
     print(f"Candidate tree: {tree}", flush=True)
-    with tempfile.TemporaryDirectory(prefix="plinth-compat-") as tmp:
+    with tempfile.TemporaryDirectory(prefix="folio-compat-") as tmp:
         root = Path(tmp).resolve()
         current = root / "candidate"
         checkout(current, tree)

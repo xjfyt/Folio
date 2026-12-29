@@ -27,13 +27,13 @@ fi
 unset PLINTH_UPDATE_CHANNELS PLINTH_UPDATE_PUBLIC_KEY
 node release/linux/download-tools.mjs || { sleep 5; node release/linux/download-tools.mjs; }
 bash release/linux/baseline.sh env CARGO_PROFILE_RELEASE_LTO=thin CARGO_PROFILE_RELEASE_CODEGEN_UNITS=8 \
-  bash release/build.sh --target "$target" -p plinth -p plinth-pty
+  bash release/build.sh --target "$target" -p folio -p folio-pty
 bash release/linux/baseline.sh cargo xtask icons "target/$target/release/bundle/icons"
-bash release/linux/verify-baseline.sh "$release/plinth" "$release/plinth-pty"
+bash release/linux/verify-baseline.sh "$release/folio" "$release/folio-pty"
 
 mkdir -p "$dist" "$work/$stem" "$work/files" "$work/rpm-root"
-install -m755 "$release/plinth" "$work/$stem/Folio"
-install -m755 "$release/plinth-pty" "$work/$stem/Folio-pty"
+install -m755 "$release/folio" "$work/$stem/Folio"
+install -m755 "$release/folio-pty" "$work/$stem/Folio-pty"
 install -m644 LICENSE NOTICE -t "$work/$stem"
 tar -C "$work" -czf "$dist/$stem.tar.gz" "$stem"
 mkdir "$work/unpacked"
@@ -44,7 +44,8 @@ done
 test "$("$work/unpacked/$stem/Folio" --version)" = "Folio $version"
 
 # Package using the shared Linux desktop entries, license files, dependencies
-# and file manager integration.
+# and file manager integration. The shared staging filenames follow the
+# upstream signed feed. Only Folio filenames leave this build.
 PLINTH_BUILD_DEB=true bash release/linux/package.sh "$target"
 install -m644 "$release/bundle/deb/Plinth-$version-$platform.deb" "$dist/$stem.deb"
 install -m755 "$release/bundle/appimage/Plinth-$version-$platform.AppImage" "$dist/$stem.AppImage"
@@ -57,8 +58,8 @@ test -z "$(find "$work/squashfs-root/usr/lib" -name 'libwayland*' -print -quit)"
 test "$("$work/squashfs-root/AppRun" --version)" = "Folio $version"
 
 # rpmbuild on the native host uses the same spec without a second build VM.
-install -m755 "$release/plinth" "$release/plinth-pty" -t "$work/files"
-install -m644 release/linux/*.desktop release/linux/file-manager/* "$release/bundle/icons/plinth.png" \
+install -m755 "$release/folio" "$release/folio-pty" -t "$work/files"
+install -m644 release/linux/*.desktop release/linux/file-manager/* "$release/bundle/icons/folio.png" \
   LICENSE NOTICE -t "$work/files"
 rpmbuild -bb --target "$machine" --define "_topdir $work/rpmbuild" \
   --define "plinth_version $pkg_version" --define "plinth_files $work/files" release/linux/rpm/plinth.spec

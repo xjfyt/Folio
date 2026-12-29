@@ -26,141 +26,136 @@ struct Member {
 
 /// 各 crate 允许依赖的 workspace 内的包；未列出的 crate 不允许依赖任何内部包。
 ///
-/// 依赖只能指向更底层的 crate。`plinth-backend` 与 `plinth-theme` 不依赖内部包。
-/// `plinth-core` 和 `plinth-render` 彼此不依赖，共用 `plinth-emoji`。
-/// `plinth-editor` 不依赖窗口与渲染，离屏主题预览由 `xtask` 调用渲染与排版层。
+/// 依赖只能指向更底层的 crate。`folio-backend` 与 `folio-theme` 不依赖内部包。
+/// `folio-core` 和 `folio-render` 彼此不依赖，共用 `folio-emoji`。
+/// `folio-editor` 不依赖窗口与渲染，离屏主题预览由 `xtask` 调用渲染与排版层。
 const LAYERS: &[(&str, &[&str])] = &[
-    ("plinth", &["plinth-app"]),
+    ("folio", &["folio-app"]),
     (
-        "plinth-server",
-        &["plinth-backend", "plinth-search", "plinth-watch"],
+        "folio-server",
+        &["folio-backend", "folio-search", "folio-watch"],
     ),
-    ("plinth-search", &["plinth-backend", "plinth-core"]),
-    ("plinth-watch", &["plinth-backend", "plinth-config"]),
-    ("plinth-theme", &[]),
-    ("plinth-update", &[]),
-    ("plinth-ext", &[]),
+    ("folio-search", &["folio-backend", "folio-core"]),
+    ("folio-watch", &["folio-backend", "folio-config"]),
+    ("folio-theme", &[]),
+    ("folio-update", &[]),
+    ("folio-ext", &[]),
     // 保持扩展协议可独立用于排版层，桌面与开发工具共享读取、校验和安装插件包的实现。
     (
-        "plinth-plugin",
+        "folio-plugin",
         &[
-            "plinth-config",
-            "plinth-ext",
-            "plinth-i18n",
-            "plinth-preview",
-            "plinth-theme",
-            "plinth-version",
+            "folio-config",
+            "folio-ext",
+            "folio-i18n",
+            "folio-preview",
+            "folio-theme",
+            "folio-version",
         ],
     ),
-    ("plinth-lsp", &[]),
+    ("folio-lsp", &[]),
     (
-        "plinth-web",
+        "folio-web",
         &[
-            "plinth-app",
-            "plinth-backend",
-            "plinth-config",
-            "plinth-core",
-            "plinth-render",
+            "folio-app",
+            "folio-backend",
+            "folio-config",
+            "folio-core",
+            "folio-render",
         ],
     ),
     (
-        "plinth-app",
+        "folio-app",
         &[
-            "plinth-backend",
-            "plinth-config",
-            "plinth-core",
-            "plinth-cpui",
-            "plinth-editor",
-            "plinth-emoji",
-            "plinth-ext",
-            "plinth-i18n",
-            "plinth-plugin",
-            "plinth-lsp",
-            "plinth-preview",
-            "plinth-pty",
-            "plinth-render",
-            "plinth-richtext",
-            "plinth-syntax",
-            "plinth-theme",
-            "plinth-typeset",
-            "plinth-update",
-            "plinth-version",
+            "folio-backend",
+            "folio-config",
+            "folio-core",
+            "folio-cpui",
+            "folio-editor",
+            "folio-emoji",
+            "folio-ext",
+            "folio-i18n",
+            "folio-plugin",
+            "folio-lsp",
+            "folio-preview",
+            "folio-pty",
+            "folio-render",
+            "folio-richtext",
+            "folio-syntax",
+            "folio-theme",
+            "folio-typeset",
+            "folio-update",
+            "folio-version",
         ],
     ),
     // 控件与校验器直接共用无 GUI 依赖的颜色对和色阶，不通过绘制层转发主题 API。
-    ("plinth-cpui", &["plinth-render", "plinth-theme"]),
+    ("folio-cpui", &["folio-render", "folio-theme"]),
     (
-        "plinth-richtext",
+        "folio-richtext",
         &[
-            "plinth-core",
-            "plinth-markdown",
-            "plinth-render",
-            "plinth-syntax",
-            "plinth-theme",
-            "plinth-typeset",
+            "folio-core",
+            "folio-markdown",
+            "folio-render",
+            "folio-syntax",
+            "folio-theme",
+            "folio-typeset",
         ],
     ),
     (
-        "plinth-editor",
+        "folio-editor",
         &[
-            "plinth-backend",
-            "plinth-search",
-            "plinth-config",
-            "plinth-core",
-            "plinth-i18n",
-            "plinth-preview",
-            "plinth-syntax",
+            "folio-backend",
+            "folio-search",
+            "folio-config",
+            "folio-core",
+            "folio-i18n",
+            "folio-preview",
+            "folio-syntax",
         ],
     ),
     (
-        "plinth-typeset",
+        "folio-typeset",
         &[
-            "plinth-emoji",
-            "plinth-ext",
-            "plinth-i18n",
-            "plinth-markdown",
-            "plinth-render",
-            "plinth-syntax",
-            "plinth-theme",
+            "folio-emoji",
+            "folio-ext",
+            "folio-i18n",
+            "folio-markdown",
+            "folio-render",
+            "folio-syntax",
+            "folio-theme",
         ],
     ),
     (
-        "plinth-config",
-        &[
-            "plinth-backend",
-            "plinth-core",
-            "plinth-i18n",
-            "plinth-syntax",
-        ],
+        "folio-config",
+        &["folio-backend", "folio-core", "folio-i18n", "folio-syntax"],
     ),
     (
-        "plinth-preview",
+        "folio-preview",
         &[
-            "plinth-backend",
-            "plinth-core",
-            "plinth-i18n",
-            "plinth-markdown",
+            "folio-backend",
+            "folio-core",
+            "folio-i18n",
+            "folio-markdown",
         ],
     ),
-    ("plinth-markdown", &[]),
-    ("plinth-syntax", &["plinth-core"]),
-    ("plinth-pty", &["plinth-emoji", "plinth-version"]),
-    ("plinth-core", &["plinth-emoji"]),
-    ("plinth-render", &["plinth-emoji", "plinth-theme"]),
+    ("folio-markdown", &[]),
+    ("folio-syntax", &["folio-core"]),
+    ("folio-pty", &["folio-emoji", "folio-version"]),
+    ("folio-core", &["folio-emoji"]),
+    ("folio-render", &["folio-emoji", "folio-theme"]),
     (
         "xtask",
         &[
-            "plinth-config",
-            "plinth-editor",
-            "plinth-ext",
-            "plinth-plugin",
-            "plinth-preview",
-            "plinth-render",
-            "plinth-syntax",
-            "plinth-theme",
-            "plinth-typeset",
-            "plinth-update",
-            "plinth-version",
+            "folio-config",
+            "folio-editor",
+            "folio-ext",
+            "folio-plugin",
+            "folio-preview",
+            "folio-render",
+            "folio-syntax",
+            "folio-theme",
+            "folio-typeset",
+            "folio-update",
+            "folio-version",
         ],
     ),
 ];
@@ -403,7 +398,7 @@ pub fn test(args: &[String]) -> Result<bool, String> {
 
     let mut command = Command::new(std::env::var("CARGO").unwrap_or_else(|_| "cargo".into()));
     let storage = tempfile::tempdir().map_err(|e| format!("无法创建测试数据目录：{e}"))?;
-    for key in plinth_config::files::STORAGE_OVERRIDES {
+    for key in folio_config::files::STORAGE_OVERRIDES {
         command.env_remove(key);
     }
     command
@@ -425,14 +420,14 @@ pub fn test(args: &[String]) -> Result<bool, String> {
     // Web 样例随 wasm32 应用分发，资源改动也要检查目标平台。
     if changes
         .iter()
-        .any(|path| path.starts_with("crates/plinth-web/assets"))
+        .any(|path| path.starts_with("crates/folio-web/assets"))
     {
         passed &= Command::new(std::env::var("CARGO").unwrap_or_else(|_| "cargo".into()))
             .current_dir(&root)
             .args([
                 "check",
                 "-p",
-                "plinth-web",
+                "folio-web",
                 "--target",
                 "wasm32-unknown-unknown",
                 "--locked",
@@ -441,7 +436,7 @@ pub fn test(args: &[String]) -> Result<bool, String> {
             .map_err(|e| format!("无法检查 Web 样例：{e}"))?
             .success();
     }
-    // 只有发版说明需要额外校验。普通测试样本也可能由 plinth-app 读取。
+    // 只有发版说明需要额外校验。普通测试样本也可能由 folio-app 读取。
     if changes
         .iter()
         .any(|path| path.starts_with("docs/changelog"))
@@ -493,7 +488,7 @@ fn tidy_objects(force: bool) -> Result<(), String> {
         }
     }
     // 热跑没有新增多少对象时不必每次对所有可执行文件执行 nm。手动 tidy 总是完整检查。
-    let stamp = debug.join(".plinth-tidy-count");
+    let stamp = debug.join(".folio-tidy-count");
     let previous = std::fs::read_to_string(&stamp)
         .ok()
         .and_then(|s| s.parse::<usize>().ok())
@@ -523,7 +518,7 @@ fn tidy_objects(force: bool) -> Result<(), String> {
                 exe.display()
             ));
         }
-        // 调试映射里每个目标文件一行：`… OSO /…/deps/plinth-….rcgu.o`。
+        // 调试映射里每个目标文件一行：`… OSO /…/deps/folio-….rcgu.o`。
         for line in String::from_utf8_lossy(&output.stdout).lines() {
             if let Some((_, path)) = line.split_once(" OSO ") {
                 referenced.insert(PathBuf::from(path.trim()));
@@ -551,7 +546,7 @@ fn tidy_objects(force: bool) -> Result<(), String> {
     Ok(())
 }
 
-/// 是否是可执行的普通文件（测试程序、`plinth`）。
+/// 是否是可执行的普通文件（测试程序、`folio`）。
 ///
 /// 目录、`.d` 依赖文件、库不算。
 fn is_executable(path: &Path) -> bool {

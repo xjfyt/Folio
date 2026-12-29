@@ -1,0 +1,265 @@
+//! 工作区：打开的目录与其中的文件。
+//!
+//! 这一组模块覆盖工作区的全部功能：目录的现场（`session`）、文件树与拖动（`tree`、`TreeState::drag`）、
+//! 工具栏收起（`tool_fold`）、两个文件的比较（`compare`）、监视磁盘变化（`watch`）、打开与保存
+//! （`loading`、`files`、`background_save`）、标签切换与拖动（`tab_drag`）、快速打开（`picker`）、
+//! 最近打开的目录（`recent`）、全局搜索（`global`）和拖入文件（`file_drop`）。
+
+use std::collections::HashMap;
+
+use super::*;
+
+pub(super) mod background_save;
+pub(crate) mod cloud;
+pub(super) mod compare;
+pub(super) mod copying;
+pub(crate) mod doc_chrome;
+pub(super) mod file_drop;
+pub(super) mod files;
+pub(crate) mod flat_list;
+pub(crate) mod folder_browser;
+pub(super) mod folders;
+pub(super) mod global;
+pub(super) mod history;
+pub(in crate::app) mod link_rewrite;
+pub(super) mod loading;
+pub(crate) mod local_history;
+pub(crate) mod note_io;
+pub(crate) mod note_links;
+pub(crate) mod note_search;
+pub(crate) mod notebook;
+pub(crate) mod notes;
+pub(crate) mod outline;
+pub(crate) mod panes;
+pub(crate) mod picker;
+pub(super) mod recent;
+pub(crate) mod relocate;
+pub(crate) mod scan;
+pub(super) mod session;
+pub(super) mod tab_drag;
+pub(crate) mod tab_names;
+pub(super) mod tool_fold;
+pub(super) mod tree;
+pub(crate) mod tree_drag;
+pub(super) mod tree_label;
+pub(crate) mod unused_images;
+pub(super) mod watch;
+
+/// 侧栏文件区域的展示模式：层级目录树或按时间排序的平铺笔记列表。
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
+pub(crate) enum SidebarFileMode {
+    #[default]
+    Tree,
+    FlatList,
+}
+
+/// 侧栏的界面状态：宽度、是否显示、当前视图，以及显示隐藏和切换视图的过渡。
+pub struct Sidebar {
+    pub(in crate::app) width: f32,
+    /// 侧栏是否应显示；动画进行中取动画的终点。
+    pub(in crate::app) visible: bool,
+    /// 侧栏收起时由窗口左缘 5px 悬停触发的临时预览展开状态（不挤压编辑区宽度）。
+    pub(crate) peek: bool,
+    /// 侧栏是否因窗口缩窄而自动收起，加宽到阈值以上时自动恢复。
+    pub(in crate::app) auto_hidden: bool,
+    /// 侧栏是否因进入专注模式而自动收起，退出专注模式时自动恢复。
+    pub(in crate::app) focus_hidden: bool,
+    pub(in crate::app) motion: Option<SidebarMotion>,
+    /// 侧栏当前显示文件、大纲或搜索。
+    pub(crate) view: SidebarView,
+    /// 写作侧栏文件区域当前显示文件树还是平铺笔记列表。
+    pub(crate) file_mode: SidebarFileMode,
+    /// 切换侧栏视图时，视图切换器中选中的一段从上一个视图滑入：记录上一个视图和动画时钟。
+    pub(in crate::app) view_slide: Option<(SidebarView, crate::app::animation::Clock)>,
+    pub(crate) navigation: notebook::Navigation,
+    pub(crate) browser: Option<folder_browser::Folder>,
+    pub(crate) flat_notes: flat_list::FlatNotes,
+    pub(in crate::app) reverse_name_order: bool,
+    pub(in crate::app) sort_by_modified: bool,
+    pub(in crate::app) sort_by_created: bool,
+    pub(in crate::app) manual_sort: bool,
+    pub(in crate::app) manual_orders: HashMap<PathBuf, Vec<String>>,
+    /// 写作侧栏「置顶 / 文档」两个分组各自是否折叠。
+    pub(crate) collapsed_sections: [bool; 2],
+    /// Explicit compatibility mode for the original Folio UI tests.
+    #[cfg(test)]
+    pub(in crate::app) legacy_chrome: bool,
+}
+
+impl Sidebar {
+    /// 快速来回切换时沿用当前选中条的位置，避免先跳到上一次的终点。
+    pub(in crate::app) fn select_view(&mut self, view: SidebarView, clock: Option<Clock>) {
+        let from = self.view;
+        self.view_slide = clock.map(|fresh| {
+            let clock = match self.view_slide {
+                Some((previous, running)) if previous == view => running.reversed(),
+                _ => fresh,
+            };
+            (from, clock)
+        });
+        self.view = view;
+    }
+
+    /// 按当前帧的布局插值，侧栏移动或改变宽度时仍与标签对齐。
+    pub(crate) fn selected_tab(&self, tabs: &[(Rect, SidebarView)]) -> Option<Rect> {
+        let at = |view| tabs.iter().find(|t| t.1 == view).map(|t| t.0);
+        let mut slot = at(self.view)?;
+        if let Some((from, clock)) = self.view_slide
+            && let Some(old) = at(from)
+        {
+            slot.x = clock.between(old.x, slot.x);
+        }
+        Some(slot)
+    }
+}
+
+impl Default for Sidebar {
+    fn default() -> Self {
+        Self {
+            width: DEFAULT_PANEL_WIDTH,
+            visible: false,
+            peek: false,
+            auto_hidden: false,
+            focus_hidden: false,
+            motion: None,
+            view: SidebarView::Files,
+            file_mode: SidebarFileMode::Tree,
+            view_slide: None,
+            navigation: notebook::Navigation::default(),
+            browser: None,
+            flat_notes: flat_list::FlatNotes::default(),
+            reverse_name_order: false,
+            sort_by_modified: false,
+            sort_by_created: false,
+            manual_sort: false,
+            manual_orders: HashMap::new(),
+            collapsed_sections: [false; 2],
+            #[cfg(test)]
+            legacy_chrome: false,
+        }
+    }
+}
+
+/// 与磁盘的同步：目录的监视，以及文件在后台的读取、保存和改动。
+pub(crate) struct DiskState {
+    /// 已打开目录的文件监视器；目录内的文件被外部修改时发出通知。
+    pub(in crate::app) watcher: Option<folio_editor::Watcher>,
+    /// 各个附加目录的文件监视器。
+    pub(in crate::app) extra_watchers: Vec<folio_editor::Watcher>,
+    /// 打开的目录属于一组目录，但这个窗口单独打开了它，没有恢复附加的目录。
+    pub(in crate::app) solo: bool,
+    /// 下一次打开这个目录时单独打开，不恢复它那一组附加的目录。
+    pub(in crate::app) open_alone: Option<PathBuf>,
+    /// 已收到目录变化通知后，统一处理变化的时刻。
+    pub(in crate::app) changes_due: Option<Instant>,
+    /// 正在后台重读的、被其他程序修改的文件。
+    pub(in crate::app) rereads: workspace::watch::Rereads,
+    /// 正在后台保存的大文件。
+    pub(in crate::app) saves: workspace::background_save::BackgroundSaves,
+    /// 正在后台读取的、刚打开的文件。
+    pub(in crate::app) loads: workspace::loading::Loads,
+    pub(in crate::app) save_all: Option<workspace::files::SaveBatch>,
+    pub(in crate::app) save_all_drafts: std::collections::VecDeque<DocumentId>,
+}
+
+/// 已关闭标签中保存的正文或文件路径。
+#[derive(Debug, Clone)]
+pub(in crate::app) enum ClosedTabContent {
+    File(PathBuf),
+    Untitled {
+        text: String,
+        language: &'static folio_syntax::Language,
+        preview_mode: folio_editor::PreviewMode,
+    },
+}
+
+/// 最近关闭的一条标签记录：文件或非空未命名草稿、光标位置及所在窗格。
+#[derive(Debug, Clone)]
+pub(in crate::app) struct ClosedTab {
+    pub content: ClosedTabContent,
+    pub caret: usize,
+    pub pane: Option<folio_editor::PaneId>,
+}
+
+/// 本窗口最近关闭的标签、最近切换到的文件和最近使用的命令。
+pub(crate) struct History {
+    /// 开始页的最近项目只在本窗口中展开。
+    pub(crate) start_recent_expanded: bool,
+    /// 最近切换到的文件，最近的在前。
+    ///
+    /// 快速打开（`⌘P`）未输入查询时先列出这些文件（当前文件除外），回车即可切回上一个文件。
+    pub(in crate::app) files: Vec<PathBuf>,
+    /// 命令面板中最近使用的命令，最近的在前；未输入查询时先列出这些命令。
+    pub(in crate::app) commands: Vec<crate::keymap::Action>,
+    /// 最近关闭的标签，⇧⌘T 按关闭的相反顺序重新打开。
+    pub(in crate::app) closed: Vec<ClosedTab>,
+    /// 测试覆盖本地版本历史目录时使用的临时根目录；运行时为 `None`。
+    pub(crate) local_history_root: Option<PathBuf>,
+}
+
+/// 当前工作区 `.plinth/config.json` 中的 Markdown 局部覆盖项（除已在 `Panels::project_image_folder` 中维护的目录配置外）。
+#[derive(Debug, Default, Clone)]
+pub(crate) struct ProjectMarkdownOverrides {
+    pub image_name: Option<String>,
+    pub image_insert_action: Option<folio_config::ImageInsertAction>,
+    pub image_path_style: Option<folio_config::ImagePathStyle>,
+    pub escape_image_url: Option<bool>,
+    pub localize_remote_images: Option<bool>,
+    pub drop_file_action: Option<folio_config::DropFileAction>,
+}
+
+/// 侧栏及其中的面板：文件树、搜索、大纲，以及文件树中的重命名和拖入。
+pub(crate) struct Panels {
+    /// 文件树的界面状态。
+    pub tree: workspace::tree::TreeState,
+    /// 侧栏的界面状态。
+    pub sidebar: workspace::Sidebar,
+    /// 文件树中正在重命名的项及其输入框；没有时为 `None`。
+    pub name_input: Option<NameInput>,
+    /// 从文件管理器等来源拖动文件经过窗口时的放置位置；未在拖动时为 `None`。
+    pub(in crate::app) file_hover: Option<DropZone>,
+    /// 从文件管理器等来源拖入窗口的路径（同时拖动多项时逐条收集）。
+    pub(in crate::app) file_hover_paths: Vec<PathBuf>,
+    /// 当前工作区 `.plinth/config.json` 中缓存的 `markdown.imageFolder`。
+    pub(crate) project_image_folder: Option<String>,
+    /// 当前工作区 `.plinth/config.json` 中缓存的其余 `markdown.*` 覆盖项。
+    pub(crate) project_markdown: ProjectMarkdownOverrides,
+    /// 侧栏搜索面板的状态。
+    pub global: GlobalSearch,
+    /// 文件视图底部大纲的状态。
+    pub outline: OutlineState,
+}
+
+impl App {
+    /// 返回读写工作区 `.plinth/config.json` 所用的根目录（独立设置窗口优先取关联项目）。
+    pub(crate) fn workspace_config_root(&self) -> Option<&Path> {
+        if self.settings.standalone {
+            self.settings.project.0.as_deref()
+        } else {
+            self.editor.root()
+        }
+    }
+
+    /// 重新读取当前工作区 `.plinth/config.json` 中的项目级配置缓存（附件设置）。
+    pub(in crate::app) fn refresh_project_markdown(&mut self) {
+        let Some(root) = self.workspace_config_root() else {
+            self.panels.project_image_folder = None;
+            self.panels.project_markdown = Default::default();
+            return;
+        };
+        if let Some((project, _)) = Config::load_project(root) {
+            self.panels.project_image_folder = project.markdown_image_folder;
+            self.panels.project_markdown = crate::app::workspace::ProjectMarkdownOverrides {
+                image_name: project.markdown_image_name,
+                image_insert_action: project.markdown_image_insert_action,
+                image_path_style: project.markdown_image_path_style,
+                escape_image_url: project.markdown_escape_image_url,
+                localize_remote_images: project.markdown_image_localize_remote,
+                drop_file_action: project.markdown_drop_file_action,
+            };
+        } else {
+            self.panels.project_image_folder = None;
+            self.panels.project_markdown = Default::default();
+        }
+    }
+}

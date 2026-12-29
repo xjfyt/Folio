@@ -53,8 +53,8 @@ fn partial_cmp(expr: &Expr) -> bool {
     }
 }
 
-const INSTALLER: &str = "plinth-app/src/updates/installer.rs";
-const APPIMAGE: &str = "plinth-app/src/updates/appimage.rs";
+const INSTALLER: &str = "folio-app/src/updates/installer.rs";
+const APPIMAGE: &str = "folio-app/src/updates/appimage.rs";
 
 #[derive(Default)]
 struct Updater {
@@ -185,7 +185,7 @@ impl<'ast> Visit<'ast> for Rules<'_> {
     }
 
     fn visit_expr_call(&mut self, call: &'ast syn::ExprCall) {
-        if self.file.starts_with("plinth-app/src")
+        if self.file.starts_with("folio-app/src")
             && !self.file.ends_with("src/web.rs")
             && let Expr::Path(func) = unparen(&call.func)
             && func
@@ -328,7 +328,7 @@ fn allowed_import(tree: &syn::UseTree) -> bool {
 }
 
 fn check(file: &Path, text: &str, found: &mut Vec<String>) {
-    let app = file.strip_prefix("plinth-app/src").ok();
+    let app = file.strip_prefix("folio-app/src").ok();
     let logic = app.is_some_and(|p| p.starts_with("app") || p == Path::new("app.rs"));
     let check_scroll = app.is_some_and(|p| !p.starts_with("app/scroll"));
     let check_redirect =
@@ -392,7 +392,7 @@ fn production_source_obeys_project_rules() {
 fn test_items_do_not_hide_later_production_code() {
     let mut found = Vec::new();
     check(
-        Path::new("plinth-app/src/app.rs"),
+        Path::new("folio-app/src/app.rs"),
         r##"
         #[cfg(test)]
         mod early { fn mock() { curl().arg("-L"); a.partial_cmp(&b).unwrap_or(Equal); } }
@@ -443,7 +443,7 @@ fn test_items_do_not_hide_later_production_code() {
 fn rules_ignore_comments_unrelated_calls_and_authorized_paths() {
     let mut found = Vec::new();
     check(
-        Path::new("plinth-app/src/app/good.rs"),
+        Path::new("folio-app/src/app/good.rs"),
         r#"
         fn good() {
             // curl().arg("-L"); doc.scroll_line = 1;
@@ -457,11 +457,11 @@ fn rules_ignore_comments_unrelated_calls_and_authorized_paths() {
         &mut found,
     );
     check(
-        Path::new("plinth-app/src/app/scroll/mod.rs"),
+        Path::new("folio-app/src/app/scroll/mod.rs"),
         "fn set() { doc.scroll_line = 1; }",
         &mut found,
     );
-    let web = Path::new("plinth-app/src/web.rs");
+    let web = Path::new("folio-app/src/web.rs");
     check(
         web,
         r#"fn fetch() { curl().arg("--location"); }"#,
@@ -486,7 +486,7 @@ fn updater_checks_use_production_calls_and_ignore_comments() {
         fn stage() {
             #[cfg(test)] cmd.env("PLINTH_UPDATE_SHA256", hash);
             std::env::temp_dir()
-                .join("plinth-update");
+                .join("folio-update");
         }
     "#,
         &mut found,

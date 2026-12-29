@@ -24,7 +24,7 @@ impl Probe {
         #[cfg(target_os = "macos")]
         let conditions = super::conditions::Conditions::current()?;
         let home = std::env::temp_dir().join(format!(
-            "plinth-bench-{}-{}",
+            "folio-bench-{}-{}",
             std::process::id(),
             epoch_ms() as u64
         ));
@@ -44,11 +44,7 @@ impl Probe {
             if i < 20 {
                 std::fs::create_dir_all(&folder)?;
             }
-            let word = if i % 10 == 0 {
-                "PlinthNeedle"
-            } else {
-                "Plinth"
-            };
+            let word = if i % 10 == 0 { "FolioNeedle" } else { "Folio" };
             std::fs::write(
                 folder.join(format!("{i:05}.md")),
                 format!(
@@ -76,6 +72,7 @@ impl Probe {
             "PLINTH_FULL_REDRAW",
             "PLINTH_FRAME_LOG",
             "PLINTH_BENCH_HUD",
+            "FOLIO_PTY",
             "PLINTH_PTY",
         ] {
             cmd.env_remove(name);
@@ -359,7 +356,7 @@ mod tests {
 
     #[test]
     fn child_uses_a_private_data_root_even_with_parent_overrides() {
-        let probe = Probe::new("plinth".into()).unwrap();
+        let probe = Probe::new("folio".into()).unwrap();
         let cmd = probe.command(None, "startup");
         let vars: std::collections::HashMap<_, _> = cmd.get_envs().collect();
         let key = std::ffi::OsStr::new("PLINTH_DATA_ROOT");
@@ -373,6 +370,8 @@ mod tests {
             "PLINTH_FRAME_LOG",
             "PLINTH_THEME",
             "PLINTH_LOCK_DIR",
+            "FOLIO_PTY",
+            "PLINTH_PTY",
         ] {
             assert_eq!(vars.get(std::ffi::OsStr::new(key)), Some(&None), "{key}");
         }

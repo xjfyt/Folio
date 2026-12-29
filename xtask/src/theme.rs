@@ -2,7 +2,7 @@
 
 use std::{fs, io::Write, path::Path};
 
-use plinth_theme::{Diagnostics, Scheme, Theme, load_dir};
+use folio_theme::{Diagnostics, Scheme, Theme, load_dir};
 use serde_json::{Value, json};
 
 use crate::commands::{CliError, ExitCode, Result};
@@ -111,14 +111,14 @@ fn list(json_output: bool) -> Result<String> {
             "builtin": builtin, "status": status, "errors": diagnostics.errors, "warnings": diagnostics.warnings,
         }));
     };
-    for theme in plinth_theme::builtin_themes() {
-        let mut diagnostics = plinth_theme::validate(theme);
+    for theme in folio_theme::builtin_themes() {
+        let mut diagnostics = folio_theme::validate(theme);
         diagnostics
             .warnings
             .retain(|warning| !warning.starts_with("description:"));
         add(&theme.meta.id, Some(theme), true, diagnostics);
     }
-    if let Some(root) = plinth_config::files::themes_dir() {
+    if let Some(root) = folio_config::files::themes_dir() {
         let paths = match fs::read_dir(&root) {
             Ok(entries) => entries
                 .filter_map(|entry| {
@@ -139,7 +139,7 @@ fn list(json_output: bool) -> Result<String> {
             if let Some(id) = path
                 .file_name()
                 .and_then(|s| s.to_str())
-                .filter(|id| plinth_theme::valid_id(id))
+                .filter(|id| folio_theme::valid_id(id))
             {
                 let (theme, diagnostics) = load_dir(&path);
                 add(id, theme.as_ref(), false, diagnostics);
@@ -173,7 +173,7 @@ fn init(dir: &Path, options: &[&str]) -> Result<Value> {
         }
     }
     let id = id
-        .filter(|id| plinth_theme::valid_id(id) && !id.starts_with("plinth."))
+        .filter(|id| folio_theme::valid_id(id) && !id.starts_with("plinth."))
         .ok_or_else(|| CliError::usage("--id requires a namespaced user ID such as author.name"))?;
     let name = name
         .filter(|name| !name.trim().is_empty() && !name.chars().any(char::is_control))
@@ -193,7 +193,7 @@ fn init(dir: &Path, options: &[&str]) -> Result<Value> {
         Scheme::Auto => "auto",
     };
     let mut source = format!(
-        "schema_version = 1\nid = \"{id}\"\nname = {}\nversion = \"1.0.0\"\ndescription = \"A Plinth theme\"\ncolor_scheme = \"{mode}\"\n",
+        "schema_version = 1\nid = \"{id}\"\nname = {}\nversion = \"1.0.0\"\ndescription = \"A Folio theme\"\ncolor_scheme = \"{mode}\"\n",
         json!(name)
     );
     let light = "frame = \"#eeede8\"\ncard = \"#faf9f6\"\ntext = \"#252725\"\ntext_muted = \"#595d57\"\naccent = \"#27624b\"\n";

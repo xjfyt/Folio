@@ -221,7 +221,7 @@ fn prefer_the_invoking_checkout_when_cargo_reuses_a_cached_xtask() {
     );
 }
 
-/// 构建 release 版的主程序 `plinth` 和终端辅助进程 `plinth-pty`。
+/// 构建 release 版的主程序 `folio` 和终端辅助进程 `folio-pty`。
 ///
 /// `targets` 为空时构建本机架构，否则构建列出的各个目标（如 `aarch64-apple-darwin`）。构建带
 /// `--locked`，依赖版本与 `Cargo.lock` 一致。
@@ -241,7 +241,7 @@ fn build_release(targets: &[&str]) -> Result<(), String> {
         command
     };
     let status = command
-        .args(["-p", "plinth", "-p", "plinth-pty"])
+        .args(["-p", "folio", "-p", "folio-pty"])
         .arg("--target-dir")
         .arg(root().join("target"))
         .args(targets.iter().flat_map(|t| ["--target", t]))

@@ -14,11 +14,11 @@
 >
 > 初始文档为 `甲 |乙`，其中 `|` 表示光标，`¶` 表示换行。按两次 Enter，预期得到 `甲 ¶¶¶|乙`。再按一次 Backspace，应回到 `甲 ¶¶|乙`。撤销后，刚删掉的换行应恢复。
 
-这组操作已经写进[富文本命令测试](../../crates/plinth-richtext/src/commands/tests.rs)。用这样的方式报告问题，维护者可以直接对照文本和光标位置写断言。
+这组操作已经写进[富文本命令测试](../../crates/folio-richtext/src/commands/tests.rs)。用这样的方式报告问题，维护者可以直接对照文本和光标位置写断言。
 
 ## 创建分支
 
-新功能和较大的交互改动，请先开 Issue 讨论，等方向和范围明确后再动手。说清楚你想完成什么、现有流程在哪一步遇到了问题。涉及文件格式、渲染机制或落盘结构时，附上一个小样本和期望结果。小修复和文档改动可以直接发 PR。详见 [#317 贡献说明](https://github.com/DEEIX-AI/plinth/issues/317)。
+新功能和较大的交互改动，请先开 Issue 讨论，等方向和范围明确后再动手。说清楚你想完成什么、现有流程在哪一步遇到了问题。涉及文件格式、渲染机制或落盘结构时，附上一个小样本和期望结果。小修复和文档改动可以直接发 PR。
 
 1. 从 Folio 默认分支 `main` 的最新提交开始。无写权限时，把开发分支推到自己的 fork。
 2. 运行 `git switch -c fix/paragraph-breaks` 创建任务分支。主题用小写英文和连字符，按用途选择 `feat/`、`fix/`、`perf/`、`refactor/`、`docs/` 或 `chore/` 等前缀。
@@ -29,7 +29,7 @@
 | 内容 | 位置 |
 | --- | --- |
 | 产品代码与测试素材 | 样本放在所属 crate 的 `testdata/` 下。其他 crate 也会读取的样本按下文登记。 |
-| 主题、插件和品牌 | 在[扩展仓库](https://github.com/DEEIX-AI/plinth-extensions)维护示例与开发指南。主仓库保留 [Schema](../schemas)和[品牌素材](../../.github/assets/brand)。 |
+| 主题、插件和品牌 | 参见 Folio 的 [Schema](../schemas) 和[品牌素材](../../.github/assets/brand)。[上游扩展仓库](https://github.com/DEEIX-AI/plinth-extensions)提供示例与开发指南。 |
 | 开发工具 | 日常使用 `cargo xtask`。CI 在编译 Rust 前也可以直接调用[辅助脚本](../../xtask/scripts)。 |
 | 打包与分发 | 参见[发布手册](../../release/README.md)、[发布测试](../../release/tests)和 [Scoop 清单](../../bucket/folio.json)。 |
 
@@ -37,14 +37,14 @@
 
 | 模块 | Crates |
 | --- | --- |
-| 文本、选区与撤销 | [core](../../crates/plinth-core) · [editor](../../crates/plinth-editor) |
-| 解析、源码映射与输入 | [markdown](../../crates/plinth-markdown) · [richtext](../../crates/plinth-richtext) |
-| 排版、绘制与命中 | [typeset](../../crates/plinth-typeset) · [render](../../crates/plinth-render) · [cpui](../../crates/plinth-cpui) · [组件指南](cpui.md) · [emoji](../../crates/plinth-emoji) |
-| 文件预览与检索 | [preview](../../crates/plinth-preview) · [syntax](../../crates/plinth-syntax) · [search](../../crates/plinth-search) |
-| 保存、监听与远端访问 | [backend](../../crates/plinth-backend) · [watch](../../crates/plinth-watch) · [server](../../crates/plinth-server) · [pty](../../crates/plinth-pty) |
-| 配置、翻译与扩展 | [config](../../crates/plinth-config) · [theme](../../crates/plinth-theme) · [i18n](../../crates/plinth-i18n) · [ext](../../crates/plinth-ext) · [plugin](../../crates/plinth-plugin) · [lsp](../../crates/plinth-lsp) |
-| 桌面和浏览器入口 | [plinth](../../crates/plinth) · [app](../../crates/plinth-app) · [web](../../crates/plinth-web) |
-| 构建、版本与更新 | [xtask](../../xtask) · [version](../../crates/plinth-version) · [update](../../crates/plinth-update) |
+| 文本、选区与撤销 | [core](../../crates/folio-core) · [editor](../../crates/folio-editor) |
+| 解析、源码映射与输入 | [markdown](../../crates/folio-markdown) · [richtext](../../crates/folio-richtext) |
+| 排版、绘制与命中 | [typeset](../../crates/folio-typeset) · [render](../../crates/folio-render) · [cpui](../../crates/folio-cpui) · [组件指南](cpui.md) · [emoji](../../crates/folio-emoji) |
+| 文件预览与检索 | [preview](../../crates/folio-preview) · [syntax](../../crates/folio-syntax) · [search](../../crates/folio-search) |
+| 保存、监听与远端访问 | [backend](../../crates/folio-backend) · [watch](../../crates/folio-watch) · [server](../../crates/folio-server) · [pty](../../crates/folio-pty) |
+| 配置、翻译与扩展 | [config](../../crates/folio-config) · [theme](../../crates/folio-theme) · [i18n](../../crates/folio-i18n) · [ext](../../crates/folio-ext) · [plugin](../../crates/folio-plugin) · [lsp](../../crates/folio-lsp) |
+| 桌面和浏览器入口 | [folio](../../crates/folio) · [app](../../crates/folio-app) · [web](../../crates/folio-web) |
+| 构建、版本与更新 | [xtask](../../xtask) · [version](../../crates/folio-version) · [update](../../crates/folio-update) |
 
 <a id="build"></a>
 
@@ -53,21 +53,21 @@
 先安装 rustup。Cargo 在仓库内使用[指定的工具链](../../rust-toolchain.toml)。macOS 需要 Xcode Command Line Tools，Windows 需要 MSVC C++ 构建工具和 Windows SDK，Linux 需要 C/C++ 工具链和链接器。Ubuntu 上的 CI 还会安装 `zsh`、`fish`、`fonts-dejavu-core`、`fonts-noto-cjk` 和 `lld`，用于终端与字体相关测试。
 
 ```sh
-cargo build --locked -p plinth -p plinth-pty
-cargo run --locked -p plinth -- --version
-cargo run --locked -p plinth -- --new-instance crates/plinth-web/assets/zh-CN
+cargo build --locked -p folio -p folio-pty
+cargo run --locked -p folio -- --version
+cargo run --locked -p folio -- --new-instance crates/folio-web/assets/zh-CN
 ```
 
 最后一条命令打开浏览器演示使用的中文笔记。测试改写或删除时请使用临时副本。`--new-instance` 只负责另开进程。macOS 可用 `cargo xtask dev --once` 启动隔离的开发版，省略 `--once` 会在代码变更后重新构建。
 
 ### 隔离测试
 
-用 `plinth config path` 核对实际路径。手动测试先清空继承的 `PLINTH_CONFIG_PATH`、`PLINTH_LOCK_DIR` 和 `PLINTH_{CONFIG,STATE,CACHE,LOGS,RUNTIME}_DIR`，再把 `PLINTH_DATA_ROOT` 指向专用空目录。各层覆盖优先于总根目录，Data 与 State 共用 `state/`。Windows 便携版与系统默认路径的优先级更低。详见[目录解析](../../crates/plinth-config/src/files.rs)。
+为兼容已有配置，Folio 沿用 `PLINTH_*` 目录变量。手动测试先清空继承的 `PLINTH_CONFIG_PATH`、`PLINTH_LOCK_DIR` 和 `PLINTH_{CONFIG,STATE,CACHE,LOGS,RUNTIME}_DIR`，再把 `PLINTH_DATA_ROOT` 指向专用空目录，用 `target/debug/folio config path` 核对实际路径。各层覆盖优先于总根目录，Data 与 State 共用 `state/`。Windows 便携版与系统默认路径的优先级更低。详见[目录解析](../../crates/folio-config/src/files.rs)。
 
 ### 用户数据与外部访问
 
-- 通过 `plinth_backend::fs` 访问文件，远端失败不能回退到同名本机路径。用 `fs::save` 在写入前复核版本，测试硬链接、并发写入和断电恢复。扫描遵守忽略规则，跳过云盘占位文件，限制单篇大小，保留非 UTF-8 解码并报告截断。
-- 用 `plinth_config::files::canonicalize` 核对本地资源位于授权范围内，覆盖符号链接逃逸。共享配置和笔记不能授权执行命令、读写其他目录或联网。Unix 私有目录和文件分别用 `0700` 和 `0600`，临时文件独占创建。
+- 通过 `folio_backend::fs` 访问文件，远端失败不能回退到同名本机路径。用 `fs::save` 在写入前复核版本，测试硬链接、并发写入和断电恢复。扫描遵守忽略规则，跳过云盘占位文件，限制单篇大小，保留非 UTF-8 解码并报告截断。
+- 用 `folio_config::files::canonicalize` 核对本地资源位于授权范围内，覆盖符号链接逃逸。共享配置和笔记不能授权执行命令、读写其他目录或联网。Unix 私有目录和文件分别用 `0700` 和 `0600`，临时文件独占创建。
 - 复用 `web::curl` 的代理和平台设置。文档 URL 和每次重定向均须校验目标，限制大小和超时，编码请求参数。安装包要求 HTTPS 和完整性校验，提权前复核。Windows 覆盖 `USERPROFILE`、盘符和无窗口子进程。
 - 协议使用规定时区，界面使用本地时间。用官方测试向量和非 UTC 时区验证外部协议，记录真机结果。明确处理非有限数值，浮点排序用 `total_cmp`。在例外处说明原因并补回归测试。
 
@@ -80,18 +80,18 @@ cargo run --locked -p plinth -- --new-instance crates/plinth-web/assets/zh-CN
 修复前先让旧实现暴露问题。上面的段首换行示例可以单独运行。
 
 ```sh
-cargo test --locked -p plinth-richtext --lib m1_11_repeated_enter_and_backspace_at_paragraph_start_lf_and_crlf
+cargo test --locked -p folio-richtext --lib m1_11_repeated_enter_and_backspace_at_paragraph_start_lf_and_crlf
 ```
 
 先确认输出中确实运行了一项测试，再按改动范围补充检查。
 
 | 改动 | 重点核对 | 入口 |
 | --- | --- | --- |
-| Markdown 与输入 | 分别用 LF、CRLF 核对文本、光标、选区和撤销。输入法还要覆盖组字、提交和取消。 | 在 Bash 中执行 `cargo xtask markdown --quick` · [内核测试](../../crates/plinth-richtext/tests/coverage_matrix) · [按键回放](../../crates/plinth-app/src/app/snapshot/preview/replay.rs) |
-| 文件操作 | 模拟写入失败、并发修改和扫描中断，检查原件与恢复副本。涉及多个入口时同时走 GUI 和 CLI。 | [保存](../../crates/plinth-backend/src/fs/save.rs) · [工作区锁](../../crates/plinth-config/src/workspace.rs) |
-| 界面文案 | 同步更新[简体中文](../../crates/plinth-i18n/locales/zh-CN)和[英文](../../crates/plinth-i18n/locales/en-US) Fluent 词条，检查两种语言下的窄窗口。 | `cargo xtask language-packs check` · `python3 -B xtask/scripts/test-language-packs.py` |
+| Markdown 与输入 | 分别用 LF、CRLF 核对文本、光标、选区和撤销。输入法还要覆盖组字、提交和取消。 | 在 Bash 中执行 `cargo xtask markdown --quick` · [内核测试](../../crates/folio-richtext/tests/coverage_matrix) · [按键回放](../../crates/folio-app/src/app/snapshot/preview/replay.rs) |
+| 文件操作 | 模拟写入失败、并发修改和扫描中断，检查原件与恢复副本。涉及多个入口时同时走 GUI 和 CLI。 | [保存](../../crates/folio-backend/src/fs/save.rs) · [工作区锁](../../crates/folio-config/src/workspace.rs) |
+| 界面文案 | 同步更新[简体中文](../../crates/folio-i18n/locales/zh-CN)和[英文](../../crates/folio-i18n/locales/en-US) Fluent 词条，检查两种语言下的窄窗口。 | `cargo xtask language-packs check` · `python3 -B xtask/scripts/test-language-packs.py` |
 | 主题与插件 | 验证浅色和深色外观、缺字回退以及无效安装包。 | [主题开发指南](https://github.com/DEEIX-AI/plinth-extensions/blob/main/docs/zh-CN/themes.md) · [插件示例](https://github.com/DEEIX-AI/plinth-extensions/tree/main/examples/plugins) |
-| Web 编辑器 | 改动共用模块或编译时嵌入的样文后，检查浏览器目标。 | 先运行 `rustup target add wasm32-unknown-unknown`，再运行 `cargo check --locked -p plinth-web --target wasm32-unknown-unknown` |
+| Web 编辑器 | 改动共用模块或编译时嵌入的样文后，检查浏览器目标。 | 先运行 `rustup target add wasm32-unknown-unknown`，再运行 `cargo check --locked -p folio-web --target wasm32-unknown-unknown` |
 | 性能 | 固定设备和样本，记录刷新率、构建方式与操作顺序，在同一台机器上复测。 | `cargo xtask bench` · [测量方法](../../release/README.md#writing-performance) |
 
 在 macOS 和 Linux 上，`cargo xtask test` 根据相对 HEAD 的改动选择相关包和下游依赖。提交后可用 `cargo xtask test --base HEAD^` 检查最近一次提交。Unix 本地套接字有路径长度限制，测试时尽量使用较短的临时目录。
@@ -109,13 +109,13 @@ python3 -B xtask/scripts/affected-crates.py --self-test
 
 两个 Rust 测试模块在 Unix 上运行。增量检查会覆盖样本所属 crate、登记的读取方和下游依赖。遇到已移除的 crate 或失效的读取方时会退回全量测试。
 
-Unix 上可用 `cargo xtask check-save-failures` 在临时目录验证写入中断。默认的 `cargo xtask check-data-compat` 验证 `v0.0.8` → 已提交的 `HEAD` → `v0.0.8`。若要在提交前用三组历史版本验证暂存区，请先确认本地已有对应标签，再运行以下命令。
+Unix 上可用 `cargo xtask check-save-failures` 在临时目录验证写入中断。`cargo xtask check-data-compat` 默认验证 `v0.1.4` → 已提交的 `HEAD` → `v0.1.4`。若要在提交前用四个 Folio 版本验证暂存区，请先确认本地已有对应标签，再运行以下命令。
 
 ```sh
-cargo xtask check-data-compat --staged --from v0.0.8 v0.0.11 v0.1.0-beta.7
+cargo xtask check-data-compat --staged --from v0.1.1 v0.1.2 v0.1.3 v0.1.4
 ```
 
-每个标签使用独立的临时数据，检查草稿、笔记原文、本机历史和配置。命令输出的候选目录树编号可与 `git write-tree` 核对。未暂存的修改不参与验证。
+每个标签使用独立的临时数据，检查草稿、笔记原文、本机历史和配置。命令输出的候选目录树编号可与 `git write-tree` 核对。未暂存的修改不参与验证。本地已有对应标签时，仍可用 `--from` 指定上游旧版 `v0.0.8`、`v0.0.11` 和 `v0.1.0-beta.7`。
 
 </details>
 
@@ -132,7 +132,7 @@ node release/common/check-release.mjs
 node --test release/tests/*.test.mjs
 ```
 
-Windows 测试使用 `cargo test --locked --workspace --no-fail-fast`。PowerShell 下先单独设置 `$env:RUSTDOCFLAGS = "-D warnings"`，再运行 Cargo 文档命令。修改 macOS 原生接口时，说明 Apple 芯片与 Intel 两种架构各自的验证情况。实验模块另跑 `cargo test --locked -p plinth-app --features experimental-modules --lib`。
+Windows 测试使用 `cargo test --locked --workspace --no-fail-fast`。PowerShell 下先单独设置 `$env:RUSTDOCFLAGS = "-D warnings"`，再运行 Cargo 文档命令。修改 macOS 原生接口时，说明 Apple 芯片与 Intel 两种架构各自的验证情况。实验模块另跑 `cargo test --locked -p folio-app --features experimental-modules --lib`。
 
 <a id="pull-request-review"></a>
 
@@ -150,4 +150,4 @@ Windows 测试使用 `cargo test --locked --workspace --no-fail-fast`。PowerShe
 
 在新克隆的仓库中，可用 `git config core.hooksPath .githooks` 启用本地检查。提交前检查格式和版本声明，推送前检查待推送分支的提交标题。PR 使用只读权限。标记为「可供评审」后运行相关测试，维护者可加 `ci: full` 标签运行完整矩阵。
 
-Folio 采用 [GPL-3.0-or-later](../../LICENSE)。提交前确认你有权按该许可贡献改动，并在 [NOTICE](../../NOTICE) 中保留第三方署名和原始许可。发布工作流、更新验签、历史入口和故障恢复见[发布手册](../../release/README.md)。保留平台标识和签名历史。发布流程负责版本标签与 `update-channels-c`，旧 `update-channels` 保持只读。请勿手工推送标签、镜像推送或覆盖已发布的版本。发布时分别记录源码、构建、公开分发和实际升级的结果，包括跳过和受阻项。
+Folio 采用 [GPL-3.0-or-later](../../LICENSE)。提交前确认你有权按该许可贡献改动，并在 [NOTICE](../../NOTICE) 中保留第三方署名和原始许可。[Folio 发布工作流](../../.github/workflows/folio-release.yml) 核验 `main` 上指定的提交并创建版本标签。保留平台标识、签名历史和上游更新源。请勿手工推送标签、镜像推送或覆盖已发布的版本。构建与验证步骤见[发布手册](../../release/README.md)。发布时分别记录源码、构建、公开分发和实际升级的结果，包括跳过和受阻项。

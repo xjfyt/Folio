@@ -7,9 +7,9 @@ use std::{
     path::Path,
 };
 
-use plinth_render::{FontSet, Frame, Image, Rect, Renderer, theme_font_specs};
-use plinth_theme::{Palette, Theme, ThemeVariant};
-use plinth_typeset::{Colors, Cx, Env, Item, LaidBlock, Memo, themed_margins};
+use folio_render::{FontSet, Frame, Image, Rect, Renderer, theme_font_specs};
+use folio_theme::{Palette, Theme, ThemeVariant};
+use folio_typeset::{Colors, Cx, Env, Item, LaidBlock, Memo, themed_margins};
 
 const SAMPLE: &str = r#"# Reading notes · 阅读手记
 
@@ -33,7 +33,7 @@ Inline code looks like `theme.toml`. A reader can also <mark>mark an important p
 
 ```rust
 fn theme_name() -> &'static str {
-    "Plinth"
+    "Folio"
 }
 ```
 
@@ -70,18 +70,18 @@ pub(super) fn run(args: &[String]) -> Result<(), String> {
     }
     let output = output.ok_or_else(usage)?;
     let theme = if let Some(id) = dir.strip_prefix("builtin:") {
-        plinth_theme::builtin_themes()
+        folio_theme::builtin_themes()
             .iter()
             .find(|theme| theme.meta.id == id)
             .ok_or_else(|| format!("unknown built-in theme {id}"))?
             .clone()
     } else {
-        let (theme, diagnostics) = plinth_theme::load_dir(Path::new(dir));
+        let (theme, diagnostics) = folio_theme::load_dir(Path::new(dir));
         theme.ok_or_else(|| diagnostics.errors.join("\n"))?.into()
     };
     for (kind, selected) in [
-        (plinth_theme::ThemeOption::Colorway, colorway),
-        (plinth_theme::ThemeOption::Rhythm, rhythm),
+        (folio_theme::ThemeOption::Colorway, colorway),
+        (folio_theme::ThemeOption::Rhythm, rhythm),
     ] {
         if let Some(id) = selected
             && !theme.options.labels(kind).any(|label| label.id == id)
@@ -97,7 +97,7 @@ pub(super) fn run(args: &[String]) -> Result<(), String> {
         .map(fs::read_to_string)
         .transpose()
         .map_err(|e| e.to_string())?;
-    let markdown = plinth_preview::markdown::parse(sample.as_deref().unwrap_or(SAMPLE));
+    let markdown = folio_preview::markdown::parse(sample.as_deref().unwrap_or(SAMPLE));
     let images: Vec<_> = [&theme.light, &theme.dark]
         .into_iter()
         .filter_map(Option::as_ref)
@@ -113,7 +113,7 @@ fn usage() -> String {
 fn render(
     theme: &Theme,
     variant: &ThemeVariant,
-    markdown: &plinth_preview::markdown::Markdown,
+    markdown: &folio_preview::markdown::Markdown,
 ) -> Result<Image, String> {
     let p = &variant.palette;
     let style = &variant.style;
@@ -150,7 +150,7 @@ fn render(
             line_height: style.line_height,
             paragraph_gap: style.paragraph_gap,
             first_line_indent: 0.0,
-            text_direction: plinth_typeset::TextDirection::Auto,
+            text_direction: folio_typeset::TextDirection::Auto,
             letter_spacing: style.letter_spacing,
             token: &|kind| token(p, kind),
             surface: p.editor_bg,
@@ -263,7 +263,7 @@ fn paint_block(frame: &mut Frame<'_>, block: &LaidBlock, top: f32, clip: Rect) {
             } => {
                 let strokes: Vec<_> = strokes
                     .iter()
-                    .map(|&s| plinth_typeset::shift(s, PAD, top))
+                    .map(|&s| folio_typeset::shift(s, PAD, top))
                     .collect();
                 frame.stroke(&strokes, *width, *color, clip);
             }
@@ -276,8 +276,8 @@ fn paint_block(frame: &mut Frame<'_>, block: &LaidBlock, top: f32, clip: Rect) {
     }
 }
 
-fn token(p: &Palette, kind: plinth_syntax::TokenKind) -> plinth_render::Color {
-    use plinth_syntax::TokenKind::*;
+fn token(p: &Palette, kind: folio_syntax::TokenKind) -> folio_render::Color {
+    use folio_syntax::TokenKind::*;
     match kind {
         Text => p.syntax_text,
         Keyword | Tag | Strong => p.syntax_keyword,

@@ -1,8 +1,8 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "$id": "urn:plinth:plugin.schema.json",
-  "title": "Plinth plugin manifest",
-  "description": "The plugin.json file of a Winc-compatible Plinth plugin.",
+  "title": "Folio plugin manifest",
+  "description": "The plugin.json file of a Winc-compatible Folio plugin.",
   "type": "object",
   "required": ["id", "name", "version", "winc"],
   "properties": {
@@ -244,7 +244,7 @@
       "additionalProperties": false,
       "properties": {
         "localizations": {
-          "description": "Plinth UI translations in Fluent files. Requires a resource-only package.",
+          "description": "Folio UI translations in Fluent files. Requires a resource-only package.",
           "type": "array",
           "items": {
             "type": "object",
@@ -258,7 +258,7 @@
           }
         },
         "iconThemes": {
-          "description": "Plinth file icon themes relative to the plugin folder.",
+          "description": "Folio file icon themes relative to the plugin folder.",
           "type": "array",
           "items": {
             "type": "object",

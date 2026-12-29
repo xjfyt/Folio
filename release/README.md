@@ -2,22 +2,24 @@
 
 The [Folio release workflow](../.github/workflows/folio-release.yml) builds the exact requested commit for [xjfyt/Folio](https://github.com/xjfyt/Folio/releases). Set the version in `VERSION`, update both changelogs and dispatch from `main` with the full commit SHA in `expected_sha`. Set `publish` to publish after all platform checks succeed. The workflow verifies 19 packages and generates `SHA256SUMS.txt`. It leaves the upstream signed feeds untouched.
 
-Cargo still builds the internal targets below. Packaging installs `Folio.exe` and `Folio-pty.exe` on Windows and `Folio` and `Folio-pty` on macOS and Linux. On macOS install the `Folio` command from General settings. Use the same architecture and installer type for upgrades.
-
-## Upstream signed release process (historical reference)
-
-The [Plinth repository](https://github.com/DEEIX-AI/plinth) hosts development and official releases. Check out the source commit linked from a release to rebuild it. Older editions carry their original licenses and some historic tags contain only a download page. Leave those tags, `release-stub` and the existing update feeds intact.
+Cargo builds `folio` and `folio-pty`. Packaging installs `Folio.exe` and `Folio-pty.exe` on Windows and `Folio` and `Folio-pty` on macOS and Linux. On macOS install the `Folio` command from General settings. Use the same architecture and installer type for upgrades.
 
 ## Build without publishing
 
 Install the [platform prerequisites](../.github/CONTRIBUTING.md#build-a-development-copy). The repository pins the Rust toolchain and dependencies. A desktop build includes the terminal helper.
 
 ```sh
-bash release/build.sh -p plinth -p plinth-pty
-./target/release/plinth --version
+bash release/build.sh -p folio -p folio-pty
+./target/release/folio --version
 ```
 
 The release script uses Bash (Git Bash on Windows) and remaps compiler paths so packaged binaries omit the build account’s home directory. Windows binaries have an `.exe` suffix. Keep the two executables together. On macOS, `cargo xtask app` creates a local app. To build the browser editor install the `wasm32-unknown-unknown` target and the `wasm-bindgen-cli` version matching `Cargo.lock`, then run `bash release/web/build.sh`. None of these commands requires production credentials.
+
+The default browser bundle exposes `FolioWasm` and the compatible `PlinthWasm` name from `target/wasm-dist/folio_web.js`. The upstream website build requests `FOLIO_WASM_OUT_NAME=plinth_web` for its existing imports.
+
+## Upstream signed release process (historical reference)
+
+The following notes describe the separate [Plinth repository](https://github.com/DEEIX-AI/plinth) and its signed releases. Check out the source commit linked from a release to rebuild it. Older editions carry their original licenses and some historic tags contain only a download page. Leave those tags, `release-stub` and the existing update feeds intact.
 
 ## GitHub-only release candidates
 

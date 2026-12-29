@@ -1,5 +1,5 @@
 //! 仅供源码维护的主题、插件与批量导入工具。
-use plinth_config::Json;
+use folio_config::Json;
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum ExitCode {

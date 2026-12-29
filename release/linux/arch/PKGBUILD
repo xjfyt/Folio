@@ -10,12 +10,12 @@ depends=('glibc>=2.28' 'libgcc' 'fontconfig' 'ttf-dejavu' 'libxkbcommon'
 options=('!strip' '!debug')
 
 package() {
-  install -Dm755 "$startdir/plinth" "$pkgdir/usr/bin/Folio"
-  install -Dm755 "$startdir/plinth-pty" "$pkgdir/usr/bin/Folio-pty"
+  install -Dm755 "$startdir/folio" "$pkgdir/usr/bin/Folio"
+  install -Dm755 "$startdir/folio-pty" "$pkgdir/usr/bin/Folio-pty"
   install -Dm644 "$startdir/plinth.desktop" "$pkgdir/usr/share/applications/plinth.desktop"
   # Opens plinth:// links; hidden from application menus.
   install -Dm644 "$startdir/plinth-url-handler.desktop" "$pkgdir/usr/share/applications/plinth-url-handler.desktop"
-  install -Dm644 "$startdir/plinth.png" "$pkgdir/usr/share/icons/hicolor/256x256/apps/Folio.png"
+  install -Dm644 "$startdir/folio.png" "$pkgdir/usr/share/icons/hicolor/256x256/apps/Folio.png"
   # Inactive templates for optional per-user file manager actions.
   sh "$startdir/install-templates.sh" "$pkgdir/usr/share"
   install -Dm644 "$startdir/LICENSE" "$startdir/NOTICE" -t "$pkgdir/usr/share/licenses/plinth"

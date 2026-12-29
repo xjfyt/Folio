@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Sync MingCute SVG pairs and generate search glyphs and sidebar toggles.
 
-Plinth's settings and sidebar icons are maintained directly in regular/ and
+Folio's settings and sidebar icons are maintained directly in regular/ and
 filled/ and stay outside the upstream mapping. See assets/icons/LICENSE.
 
 Usage:
@@ -23,7 +23,7 @@ MINGCUTE_BASE = (
 )
 
 ROOT = Path(__file__).resolve().parents[2]
-ICONS_DIR = ROOT / "crates" / "plinth-app" / "assets" / "icons"
+ICONS_DIR = ROOT / "crates" / "folio-app" / "assets" / "icons"
 REGULAR_DIR = ICONS_DIR / "regular"
 FILLED_DIR = ICONS_DIR / "filled"
 
@@ -319,7 +319,7 @@ def main() -> None:
         last_err: Exception | None = None
         for _ in range(4):
             try:
-                req = urllib.request.Request(url, headers={"User-Agent": "plinth-icon-sync"})
+                req = urllib.request.Request(url, headers={"User-Agent": "folio-icon-sync"})
                 with opener.open(req, timeout=30) as resp:
                     return resp.read().decode("utf-8")
             except Exception as err:

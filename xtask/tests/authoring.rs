@@ -4,7 +4,7 @@ use std::process::Command;
 
 fn isolated_xtask(root: &Path) -> Command {
     let mut command = Command::new(env!("CARGO_BIN_EXE_xtask"));
-    for key in plinth_config::files::STORAGE_OVERRIDES {
+    for key in folio_config::files::STORAGE_OVERRIDES {
         command.env_remove(key);
     }
     command
@@ -163,7 +163,7 @@ fn plugin_scaffold_check_install_list_and_remove_in_isolated_home() {
     assert_eq!(run(&["list"], true)["plugins"], serde_json::json!([]));
 
     let fixture =
-        Path::new(env!("CARGO_MANIFEST_DIR")).join("../crates/plinth-plugin/testdata/git-status");
+        Path::new(env!("CARGO_MANIFEST_DIR")).join("../crates/folio-plugin/testdata/git-status");
     let source = fixture.to_str().unwrap();
     let pkg = run(&["install", source], true);
     let hash = pkg["grantHash"].as_str().unwrap();

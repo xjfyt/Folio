@@ -1,4 +1,4 @@
-<h1 align="center">Folio</h1>
+<h1 align="center"><img src="../../.github/assets/brand/folio.svg" alt="Folio" width="228" /></h1>
 
 <p align="center">
   <b>用 Rust 编写的本地优先 Markdown 编辑器，支持 macOS、Windows 和 Linux。</b><br />
@@ -34,7 +34,7 @@
 </p>
 
 <p align="center">
-  <img src="../../.github/assets/plinth-windows-files.png" width="100%" alt="Windows 个人版中打开了三篇文稿，左侧可切换文件，右侧显示当前文稿的正文、引用、表格和代码。" />
+  <img src="../../.github/assets/folio-windows-files.png" width="100%" alt="Windows 版 Folio 中打开了三篇文稿，左侧可切换文件，右侧显示当前文稿的正文、引用、表格和代码。" />
 </p>
 
 ## 为什么选择 Folio
@@ -49,9 +49,7 @@
 
 把光标移进加粗的词，直接修改显示出来的 Markdown 标记。光标移开后，文字恢复排版。文章顶部的 YAML 属性可以折叠，侧边大纲可以直接跳转到标题。公式和 Mermaid 图表都能离线显示。
 
-<p align="center">
-  <img src="../../.github/assets/zh/readme-write.webp" width="100%" alt="Plinth 离线渲染多行对齐 LaTeX 数学公式与原生 Mermaid 时序图，无需浏览器运行时。" />
-</p>
+用 Folio 打开[《泛音列、纯律与十二平均律》](../../crates/folio-web/assets/zh-CN/泛音列、纯律与十二平均律.md)，试着编辑行内公式和独立公式，查看本地插图。
 
 ### 浏览文件和大纲
 
@@ -65,11 +63,7 @@
 
 新建 Markdown 文稿即可粘贴图片。首次保存时，Folio 会按图片设置复制文件并改写链接。要生成可编辑的 Word 文件，请选择 **文件 → 导出 → 导出为 Word 文档 (.docx)**。此功能无需安装 Pandoc。导出时不会下载远程图片，无法嵌入的图片会显示替代文字。
 
-打开[录音室笔记](../../crates/plinth-web/assets/zh-CN)，试着把 [JSON 接线表](../../crates/plinth-web/assets/zh-CN/studio-rig-routing.json) 展开成关系图。还可以查看图片、SVG、CSV、XLSX、DOCX、PDF 等资料。可用的预览格式取决于平台。
-
-<p align="center">
-  <img src="../../.github/assets/zh/readme-reference.webp" width="100%" alt="Plinth 内置交互式 JSON 结构图预览：以可缩放、可拖拽、可折叠节点图展示 plinth-config.json。" />
-</p>
+打开[录音室笔记](../../crates/folio-web/assets/zh-CN)，试着把 [JSON 接线表](../../crates/folio-web/assets/zh-CN/studio-rig-routing.json) 展开成关系图。还可以查看图片、SVG、CSV、XLSX、DOCX、PDF 等资料。可用的预览格式取决于平台。
 
 ## 性能实测
 
@@ -85,17 +79,17 @@ Windows 安装版支持在桌面或文件夹空白处右键选择 **新建 → M
 
 ### 从源码运行
 
-安装 rustup 和平台开发工具后，在仓库根目录运行以下命令。项目固定了 [Rust 工具链](../../rust-toolchain.toml)。内置终端需要与桌面程序同目录的 `plinth-pty`。
+安装 rustup 和平台开发工具后，在仓库根目录运行以下命令。项目固定了 [Rust 工具链](../../rust-toolchain.toml)。内置终端需要与桌面程序同目录的 `folio-pty`。
 
 ```sh
-cargo build --locked -p plinth -p plinth-pty
-cargo run --locked -p plinth -- --version
-cargo run --locked -p plinth -- --new-instance crates/plinth-web/assets/zh-CN
+cargo build --locked -p folio -p folio-pty
+cargo run --locked -p folio -- --version
+cargo run --locked -p folio -- --new-instance crates/folio-web/assets/zh-CN
 ```
 
 ### 命令行
 
-使用 `Folio --help` 查看命令。macOS 可在「设置 → 通用」中安装启动命令。源码构建后可用 `target/debug/plinth`。让其他编辑器或 AI 助手直接打开同一个文件夹即可。外部工具修改文件前先保存当前笔记，遇到冲突时核对双方的改动。
+使用 `Folio --help` 查看命令。macOS 可在「设置 → 通用」中安装启动命令。源码构建后可用 `target/debug/folio`。让其他编辑器或 AI 助手直接打开同一个文件夹即可。外部工具修改文件前先保存当前笔记，遇到冲突时核对双方的改动。
 
 ```sh
 Folio

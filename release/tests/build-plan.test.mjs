@@ -170,17 +170,17 @@ test("PR checks cover licensing, embedded Markdown and all native update paths",
   git("config", "user.email", "test@example.invalid");
   git("commit", "--allow-empty", "-qm", "chore: initialize");
   const native = [
-    ".github/workflows/release-sync-website.yml", "crates/plinth-update/src/lib.rs",
-    "crates/plinth-app/src/update_feed.rs", "crates/plinth-app/src/updates.rs",
-    "crates/plinth-app/src/updates/installer.rs", "xtask/src/verify_updates.rs",
+    ".github/workflows/release-sync-website.yml", "crates/folio-update/src/lib.rs",
+    "crates/folio-app/src/update_feed.rs", "crates/folio-app/src/updates.rs",
+    "crates/folio-app/src/updates/installer.rs", "xtask/src/verify_updates.rs",
   ];
   const guides = ["README.md", "docs/zh-CN/README.md"];
   const embedded = [
     "docs/changelog/en.md", "docs/changelog/zh-CN.md",
-    "crates/plinth-web/assets/en/Acoustics/STFT & Window Functions.md",
-    "crates/plinth-app/testdata/theme-reading.md", "crates/plinth-theme/testdata/plinth.ash/theme.toml",
+    "crates/folio-web/assets/en/Acoustics/STFT & Window Functions.md",
+    "crates/folio-app/testdata/theme-reading.md", "crates/folio-theme/testdata/plinth.ash/theme.toml",
   ];
-  for (const file of [...guides, "LICENSE", "NOTICE", "bucket/plinth.json", ...embedded, ...native]) {
+  for (const file of [...guides, "LICENSE", "NOTICE", "bucket/folio.json", ...embedded, ...native]) {
     mkdirSync(dirname(join(cwd, file)), { recursive: true });
     writeFileSync(join(cwd, file), "changed");
     git("add", file);
@@ -199,9 +199,10 @@ test("website sync can rebuild both v0.1.0 and current tags", { skip: process.pl
   const jobs = workflows(t)?.["sync-website"];
   if (!jobs) return;
   const tools = jobs.build.steps.find(s => s.id === "wasm-tools");
-  const build = jobs.build.steps.find(s => s.name === "Build plinth-web WASM bundle");
+  const build = jobs.build.steps.find(s => s.name === "Build the upstream website WASM bundle");
   assert.equal(tools.env.RELEASE_TAG, "${{ inputs.release_tag }}");
   assert.equal(build.env.BUILDER, "${{ steps.wasm-tools.outputs.builder }}");
+  assert.equal(build.env.FOLIO_WASM_OUT_NAME, "plinth_web");
   const cwd = mkdtempSync(join(tmpdir(), "plinth web build-"));
   t.after(() => rmSync(cwd, { recursive: true, force: true }));
   const output = join(cwd, "outputs");

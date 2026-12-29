@@ -1,0 +1,22 @@
+[package]
+name = "folio-richtext"
+description = "Folio 富文本编辑器内核：文本坐标与位置映射、排版几何与双向定位、实时编辑会话与结构化编辑命令。不依赖窗口系统与应用层。"
+edition.workspace = true
+rust-version.workspace = true
+publish.workspace = true
+license.workspace = true
+repository.workspace = true
+homepage.workspace = true
+
+[dependencies]
+folio-theme.workspace = true
+ropey.workspace = true
+web-time.workspace = true
+folio-core.workspace = true
+folio-markdown.workspace = true
+folio-render.workspace = true
+folio-syntax.workspace = true
+folio-typeset.workspace = true
+
+[lints]
+workspace = true

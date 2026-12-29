@@ -19,7 +19,7 @@ for ext in dmg zip; do
   [[ ! -e "dist/$stem.$ext" ]] || { echo "Already exists: $stem.$ext" >&2; exit 1; }
 done
 
-MACOSX_DEPLOYMENT_TARGET=11.0 bash release/build.sh --target "$target" -p plinth -p plinth-pty
+MACOSX_DEPLOYMENT_TARGET=11.0 bash release/build.sh --target "$target" -p folio -p folio-pty
 cargo xtask app --target "$target" --no-build
 bundle="$PWD/target/$target/release/bundle"
 work="$(mktemp -d "$bundle/.folio.XXXXXX")"

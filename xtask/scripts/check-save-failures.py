@@ -13,8 +13,8 @@ import tempfile
 ROOT = Path(__file__).resolve().parents[2]
 PROBE = r'''
 use std::{env, path::PathBuf};
-use plinth_backend::fs::{save, SaveError, SaveOptions};
-use plinth_config::Config;
+use folio_backend::fs::{save, SaveError, SaveOptions};
+use folio_config::Config;
 
 fn main() {
     let path = PathBuf::from(env::args_os().nth(1).unwrap());
@@ -38,14 +38,14 @@ fn main() {
 
 def build_probe(directory):
     result = subprocess.run(
-        ["cargo", "build", "--locked", "-p", "plinth-backend", "-p", "plinth-config",
+        ["cargo", "build", "--locked", "-p", "folio-backend", "-p", "folio-config",
          "--message-format=json"], cwd=ROOT, check=True, text=True, stdout=subprocess.PIPE,
     )
     libs = {}
     for line in result.stdout.splitlines():
         message = json.loads(line)
         name = message.get("target", {}).get("name")
-        if name in {"plinth_backend", "plinth_config"}:
+        if name in {"folio_backend", "folio_config"}:
             for file in message.get("filenames", []):
                 if file.endswith(".rlib"):
                     libs[name] = Path(file)
@@ -53,7 +53,7 @@ def build_probe(directory):
     source = directory / "probe.rs"
     source.write_text(PROBE, encoding="utf-8")
     cmd = ["rustc", "--edition=2024", str(source), "-o", str(probe)]
-    for name in ("plinth_backend", "plinth_config"):
+    for name in ("folio_backend", "folio_config"):
         lib = libs[name]
         cmd.extend(["--extern", f"{name}={lib}", "-L", f"dependency={lib.parent}"])
         if lib.parent.name != "deps":
@@ -81,7 +81,7 @@ def main():
         raise SystemExit("Requires Unix with SIGXFSZ")
     if not __debug__:
         raise SystemExit("Run without -O so verification is enabled")
-    with tempfile.TemporaryDirectory(prefix="plinth-save-") as temp:
+    with tempfile.TemporaryDirectory(prefix="folio-save-") as temp:
         root = Path(temp)
         probe = build_probe(root)
         note, alias = root / "note.md", root / "alias.md"

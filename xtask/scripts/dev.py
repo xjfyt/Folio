@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Watch Plinth's macOS build and refresh the same isolated development app."""
+"""Watch Folio's macOS build and refresh the same isolated development app."""
 
 import argparse
 import fcntl
@@ -15,15 +15,21 @@ import time
 
 ROOT = Path(__file__).resolve().parents[2]
 TARGET = ROOT / "target"
-BUILD = TARGET / "debug/plinth"
-DEV = TARGET / "plinth-dev"
+BUILD = TARGET / "debug/folio"
+# Keep existing isolated sessions, including their lock and unsaved drafts.
+LEGACY_DEV = TARGET / "plinth-dev"
+DEV = LEGACY_DEV if LEGACY_DEV.is_dir() else TARGET / "folio-dev"
 LIBRARY = DEV / "Quiet.md 基准笔记库"
 HOME = DEV / "home"
-STATE = HOME / "Library/Application Support/plinth/state.json"
-BUNDLE = DEV / "Plinth Dev.app"
-EXECUTABLE = BUNDLE / "Contents/MacOS/plinth-dev"
+SUPPORT = HOME / "Library/Application Support"
+PROFILE = SUPPORT / "Plinth"
+if not PROFILE.exists() and (SUPPORT / "plinth").is_dir():
+    PROFILE = SUPPORT / "plinth"
+STATE = PROFILE / "state.json"
+BUNDLE = DEV / "Folio Dev.app"
+EXECUTABLE = BUNDLE / "Contents/MacOS/folio-dev"
 INFO_PLIST = BUNDLE / "Contents/Info.plist"
-ICON_SVG = ROOT / "crates/plinth-app/assets/icon.svg"
+ICON_SVG = ROOT / "crates/folio-app/assets/icon.svg"
 ICON_ICNS = BUNDLE / "Contents/Resources/AppIcon.icns"
 BUNDLE_ID = "local.plinth.dev"
 LSREGISTER = Path(
@@ -34,7 +40,7 @@ LSREGISTER = Path(
 
 def bundle_manifest():
     return plistlib.dumps({
-        "CFBundleName": "Plinth Dev",
+        "CFBundleName": "Folio Dev",
         "CFBundleIdentifier": BUNDLE_ID,
         "CFBundleExecutable": EXECUTABLE.name,
         "CFBundleIconFile": "AppIcon",
@@ -57,7 +63,7 @@ def bundle_manifest():
 
 
 def message(text):
-    print(f"[Plinth Dev] {text}", flush=True)
+    print(f"[Folio Dev] {text}", flush=True)
 
 
 def source_stamp():
@@ -101,7 +107,7 @@ def deploy(activate_existing):
     binary_changed = not EXECUTABLE.is_file() or not filecmp.cmp(BUILD, EXECUTABLE, shallow=False)
     changed = binary_changed or manifest_changed or icon_changed
     if changed and EXECUTABLE.is_file() and not stop_preview():
-        message("暂不更新：请在 Plinth Dev 处理退出提示，下次保存代码或重跑脚本即可重试。")
+        message("暂不更新：请在 Folio Dev 处理退出提示，下次保存代码或重跑脚本即可重试。")
         return False
     if not changed and not activate_existing:
         return True
@@ -157,7 +163,7 @@ def main():
             stamp = source_stamp()
             message("正在编译…")
             built = subprocess.run([
-                "cargo", "build", "--quiet", "-p", "plinth", "--target-dir", str(TARGET),
+                "cargo", "build", "--quiet", "-p", "folio", "--target-dir", str(TARGET),
             ], cwd=ROOT).returncode == 0
             ok = built and deploy(first)
             if not built:

@@ -1,6 +1,6 @@
-# `plinth-cpui`
+# `folio-cpui`
 
-Plinth 基于 CPU 渲染的无状态声明式桌面界面层（CPUI 2.0）。
+Folio 基于 CPU 渲染的无状态声明式桌面界面层（CPUI 2.0）。
 
 - **纯 CPU 渲染**：不依赖 GPU、WebView 或系统原生控件，可在桌面端、浏览器 `wasm32` 与离屏测试环境完整布局、绘制并做像素级回归验证。
 - **三阶段零 `hovered` 管线**：每帧执行 `layout（Taffy Flexbox） -> prepaint / 逆序遮挡裁决 -> paint`，由框架统一解析 `.hover()`、`.group()` / `.group_hover()` / `.visible_on_hover()`、`.active()`、`.focus_visible()`（`:focus-visible` 输入模态区分）与 `.occlude()` 浮层遮挡。
@@ -10,14 +10,14 @@ Plinth 基于 CPU 渲染的无状态声明式桌面界面层（CPUI 2.0）。
 ## 架构层次
 
 ```text
-应用层（plinth-app / plinth-web）
+应用层（folio-app / folio-web）
   ├── 无头状态层（headless）：ChangeEvent::cancel() / ControlFlags / ListNavState / DismissStack / SafePolygon / TransitionState / FieldState
   ├── 组件层（widgets）：UiCtx + 语义 Theme + 能力 Trait + 13 组声明式 Builder / 复合组件 + paint_* 底层原语
   ├── 交互层（HitMap / FrameInput / SurfaceCache / popover / scroll）：命中表、输入快照、快照复用、浮层避让与虚拟列表
   ├── 布局层（layout / LaidOut::{paint_*, repaint_*} / render* / wrap_text）：Taffy Flexbox 测量、prepaint 遮挡裁决、折行与局部脏区重绘
   └── 描述层（Node / PaintRefinement）：vstack / hstack / hstack_rev / box_ / spacer / divider / vdivider / text / custom / custom_measured
-        ├── CPU 光栅化引擎（plinth-render）
-        └── 语义颜色与状态推导（plinth-theme）
+        ├── CPU 光栅化引擎（folio-render）
+        └── 语义颜色与状态推导（folio-theme）
 ```
 
 ## 组件状态配色
@@ -31,13 +31,13 @@ Plinth 基于 CPU 渲染的无状态声明式桌面界面层（CPUI 2.0）。
 运行独立离屏示例（无需窗口系统）：
 
 ```bash
-cargo run -p plinth-cpui --example offscreen_demo
+cargo run -p folio-cpui --example offscreen_demo
 ```
 
 运行全部单元测试、契约集成测试与文档示例测试：
 
 ```bash
-cargo test -p plinth-cpui
+cargo test -p folio-cpui
 ```
 
 ## 核心能力速查
@@ -74,5 +74,5 @@ let hovered = view.row_at(pointer_y, row_height, count);
 
 ## 依赖边界与跨平台复用
 
-- **唯一外部运行时依赖**：仅依赖 `taffy`、`plinth-render` 与 `unicode-segmentation`，彻底不依赖窗口系统、`plinth-app` 或文件系统。
-- **跨端一致**：Desktop（macOS / Linux / Windows）与浏览器端（`plinth-web` `wasm32-unknown-unknown`）共享完全一致的排版、无头状态机与离屏像素契约。
+- **唯一外部运行时依赖**：仅依赖 `taffy`、`folio-render` 与 `unicode-segmentation`，彻底不依赖窗口系统、`folio-app` 或文件系统。
+- **跨端一致**：Desktop（macOS / Linux / Windows）与浏览器端（`folio-web` `wasm32-unknown-unknown`）共享完全一致的排版、无头状态机与离屏像素契约。

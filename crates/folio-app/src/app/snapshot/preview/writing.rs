@@ -1,0 +1,648 @@
+//! Markdown 写作命令的测试：源代码和可编辑的预览中设标题、切换列表和引用、插入块和链接，以及
+//! `markdown.shortcuts` 关掉后源代码不再使用这些键。
+
+use super::*;
+use crate::keymap::{Action, Context};
+
+/// 打开内容为 `text` 的 Markdown 文件，只看源代码。
+pub(super) fn source_doc(name: &str, text: &str) -> (App, PathBuf) {
+    let dir = sample_folder(name);
+    let path = dir.join("NOTES.md");
+    std::fs::write(&path, text).unwrap();
+    let mut app = app_with(&path, false);
+    paint(&mut app);
+    (app, dir)
+}
+
+/// 返回在光标处插入 `|`（有选区时在两端插入 `[`、`]`）后的文档文字。
+pub(super) fn marked(app: &App) -> String {
+    let doc = app.editor.active().unwrap();
+    let rope = doc.text().rope().unwrap();
+    let (a, b) = (
+        rope.char_to_byte(doc.selection.from()),
+        rope.char_to_byte(doc.selection.to()),
+    );
+    let mut text = rope.to_string();
+    if a == b {
+        text.insert(a, '|');
+    } else {
+        text.insert(b, ']');
+        text.insert(a, '[');
+    }
+    text
+}
+
+/// 选中第一处 `needle`。
+fn select(app: &mut App, needle: &str) {
+    let at = doc_text(app).find(needle).unwrap();
+    let doc = app.editor.active_mut().unwrap();
+    let rope = doc.text().rope().unwrap();
+    let (a, b) = (rope.byte_to_char(at), rope.byte_to_char(at + needle.len()));
+    doc.selection = folio_core::Selection::new(a, b);
+}
+
+#[test]
+fn writing_commands_edit_the_markdown_source() {
+    let (mut app, dir) = source_doc("md-writing", "标题\n\n一\n二\n\n正文\n");
+    assert_eq!(app.key_context(), Context::Markdown);
+    put_caret(&mut app, "题", false);
+    assert!(app.run_action(Action::MarkdownHeading2));
+    assert_eq!(marked(&app), "## 标|题\n\n一\n二\n\n正文\n");
+    // 同一级再按一次改回正文，一次撤销回到原样。
+    assert!(app.run_action(Action::MarkdownHeading2));
+    assert_eq!(marked(&app), "标|题\n\n一\n二\n\n正文\n");
+    app.run(folio_editor::Command::Undo);
+    app.run(folio_editor::Command::Undo);
+    assert_eq!(doc_text(&app), "标题\n\n一\n二\n\n正文\n");
+
+    // 选中两行：改成有序列表，再改成引用。
+    select(&mut app, "一\n二");
+    assert!(app.run_action(Action::MarkdownOrderedList));
+    assert_eq!(marked(&app), "标题\n\n[1. 一\n2. 二]\n\n正文\n");
+    assert!(app.run_action(Action::MarkdownQuote));
+    assert_eq!(marked(&app), "标题\n\n[> 1. 一\n> 2. 二]\n\n正文\n");
+
+    // 有字的一行上插入代码块和表格：插在下面，光标在可以接着写的地方。
+    put_caret(&mut app, "正文", true);
+    assert!(app.run_action(Action::MarkdownCodeBlock));
+    assert!(marked(&app).ends_with("正文\n\n```|\n\n```\n"));
+    app.run(folio_editor::Command::Undo);
+    put_caret(&mut app, "正文", true);
+    assert!(app.run_action(Action::MarkdownTable));
+    assert!(
+        marked(&app)
+            .ends_with("正文\n\n| | |  |  |\n| --- | --- | --- |\n|  |  |  |\n|  |  |  |\n")
+    );
+
+    // 选中文字插入链接：剪贴板里是网址时作为地址。
+    app.run(folio_editor::Command::Undo);
+    app.clipboard.copied = Some("https://github.com/DEEIX-AI/plinth".into());
+    select(&mut app, "正文");
+    assert!(app.run_action(Action::MarkdownLink));
+    assert!(marked(&app).ends_with("[正文](https://github.com/DEEIX-AI/plinth)|\n"));
+    let _ = std::fs::remove_dir_all(&dir);
+}
+
+/// 粘贴的图片按设置的目录和名字保存，链接写成相对文档的路径。
+#[test]
+fn pasted_images_follow_the_folder_and_name_settings() {
+    let (mut app, dir) = source_doc("md-paste-image", "");
+    app.paste_image(b"one");
+    assert_eq!(marked(&app), "![[image]](image.png)");
+    assert!(dir.join("image.png").is_file());
+
+    app.config.markdown_image_folder = Some("${filename}.assets".into());
+    app.config.markdown_image_name = Some("${filename}-shot".into());
+    put_caret(&mut app, "png)", true);
+    app.run(folio_editor::Command::Insert("\n".into()));
+    app.paste_image(b"two");
+    let pasted = "![image](image.png)\n![[NOTES-shot]](NOTES.assets/NOTES-shot.png)";
+    assert_eq!(marked(&app), pasted);
+    let saved = dir.join("NOTES.assets/NOTES-shot.png");
+    assert_eq!(std::fs::read(saved).unwrap(), b"two");
+    let _ = std::fs::remove_dir_all(&dir);
+}
+
+/// 专注模式淡化光标所在段落以外的文字，打字机模式让光标所在的行停在中间；F8、F9 切换。
+#[test]
+fn focus_and_typewriter_modes_follow_the_caret() {
+    use crate::app::preview::markdown::paragraph_lines;
+    let text: String = (0..80)
+        .map(|i| format!("第 {i} 段的第一行\n第 {i} 段的第二行\n\n"))
+        .collect();
+    let (mut app, dir) = source_doc("md-focus", &text);
+    let rope = app.editor.active().unwrap().text().rope().unwrap().clone();
+    let at = rope.line_to_char(4);
+    assert_eq!(paragraph_lines(&rope, at), (3, 4));
+    assert_eq!(paragraph_lines(&rope, rope.line_to_char(2)), (2, 2));
+
+    // F8、F9 在 Markdown 文件里切换两种模式。
+    assert!(app.run_action(Action::MarkdownFocusMode));
+    assert!(app.run_action(Action::MarkdownTypewriterMode));
+    assert!(app.markdown_focus() && app.markdown_typewriter());
+
+    // 打字机模式：点击放光标时不滚动，免得拖成选区。
+    app.scroll.keyed = false;
+    put_caret(&mut app, "第 40 段的第一行", true);
+    app.ensure_caret_visible();
+    app.scroll.glide = None;
+    let clicked = app.editor.active().unwrap().scroll_line;
+    // 用键盘移动光标后，这一行在编辑区中间。
+    app.scroll.keyed = true;
+    app.ensure_caret_visible();
+    app.scroll.glide = None;
+    let doc = app.editor.active().unwrap();
+    let row = doc.row_at(doc.selection.head) as f64;
+    let visible = app.visible_lines() as f64;
+    assert!((doc.scroll_line - (row + 0.5 - visible / 2.0)).abs() < 1.0);
+    assert!(clicked < doc.scroll_line);
+    shoot(&mut app, "md-focus-source");
+
+    // 可编辑的预览里同样淡化其余的块。
+    app.set_preview_mode(PreviewMode::Preview);
+    settle(&mut app);
+    app.start_live_editing();
+    settle(&mut app);
+    shoot(&mut app, "md-focus-preview");
+    let _ = std::fs::remove_dir_all(&dir);
+}
+
+/// 右键菜单「在新标签中打开图片」打开本地图片，包括包在链接中的图片。
+#[test]
+fn images_open_in_a_tab_from_the_menu() {
+    use crate::app::input::context_menu::MenuCommand;
+    let dir = sample_folder("md-image-open");
+    let png = folio_editor::paste::encode_png(200, 120, &[90; 200 * 120 * 4]).unwrap();
+    std::fs::write(dir.join("shot.png"), png).unwrap();
+    let path = dir.join("LIVE.md");
+    std::fs::write(
+        &path,
+        "[![图](shot.png)](https://github.com/DEEIX-AI/plinth)\n\n后文\n",
+    )
+    .unwrap();
+    let mut app = app_with(&path, false);
+    paint(&mut app);
+    app.set_preview_mode(PreviewMode::Preview);
+    settle(&mut app);
+    let [(image, _)] = app.hits.markdown_pictures.clone()[..] else {
+        panic!("画出了一张本地图片");
+    };
+    right_click(&mut app, (image.x + 20.0, image.y + 20.0));
+    assert!(menu_commands(&app).contains(&(MenuCommand::OpenImage, true)));
+    app.run_menu_command(MenuCommand::OpenImage);
+    settle(&mut app);
+    let opened = app.editor.active().and_then(|d| d.path.clone()).unwrap();
+    assert!(
+        opened.ends_with("md-image-open/shot.png"),
+        "{}",
+        opened.display()
+    );
+    let _ = std::fs::remove_dir_all(&dir);
+}
+
+/// 回归：HTML 块中前一张图片无法加载时，调整的仍是右键点击的图片。
+#[test]
+fn resizing_picks_the_clicked_image_when_an_earlier_one_fails() {
+    use crate::app::input::context_menu::MenuCommand;
+    let dir = sample_folder("md-image-resize-failed");
+    let png = folio_editor::paste::encode_png(200, 80, &[90; 200 * 80 * 4]).unwrap();
+    std::fs::write(dir.join("logo.png"), png).unwrap();
+    let path = dir.join("LIVE.md");
+    let text = "<p align=\"center\">\n  <img src=\"missing.png\" alt=\"无\">\n  \
+        <img src=\"logo.png\" alt=\"标志\">\n</p>\n\n后文\n";
+    std::fs::write(&path, text).unwrap();
+    let mut app = app_with(&path, false);
+    paint(&mut app);
+    app.set_preview_mode(PreviewMode::Preview);
+    settle(&mut app);
+    let [image] = app.hits.markdown_images[..] else {
+        panic!("只画出了读得出的那张");
+    };
+    let center = (image.rect.x + 20.0, image.rect.y + 20.0);
+    right_click(&mut app, center);
+    app.run_menu_command(MenuCommand::ImageWidth(50));
+    let changed =
+        "<img src=\"missing.png\" alt=\"无\">\n  <img src=\"logo.png\" alt=\"标志\" width=\"50%\">";
+    assert!(doc_text(&app).contains(changed), "{}", doc_text(&app));
+    let _ = std::fs::remove_dir_all(&dir);
+}
+
+#[test]
+fn unsupported_selections_do_not_offer_inline_tool_buttons() {
+    use crate::keymap::Action;
+    let source =
+        "前文\n\n后文\n\n```text\n代码示例\n```\n\n| 列甲 | 列乙 |\n| --- | --- |\n| 茶 | 纸 |";
+    let (mut app, dir) = live_doc("md-toolbar-disabled", source);
+    for selection in ["代码", "茶 | 纸"] {
+        select(&mut app, selection);
+        app.offer_selection_toolbar();
+        paint(&mut app);
+        assert!(app.hits.selection_card.is_none(), "{selection}");
+        assert!(!app.action_available(Action::MarkdownBold), "{selection}");
+        assert!(!app.run_action(Action::MarkdownBold), "{selection}");
+        assert_eq!(doc_text(&app), source);
+    }
+    select(&mut app, "前文\n\n后文");
+    app.offer_selection_toolbar();
+    paint(&mut app);
+    assert!(app.hits.selection_card.is_some());
+    assert!(app.action_available(Action::MarkdownBold));
+    assert!(app.run_action(Action::MarkdownBold));
+    settle(&mut app);
+    assert!(doc_text(&app).starts_with("**前文**\n\n**后文**\n\n"));
+    std::fs::remove_dir_all(dir).unwrap();
+}
+
+/// 可编辑的预览中同样可以用 `/` 呼出写作命令。
+#[test]
+fn slash_commands_work_in_the_editable_preview() {
+    use winit::keyboard::{Key, NamedKey};
+    let (mut app, dir) = live_doc("md-slash-live", "前文\n\n");
+    put_caret(&mut app, "前文\n\n", true);
+    app.start_live_editing();
+    app.track_suggest();
+    app.run(folio_editor::Command::Insert("/yinyong".into()));
+    app.track_suggest();
+    assert!(!app.preview.markdown.suggest.hits.is_empty());
+    paint(&mut app);
+    assert!(app.suggest_key(&Key::Named(NamedKey::Enter)));
+    assert_eq!(doc_text(&app), "前文\n\n> ");
+    app.run(folio_editor::Command::Undo);
+    assert_eq!(doc_text(&app), "前文\n\n/yinyong");
+    app.run(folio_editor::Command::Redo);
+    assert_eq!(doc_text(&app), "前文\n\n> ");
+    let _ = std::fs::remove_dir_all(&dir);
+}
+
+#[test]
+fn empty_markdown_does_not_steal_focus_from_the_new_file_name_input() {
+    use crate::app::Focus;
+    use winit::event::Ime;
+
+    // 与 `App::redraw` 相同：每次绘制前先推进预览（空白笔记的自动聚焦就在这一步）。
+    let frame = |app: &mut App| {
+        app.prepare_previews_after_switch(None);
+        paint(app);
+    };
+
+    // 空白笔记打开时聚焦编辑区；随后在文件树中新建文件，之后的每一帧都不能把焦点抢回编辑区。
+    let (mut app, dir) = live_doc("md-empty-new-file-focus", "");
+    assert_eq!(app.focus, Focus::Editor);
+
+    app.start_new_entry(false);
+    assert_eq!(app.focus, Focus::Prompt);
+    frame(&mut app);
+    frame(&mut app);
+    assert_eq!(app.focus, Focus::Prompt);
+
+    // 输入的名字进入命名输入框，笔记内容不变。
+    app.panels.name_input.as_mut().unwrap().field.set_text("");
+    app.on_ime(Ime::Commit("bug".into()));
+    frame(&mut app);
+    assert_eq!(app.focus, Focus::Prompt);
+    assert_eq!(app.panels.name_input.as_ref().unwrap().field.text(), "bug");
+    assert_eq!(doc_text(&app), "");
+
+    // 取消新建回到触发前的编辑区焦点；主动将焦点移到文件树本身时，空白笔记同样不会抢焦点。
+    app.close_name_input();
+    frame(&mut app);
+    assert_eq!(app.focus, Focus::Editor);
+    app.focus = Focus::Tree;
+    frame(&mut app);
+    assert_eq!(app.focus, Focus::Tree);
+
+    let _ = std::fs::remove_dir_all(&dir);
+}
+
+#[test]
+fn picked_media_and_files_insert_relative_markdown_links() {
+    use crate::app::Pick;
+    let (mut app, dir) = live_doc("md-pick-file", "");
+    let id = app.editor.active().unwrap().id;
+    let photo = dir.join("pic.png");
+    let doc_file = dir.join("spec.pdf");
+    std::fs::write(&photo, b"png").unwrap();
+    std::fs::write(&doc_file, b"pdf").unwrap();
+
+    app.on_picked(Pick::InsertImage(id), Some(photo));
+    assert!(
+        doc_text(&app).contains("![pic](pic.png)"),
+        "{}",
+        doc_text(&app)
+    );
+
+    app.run(folio_editor::Command::Insert("\n".into()));
+    app.on_picked(Pick::AttachFile(id), Some(doc_file));
+    assert!(
+        doc_text(&app).contains("[spec.pdf](spec.pdf)"),
+        "{}",
+        doc_text(&app)
+    );
+    let _ = std::fs::remove_dir_all(&dir);
+}
+
+#[test]
+fn code_language_selector_keeps_the_body_still_on_focus() {
+    use folio_typeset::Item;
+    let source = "# 工作台脚本\n\n4. 先检查变更，再应用到工作区。\n\n    ```bash\n    python3 工作台/flow_router.py --check\n    python3 工作台/flow_router.py --apply\n    ```\n\n### 处理结果\n\n```python\ndef report(count):\n    if count > 0:\n        print(\"Updated\", count)\n```\n";
+    let (mut app, dir) = live_doc("md-code-tools", source);
+    let block = app.hits.markdown_codes[0];
+    let laid = app.preview.markdown.session.layout.as_ref().unwrap();
+    let code_block_idx = laid
+        .iter_blocks()
+        .find(|(_, _, b)| b.items().iter().any(|it| matches!(it, Item::Code { .. })))
+        .map(|(i, _, _)| i)
+        .expect("fenced code block present");
+    let selector = |app: &App| {
+        app.hits
+            .markdown_links
+            .iter()
+            .find(|(_, url)| url.starts_with(folio_richtext::layout::CODE_LANG))
+            .map(|(rect, _)| *rect)
+            .expect("language button")
+    };
+    let badge = selector(&app);
+    assert!(badge.y > block.bottom());
+    assert!((badge.right() - block.right()).abs() < 0.01);
+    let point = |app: &App| {
+        app.preview
+            .markdown
+            .session
+            .layout
+            .as_ref()
+            .unwrap()
+            .caret_point(source.find("python3").unwrap())
+            .unwrap()
+    };
+    let start = point(&app);
+    super::click(&mut app, (block.x + 56.0, block.y + block.h / 2.0));
+    settle(&mut app);
+    // Focusing the code body never exposes the delimiters or moves the first line.
+    let focused_text = app
+        .preview
+        .markdown
+        .session
+        .layout
+        .as_ref()
+        .unwrap()
+        .block_at(code_block_idx)
+        .unwrap()
+        .text()
+        .to_owned();
+    assert!(!focused_text.contains("```"), "{focused_text}");
+    assert_eq!(start, point(&app));
+    assert_eq!(badge, selector(&app));
+    assert_eq!(doc_text(&app), source);
+    assert!(app.hits.suggest_card.is_none());
+    let _ = std::fs::remove_dir_all(&dir);
+}
+
+#[test]
+fn code_language_badge_keeps_attributes_on_an_empty_code_block() {
+    let (mut app, dir) = live_doc("md-code-lang-empty-badge", "```rust {1}\n```\n");
+    let badge = app
+        .hits
+        .markdown_links
+        .iter()
+        .find(|(_, url)| url.starts_with(folio_richtext::layout::CODE_LANG))
+        .map(|(rect, _)| *rect)
+        .expect("language button");
+    super::click(&mut app, (badge.x + badge.w / 2.0, badge.y + badge.h / 2.0));
+    paint(&mut app);
+    assert!(app.hits.suggest_card.is_some());
+    assert_eq!(doc_text(&app), "```rust {1}\n```\n");
+    app.accept_suggest(0); // Plain text
+    settle(&mut app);
+    assert_eq!(doc_text(&app), "``` {1}\n```\n");
+    app.run(folio_editor::Command::Undo);
+    assert_eq!(doc_text(&app), "```rust {1}\n```\n");
+
+    let _ = std::fs::remove_dir_all(&dir);
+}
+
+#[test]
+fn markdown_image_hover_actions_and_lightbox_preview() {
+    use crate::app::hits::SourceButtonKind;
+    use crate::app::preview::markdown::ViewerContent;
+    use folio_typeset::SourceBlockKind;
+    use winit::keyboard::{Key, NamedKey};
+
+    let dir = sample_folder("md-image-hover-lightbox");
+    let first_png = folio_editor::paste::encode_png(220, 140, &[80; 220 * 140 * 4]).unwrap();
+    let second_png = folio_editor::paste::encode_png(200, 120, &[120; 200 * 120 * 4]).unwrap();
+    std::fs::write(dir.join("first.png"), first_png).unwrap();
+    std::fs::write(dir.join("second.png"), second_png).unwrap();
+
+    let md_path = dir.join("LIVE.md");
+    let text = "前文\n\n![主图](first.png)\n\n中段\n\n<img src=\"second.png\" alt=\"副图\" width=\"200\">\n\n后文\n";
+    std::fs::write(&md_path, text).unwrap();
+
+    let mut app = app_with(&md_path, false);
+    paint(&mut app);
+    app.set_preview_mode(PreviewMode::Preview);
+    settle(&mut app);
+
+    let first = app.hits.markdown_images[0];
+    let center = |r: folio_render::Rect| (r.x + r.w / 2.0, r.y + r.h / 2.0);
+
+    // 1. 悬停第一张图片出现右上角 [放大预览] 与 [</>] 按钮（不再显示旧底部胶囊与删除按钮）。
+    app.on_mouse_move(first.rect.x + 12.0, first.rect.y + 12.0);
+    settle_hover(&mut app);
+    paint(&mut app);
+    let btns: Vec<SourceButtonKind> = app
+        .hits
+        .markdown_source_buttons
+        .iter()
+        .filter(|b| b.target.kind == SourceBlockKind::Image)
+        .map(|b| b.button)
+        .collect();
+    assert_eq!(
+        btns,
+        vec![SourceButtonKind::Zoom, SourceButtonKind::ToggleSource]
+    );
+
+    // 离开后立即点击角落，即使上一帧的按钮还在，也不能触发源码或放大。
+    let corners: Vec<_> = app
+        .hits
+        .markdown_source_buttons
+        .iter()
+        .filter(|b| b.target.kind == SourceBlockKind::Image)
+        .map(|b| center(b.rect))
+        .collect();
+    for pt in corners {
+        app.cursor_left();
+        app.on_mouse_move(pt.0, pt.1);
+        assert_eq!(app.pointer.hover, Hover::MarkdownImage);
+        super::click(&mut app, pt);
+        assert!(app.preview.markdown.diagram.is_none());
+        assert!(app.preview.markdown.source_drawer.is_none());
+        assert_eq!(doc_text(&app), text);
+        paint(&mut app);
+        assert!(app.source_button_at(pt.0, pt.1).is_none());
+        settle_hover(&mut app);
+        paint(&mut app);
+        assert!(app.source_button_at(pt.0, pt.1).is_some());
+    }
+
+    // 2. 实时可编辑模式下单击图片主体不直接弹出灯箱也不展开源码。
+    super::click(&mut app, center(first.rect));
+    paint(&mut app);
+    assert!(app.preview.markdown.diagram.is_none());
+    assert!(app.preview.markdown.source_drawer.is_none());
+
+    // 3. 点击右上角 [放大预览] 打开灯箱，支持缩放、1:1、左右切换图库以及点击背景或 Esc 关闭。
+    app.on_mouse_move(first.rect.x + 12.0, first.rect.y + 12.0);
+    settle_hover(&mut app);
+    paint(&mut app);
+    let zoom_btn = app
+        .hits
+        .markdown_source_buttons
+        .iter()
+        .find(|b| b.target.kind == SourceBlockKind::Image && b.button == SourceButtonKind::Zoom)
+        .unwrap()
+        .rect;
+    super::click(&mut app, center(zoom_btn));
+    paint(&mut app);
+    let view = app
+        .preview
+        .markdown
+        .diagram
+        .as_ref()
+        .expect("点击放大预览按钮打开灯箱");
+    let shown_rect = match &view.content {
+        ViewerContent::Image(img) => {
+            assert_eq!(img.gallery.len(), 2);
+            assert_eq!(img.index, 0);
+            img.shown_rect
+        }
+        ViewerContent::Mermaid { .. } => panic!("应当打开图片灯箱"),
+    };
+    let initial_scale = view.scale();
+    use crate::app::preview::markdown::DiagramTool;
+    let button = |tool| view.buttons.iter().find(|(_, t)| *t == tool).unwrap().0;
+    let plus = button(DiagramTool::ZoomIn);
+    let minus = button(DiagramTool::ZoomOut);
+    let fit = button(DiagramTool::Fit);
+    let close = button(DiagramTool::Close);
+    assert!(plus.right() < close.x);
+    super::click(&mut app, ((plus.right() + close.x) / 2., center(close).1));
+    let view = app.preview.markdown.diagram.as_ref().unwrap();
+    assert!(view.grab.is_none());
+    assert_eq!(view.scale(), initial_scale);
+    super::click(&mut app, center(plus));
+    paint(&mut app);
+    assert!(app.preview.markdown.diagram.as_ref().unwrap().scale() > initial_scale);
+    super::click(&mut app, center(minus));
+    paint(&mut app);
+    assert!((app.preview.markdown.diagram.as_ref().unwrap().scale() - initial_scale).abs() < 0.001);
+    super::click(&mut app, center(fit));
+    paint(&mut app);
+    assert!(
+        app.preview
+            .markdown
+            .diagram
+            .as_ref()
+            .unwrap()
+            .zoom
+            .is_none()
+    );
+    assert!(app.diagram_view_key(&Key::Character("+".into()), "+", false));
+    paint(&mut app);
+    assert!(app.preview.markdown.diagram.as_ref().unwrap().scale() > initial_scale);
+    assert!(app.diagram_view_key(&Key::Character("1".into()), "1", false));
+    paint(&mut app);
+    assert_eq!(
+        app.preview.markdown.diagram.as_ref().unwrap().zoom,
+        Some(1.0)
+    );
+    assert!(app.diagram_view_key(&Key::Named(NamedKey::ArrowRight), "", false));
+    paint(&mut app);
+    match &app.preview.markdown.diagram.as_ref().unwrap().content {
+        ViewerContent::Image(img) => assert_eq!(img.index, 1),
+        ViewerContent::Mermaid { .. } => panic!("预期仍在灯箱"),
+    }
+    assert!(app.diagram_view_key(&Key::Named(NamedKey::ArrowLeft), "", false));
+    paint(&mut app);
+    match &app.preview.markdown.diagram.as_ref().unwrap().content {
+        ViewerContent::Image(img) => assert_eq!(img.index, 0),
+        ViewerContent::Mermaid { .. } => panic!("预期仍在灯箱"),
+    }
+    // 点击信息条两侧靠近上沿的位置也能切图，不能穿透遮罩关闭灯箱。
+    for (tool, index) in [(DiagramTool::Next, 1), (DiagramTool::Prev, 0)] {
+        let view = app.preview.markdown.diagram.as_ref().unwrap();
+        let r = view.buttons.iter().find(|(_, t)| *t == tool).unwrap().0;
+        super::click(&mut app, (center(r).0, r.y + 1.0));
+        paint(&mut app);
+        let view = app.preview.markdown.diagram.as_ref().unwrap();
+        assert!(matches!(&view.content, ViewerContent::Image(img) if img.index == index));
+    }
+    let area_view = app.preview.markdown.diagram.as_ref().unwrap().area;
+    let backdrop = (
+        area_view.x + 8.0,
+        (shown_rect.y - 12.0).max(area_view.y + 8.0),
+    );
+    super::click(&mut app, backdrop);
+    assert!(app.preview.markdown.diagram.is_none());
+
+    // 4. 点击右上角 [</>] 在图片下方打开源码抽屉，原位变 [×]，下方保留 [复制] 和 [×]。
+    app.on_mouse_move(first.rect.x + 12.0, first.rect.y + 12.0);
+    settle_hover(&mut app);
+    paint(&mut app);
+    let src_btn = app
+        .hits
+        .markdown_source_buttons
+        .iter()
+        .find(|b| {
+            b.target.kind == SourceBlockKind::Image && b.button == SourceButtonKind::ToggleSource
+        })
+        .unwrap()
+        .rect;
+    super::click(&mut app, center(src_btn));
+    settle(&mut app);
+    assert!(app.preview.markdown.source_drawer.is_some());
+    let (x, y) = center(src_btn);
+    assert_eq!(
+        app.source_button_at(x, y).unwrap().button,
+        SourceButtonKind::Close
+    );
+    let copy_btn = app
+        .hits
+        .markdown_source_buttons
+        .iter()
+        .find(|b| b.button == SourceButtonKind::Copy)
+        .expect("展开抽屉应显示复制按钮")
+        .rect;
+    let close_btn = app
+        .hits
+        .markdown_source_buttons
+        .iter()
+        .find(|b| b.button == SourceButtonKind::Close && b.rect != src_btn)
+        .expect("展开抽屉应显示关闭按钮")
+        .rect;
+    super::click(&mut app, center(copy_btn));
+    assert_eq!(app.clipboard.copied.as_deref(), Some("![主图](first.png)"));
+    // 展开抽屉时，悬停上方图片预览仍应显示 [放大预览] 按钮。
+    let open_img = app
+        .hits
+        .markdown_source_targets
+        .iter()
+        .find(|t| t.drawer_open && t.kind == SourceBlockKind::Image)
+        .expect("展开态图片目标应存在");
+    let preview_rect = open_img
+        .preview_rect
+        .expect("展开态图片目标应记录 preview_rect");
+    assert!((preview_rect.y - first.rect.y).abs() <= 1.0);
+    assert!(open_img.rect.y >= preview_rect.bottom());
+    app.on_mouse_move(preview_rect.x + 16.0, preview_rect.y + 16.0);
+    settle_hover(&mut app);
+    paint(&mut app);
+    assert!(
+        app.hits
+            .markdown_source_buttons
+            .iter()
+            .any(|b| b.button == SourceButtonKind::Zoom && b.target.kind == SourceBlockKind::Image),
+        "展开图片抽屉时悬停上方预览应显示放大按钮"
+    );
+    super::click(&mut app, center(close_btn));
+    settle(&mut app);
+    assert!(app.preview.markdown.source_drawer.is_none());
+
+    // 5. 分栏只读预览模式下只提供 [放大预览] 按钮，不显示 [</>]。
+    app.set_preview_mode(PreviewMode::Split);
+    settle(&mut app);
+    let split_img = app.hits.markdown_images[0];
+    assert!(!split_img.editable);
+    app.on_mouse_move(split_img.rect.x + 12.0, split_img.rect.y + 12.0);
+    settle_hover(&mut app);
+    paint(&mut app);
+    let split_btns: Vec<SourceButtonKind> = app
+        .hits
+        .markdown_source_buttons
+        .iter()
+        .filter(|b| b.target.kind == SourceBlockKind::Image)
+        .map(|b| b.button)
+        .collect();
+    assert_eq!(split_btns, vec![SourceButtonKind::Zoom]);
+
+    let _ = std::fs::remove_dir_all(&dir);
+}
