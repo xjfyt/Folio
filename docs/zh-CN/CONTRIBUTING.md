@@ -1,14 +1,14 @@
-# 参与 Plinth 开发
+# 参与 Folio 开发
 
 [English](../../.github/CONTRIBUTING.md) · 简体中文 · [中文文档](README.md) · [行为准则](../../.github/CODE_OF_CONDUCT.md)
 
-一个最小复现、一处翻译改进、一套主题，都可以成为对 Plinth 的贡献。编辑器里许多回归测试，最初只有几个字和一串按键。
+一个最小复现、一处翻译改进、一套主题，都可以成为对 Folio 的贡献。编辑器里许多回归测试，最初只有几个字和一串按键。
 
 ## 报告问题
 
 先搜索[已有 Issue](https://github.com/xjfyt/Folio/issues)。如果同一问题已有人反馈，可以补充能揭示新条件的样本。新问题可以选择[缺陷](https://github.com/xjfyt/Folio/issues/new?template=bug_report.yml)、[文档](https://github.com/xjfyt/Folio/issues/new?template=documentation.yml)或[功能建议](https://github.com/xjfyt/Folio/issues/new?template=feature_request.yml)模板。安全问题按[安全说明](../../.github/SECURITY.md)私下联系维护者。
 
-请带上 Plinth 版本、操作系统和使用的视图。涉及输入时，补充输入法、换行格式和选区方向。尽量用临时目录和虚构内容复现，避免上传个人笔记。
+请带上 Folio 版本、操作系统和使用的视图。涉及输入时，补充输入法、换行格式和选区方向。尽量用临时目录和虚构内容复现，避免上传个人笔记。
 
 > **示例　段首第二次回车多插入了空行**
 >
@@ -20,9 +20,9 @@
 
 新功能和较大的交互改动，请先开 Issue 讨论，等方向和范围明确后再动手。说清楚你想完成什么、现有流程在哪一步遇到了问题。涉及文件格式、渲染机制或落盘结构时，附上一个小样本和期望结果。小修复和文档改动可以直接发 PR。详见 [#317 贡献说明](https://github.com/DEEIX-AI/plinth/issues/317)。
 
-1. 从默认分支 `dev` 的最新提交开始。维护者在签名发布并核验成功后才将 `main` 快进到版本标签对应的提交。无写权限时，把开发分支推到自己的 fork。
+1. 从 Folio 默认分支 `main` 的最新提交开始。无写权限时，把开发分支推到自己的 fork。
 2. 运行 `git switch -c fix/paragraph-breaks` 创建任务分支。主题用小写英文和连字符，按用途选择 `feat/`、`fix/`、`perf/`、`refactor/`、`docs/` 或 `chore/` 等前缀。
-3. 分支和独立工作树都使用上述命名方式，不使用 `codex/` 前缀。将 PR 提交到 `dev`。根目录 [AGENTS.md](../../AGENTS.md) 列出英文协作规则。
+3. 分支和独立工作树都使用上述命名方式，不使用 `codex/` 前缀。将 PR 提交到 `main`。根目录 [AGENTS.md](../../AGENTS.md) 列出英文协作规则。
 
 ## 目录分工
 
@@ -138,7 +138,7 @@ Windows 测试使用 `cargo test --locked --workspace --no-fail-fast`。PowerShe
 
 ## 提交与评审
 
-标题遵循 Conventional Commits，使用可打印 ASCII 和英文祈使句，例如 `fix(markdown): preserve blank lines when splitting a paragraph`。PR 以 `dev` 为目标，在 **Change** 一栏链接讨论过范围的 Issue。小修复和文档改动如已有相关 Issue，也请附上链接。
+标题遵循 Conventional Commits，使用可打印 ASCII 和英文祈使句，例如 `fix(markdown): preserve blank lines when splitting a paragraph`。PR 以 `main` 为目标，在 **Change** 一栏链接讨论过范围的 Issue。小修复和文档改动如已有相关 Issue，也请附上链接。
 
 按照 [PR 模板](../../.github/pull_request_template.md)写明原来的表现、期望结果和验证方式。界面变化附前后截图。涉及用户文件时，说明操作中断后各文件的位置、用户能看到什么，以及如何恢复。分别列出已验证、跳过和受阻的平台。
 
@@ -150,4 +150,4 @@ Windows 测试使用 `cargo test --locked --workspace --no-fail-fast`。PowerShe
 
 在新克隆的仓库中，可用 `git config core.hooksPath .githooks` 启用本地检查。提交前检查格式和版本声明，推送前检查待推送分支的提交标题。PR 使用只读权限。标记为「可供评审」后运行相关测试，维护者可加 `ci: full` 标签运行完整矩阵。
 
-Plinth 采用 [GPL-3.0-or-later](../../LICENSE)。提交前确认你有权按该许可贡献改动，并在 [NOTICE](../../NOTICE) 中保留第三方署名和原始许可。发布工作流、更新验签、历史入口和故障恢复见[发布手册](../../release/README.md)。保留平台标识和签名历史。发布流程负责版本标签与 `update-channels-c`，旧 `update-channels` 保持只读。请勿手工推送标签、镜像推送或覆盖已发布的版本。发布时分别记录源码、构建、公开分发和实际升级的结果，包括跳过和受阻项。
+Folio 采用 [GPL-3.0-or-later](../../LICENSE)。提交前确认你有权按该许可贡献改动，并在 [NOTICE](../../NOTICE) 中保留第三方署名和原始许可。发布工作流、更新验签、历史入口和故障恢复见[发布手册](../../release/README.md)。保留平台标识和签名历史。发布流程负责版本标签与 `update-channels-c`，旧 `update-channels` 保持只读。请勿手工推送标签、镜像推送或覆盖已发布的版本。发布时分别记录源码、构建、公开分发和实际升级的结果，包括跳过和受阻项。

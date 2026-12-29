@@ -1,14 +1,14 @@
-# Contributing to Plinth
+# Contributing to Folio
 
 English · [简体中文](../docs/zh-CN/CONTRIBUTING.md) · [Code of conduct](CODE_OF_CONDUCT.md)
 
-Plinth is a Markdown editor. Some of its most useful regression tests start as two lines of text and a keystroke. You can contribute a reproduction, a translation, a theme or a code change.
+Folio is a Markdown editor. Some of its most useful regression tests start as two lines of text and a keystroke. You can contribute a reproduction, a translation, a theme or a code change.
 
 ## Report a problem
 
 Search [existing issues](https://github.com/xjfyt/Folio/issues) first. If you find the same problem, add the smallest example that shows something new. Otherwise choose a [bug](https://github.com/xjfyt/Folio/issues/new?template=bug_report.yml), [documentation](https://github.com/xjfyt/Folio/issues/new?template=documentation.yml) or [feature](https://github.com/xjfyt/Folio/issues/new?template=feature_request.yml) form. Follow [SECURITY.md](SECURITY.md) for private reports.
 
-Include the Plinth version, OS and editor view. Replace personal notes with a small test folder. For text input, mention the input method, line endings and selection direction if they matter.
+Include the Folio version, OS and editor view. Replace personal notes with a small test folder. For text input, mention the input method, line endings and selection direction if they matter.
 
 > **Example** — A second Enter at the start of a paragraph adds too many blank lines.
 >
@@ -20,7 +20,7 @@ This case lives in [the rich-text command tests](../crates/plinth-richtext/src/c
 
 For a new feature or substantial interaction change, open an issue and discuss the scope before starting the implementation. Describe what you’re trying to do and where the current workflow falls short. For changes to file formats, rendering or on-disk data, include a small sample and its expected result. Small fixes and documentation changes can go straight to a pull request. See the [contribution policy in #317](https://github.com/DEEIX-AI/plinth/issues/317).
 
-1. Start from the latest `dev`, the default branch. Fork the repository if you need a place to push your branch. Maintainers fast-forward `main` to the exact tagged commit after verifying the signed release.
+1. Start from the latest `main`, the default branch for Folio. Fork the repository if you need a place to push your branch.
 2. Create a short-lived branch with `git switch -c fix/paragraph-breaks`. Use a lowercase, hyphenated topic with a prefix such as `feat/`, `fix/`, `perf/`, `refactor/`, `docs/` or `chore/`.
 3. Use the same naming convention in linked worktrees. Do not use the `codex/` prefix. See [AGENTS.md](../AGENTS.md) for repository rules.
 
@@ -136,7 +136,7 @@ On Windows, use `cargo test --locked --workspace --no-fail-fast` for the test st
 
 ## Pull request review
 
-Use an imperative English title in printable ASCII, for example `fix(markdown): preserve blank lines when splitting a paragraph`. Target `dev` in your pull request. Under **Change**, link the issue where you discussed the scope. For small fixes and documentation changes, link a related issue if one exists.
+Use an imperative English title in printable ASCII, for example `fix(markdown): preserve blank lines when splitting a paragraph`. Target `main` in your pull request. Under **Change**, link the issue where you discussed the scope. For small fixes and documentation changes, link a related issue if one exists.
 
 Use the [pull request template](pull_request_template.md) to explain the observed behavior, expected result and verification. Include before and after images for visible changes. For changes that touch user files, explain where each file ends up if the operation stops halfway. Distinguish tested platforms from skipped or blocked checks.
 
@@ -148,4 +148,4 @@ Keep version changes in [VERSION](../VERSION) for release work. Changes to publi
 
 To enable the optional local checks in a fresh clone, run `git config core.hooksPath .githooks`. The hooks check formatting and release metadata before a commit and verify commit subjects for branches being pushed. Pull requests run read-only CI when ready for review. Maintainers can request the full matrix with the `ci: full` label.
 
-Plinth uses [GPL-3.0-or-later](../LICENSE). Confirm you can contribute your changes under those terms and preserve third-party credits and licenses in [NOTICE](../NOTICE). See the [release guide](../release/README.md) for update verification, archived feeds and recovery checks. Leave release tags and update feeds to the release workflow.
+Folio uses [GPL-3.0-or-later](../LICENSE). Confirm you can contribute your changes under those terms and preserve third-party credits and licenses in [NOTICE](../NOTICE). See the [release guide](../release/README.md) for update verification, archived feeds and recovery checks. Leave release tags and update feeds to the release workflow.

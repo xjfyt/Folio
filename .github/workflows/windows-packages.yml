@@ -8,7 +8,7 @@ on:
         default: x64
   workflow_dispatch:
   push:
-    branches: [feat/document-editor]
+    branches: [main]
     paths:
       - 'crates/**'
       - 'release/windows/**'

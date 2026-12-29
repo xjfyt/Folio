@@ -40,7 +40,7 @@ jobs:
           node --test release/tests/folio.test.mjs
           if [[ "$PUBLISH" == true ]]; then
             [[ "$GITHUB_REPOSITORY" == xjfyt/Folio && "$EXPECTED" == "$GITHUB_SHA" ]]
-            [[ "$GITHUB_REF" == refs/heads/feat/document-editor ]]
+            [[ "$GITHUB_REF" == refs/heads/main ]]
           fi
 
   windows:

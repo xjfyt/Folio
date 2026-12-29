@@ -7,6 +7,14 @@ import test from "node:test";
 import { root } from "../common/version.mjs";
 import { collect, expectedPackages, verifyAssets } from "../folio/publish.mjs";
 
+test("Folio builds Windows packages and verifies publication against main", () => {
+  const workflow = name => readFileSync(join(root, ".github/workflows", name + ".yml"), "utf8");
+  assert.match(workflow("windows-packages"), /push:\s+branches: \[main\]/);
+  assert.match(workflow("folio-release"), /\[\[ "\$GITHUB_REF" == refs\/heads\/main \]\]/);
+  const publisher = readFileSync(join(root, "release/folio/publish.mjs"), "utf8");
+  assert.match(publisher, /api\("git\/ref\/heads\/main"\)\.object\.sha !== sha/);
+});
+
 test("Folio builds and validates its own WebAssembly bundle", () => {
   const workflow = readFileSync(join(root, ".github/workflows/folio-release.yml"), "utf8");
   assert.match(workflow, /FOLIO_WASM_OUT_NAME=folio_web bash release\/web\/build\.sh/);

@@ -69,7 +69,7 @@ function publish(version) {
   notes.push(`[Source and build scripts](https://github.com/${repo}/tree/${sha}) · GPL-3.0-or-later`);
   writeFileSync("notes.md", notes.join("\n\n---\n\n"));
   // Atomic create, never move a tag. Only edit the new draft returned by this call.
-  if (api("git/ref/heads/feat/document-editor").object.sha !== sha) throw new Error("Branch moved");
+  if (api("git/ref/heads/main").object.sha !== sha) throw new Error("Branch moved");
   gh("api", "--method", "POST", "repos/" + repo + "/git/refs", "-f", "ref=refs/tags/" + tag, "-f", "sha=" + sha);
   const draft = JSON.parse(gh("api", "--method", "POST", "repos/" + repo + "/releases",
     "-f", "tag_name=" + tag, "-f", "target_commitish=" + sha, "-F", "draft=true",

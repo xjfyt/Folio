@@ -1,6 +1,6 @@
 # Building and releasing Folio
 
-The [Folio release workflow](../.github/workflows/folio-release.yml) builds the exact requested commit for [xjfyt/Folio](https://github.com/xjfyt/Folio/releases). Set the version in `VERSION`, update both changelogs and dispatch with `expected_sha`. Set `publish` to publish after all platform checks succeed. The workflow verifies 19 packages and generates `SHA256SUMS.txt`. It leaves the upstream signed feeds untouched.
+The [Folio release workflow](../.github/workflows/folio-release.yml) builds the exact requested commit for [xjfyt/Folio](https://github.com/xjfyt/Folio/releases). Set the version in `VERSION`, update both changelogs and dispatch from `main` with the full commit SHA in `expected_sha`. Set `publish` to publish after all platform checks succeed. The workflow verifies 19 packages and generates `SHA256SUMS.txt`. It leaves the upstream signed feeds untouched.
 
 Cargo still builds the internal targets below. Packaging installs `Folio.exe` and `Folio-pty.exe` on Windows and `Folio` and `Folio-pty` on macOS and Linux. On macOS install the `Folio` command from General settings. Use the same architecture and installer type for upgrades.
 
