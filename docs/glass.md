@@ -2,13 +2,14 @@
 
 [简体中文](zh-CN/glass.md) · [Folio user guide](../README.md) · [Upgrade guide](upgrade.md)
 
-Bookmarks is the default tab style in the development build. Wide Windows and Linux windows fit the menu, document tabs and window controls on one row. A short underline identifies the active document even with transparency disabled. macOS keeps its system menu and traffic lights.
+Bookmarks is the default tab style in the development build. Wide Windows and Linux windows fit the menu, document tabs and window controls on one row. An accent color and short underline identify the active document even with transparency disabled. macOS keeps its system menu and traffic lights.
 
 ![Light Folio window with three document tabs and a writing surface](../.github/assets/folio-windows-files.png)
 
 ## Working with tabs
 
 - **Switch documents** by clicking a tab or using the list at the right end of the strip. Scroll horizontally to see more tabs. Drag to reorder. If two documents have the same name, Folio shows their parent folders when space permits.
+- **Add and manage tabs** with the controls just after the last document. When the tabs overflow, the controls stay at the right edge of the available space. Drag the empty area to move the window.
 - **Check unsaved changes** by looking for a dot. Hover to reveal the close button. Pinned documents retain their pin.
 - **Keep the menu visible** with the menu bar option in View on Windows and Linux. When space runs short, tabs move together to a second row. If the menu itself no longer fits, it folds into a button. The full menu returns when you widen the window. Alt shortcuts keep working during automatic folding.
 - **Go back or forward** with the arrows above the sidebar when both the menu and sidebar are open. With no menu row, the arrows fit beside the tabs in wide windows. If the arrows are hidden, use the document’s “…” menu.
@@ -24,6 +25,18 @@ Folio honors an explicit style choice. Without one, a theme that requests tabs i
 }
 ```
 
+## Settings and feedback
+
+Press **⌘,** on macOS or **Ctrl+,** on Windows and Linux. Select **Interface & Motion**. Both the separate settings window and the in-app panel use layered search, navigation, groups and controls. The screenshot shows an offscreen render. On a Mac, the desktop behind the window also affects its colors.
+
+![Interface and Motion in the light theme](../.github/assets/folio-settings-light.png)
+
+[View settings in the dark theme](../.github/assets/folio-settings-dark.png)
+
+- **Transparency on macOS** — Turn on **Liquid Glass** and drag **Glass Transparency**. The defaults are 88% for light themes and 78% for dark themes. Folio keeps saved values. Choose **Reset** to follow the current theme. The slider controls how much of the system material shows through. System blur remains at 100%. A stronger tint behind settings keeps smaller text legible.
+- **Clicking and switching** — A press compresses the control and lights the contact point. The tab underline and sidebar selection move with the document. Switching settings categories again during a transition redirects the highlight from its current position. Labels and hit areas stay in place. Turn off **Selection highlight** to remove selection transitions or disable animations to stop all motion.
+- **Reducing transparency** — Full screen, turning off native glass or using Reduce Transparency disables the window backdrop. High contrast uses solid surfaces and keeps the tab underline.
+
 ## Appearance and accessibility
 
 ![Dark Folio window with the menu and active tab on the same row](../.github/assets/folio-windows-files-dark.png)
@@ -32,7 +45,7 @@ The title area, active tab, sidebar and pop-up menus share theme colors. The wri
 
 | Platform | Material and fallback |
 | --- | --- |
-| macOS | Where available and allowed by sidebar settings, a native glass view covers the visible sidebar or an exposed top strip. Other configurations retain the existing backdrop or drawn controls. Reduce Transparency or Increase Contrast switches to solid surfaces. |
+| macOS | Supported systems can display native glass behind the sidebar and bookmarks at the same time. Settings uses native glass behind navigation and a translucent background beneath option groups. Other configurations retain the existing backdrop or drawn controls. Reduce Transparency or Increase Contrast switches to solid surfaces. |
 | Windows | Folio draws gradients, highlights and shadows. Disabling transparency effects or enabling high contrast selects solid surfaces. A native title bar leaves the caption buttons to the system. |
 | Linux | Folio draws the same materials. It observes the desktop portal’s high contrast setting where available and recognizes explicit high contrast GTK themes. Otherwise it follows the current theme. |
 | Web | The browser build shares the drawing code without desktop window APIs. The host browser supplies its window controls. |
@@ -41,10 +54,11 @@ The title area, active tab, sidebar and pop-up menus share theme colors. The wri
 
 The [layout code](../crates/folio-app/src/app/lifecycle/bookmark.rs) measures the seven localized menu labels in the current font. Drawing reuses these widths. A wide custom title bar reserves at least 64 logical pixels of continuous drag space before the caption buttons. Each split pane has its own tabs. The [Windows hit test](../crates/folio-app/src/app/input/mouse/window_hit.rs) scales interactive rectangles so that clicking menus, tabs and the new tab button does not start a window drag.
 
-The [material renderer](../crates/folio-app/src/view/glass.rs) clips its work to damaged areas. It draws highlights without sampling document pixels or blurring the entire window every frame. The [macOS backdrop](../crates/folio-app/src/macos/vibrancy.rs) reuses views across frames and checks system capabilities at runtime. Folio maintains the implementation here and builds without a sibling checkout.
+The [material renderer](../crates/folio-app/src/view/glass.rs) clips its work to damaged areas. [Press feedback](../crates/folio-app/src/app/animation/contact.rs) completes the downstroke even for quick taps and stops scheduling animation frames once a held press settles. The [settings panel](../crates/folio-app/src/view/settings/material.rs) clears its background to prevent opacity accumulating during scrolling. Folio draws highlights without sampling document pixels or blurring the entire window every frame. The [macOS backdrop](../crates/folio-app/src/macos/vibrancy.rs) reuses views across frames and checks system capabilities at runtime. Folio maintains the implementation here and builds without a sibling checkout.
 
 ```sh
-cargo test --locked -p folio-app --lib bookmark_
+cargo test --locked -p folio-app --lib -- bookmark_ settings_vibrancy settings_navigation_moves quick_click_keeps document_sidebar_selection
+cargo test --locked -p folio-cpui --lib
 cargo test --locked -p folio-app --lib view::glass::tests
 cargo test --locked -p folio-render --lib empty_clips_stay_empty_when_rounded_outward
 cargo xtask test --all
