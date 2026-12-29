@@ -4,6 +4,7 @@
 
 Please do not report security vulnerabilities in public issues, pull requests, or discussions.
 
+The maintainers of [xjfyt/Folio](https://github.com/xjfyt/Folio) handle reports about Folio independently.
 Use **Report a vulnerability** on the [Folio Security page](https://github.com/xjfyt/Folio/security) when available.
 If the button is missing, ask the repository owner for a private reporting channel.
 Keep exploit details, credentials and personal files out of that initial message.
@@ -21,15 +22,14 @@ disclosing the problem publicly.
 
 ## Scope
 
-Reports are in scope when they affect Folio itself, for example:
+We review vulnerabilities in Folio, including those in the following areas.
 
-- the in-app updater: signature verification, the update manifests, or how updates are installed
-- opening files or folders: parsing, previews, and anything that can execute code without the user
-  asking
+- release verification, package installation and update handling in builds with a configured feed
+- file or folder parsing, previews and unintended code execution
 - the integrated terminal and the pseudo-terminal helper process
 - the release packages and their signatures
 
-Out of scope:
+The following are out of scope.
 
 - problems that require an attacker to already control the user's account or machine
 - vulnerabilities in third-party tools that Folio runs on the user's behalf, such as Git or code
@@ -39,4 +39,4 @@ Out of scope:
 
 ## Supported Versions
 
-Security fixes go into the latest release. Install the newest version from [Folio releases](https://github.com/xjfyt/Folio/releases/latest).
+Security fixes go into the latest release. Install the newest version from [Folio releases](https://github.com/xjfyt/Folio/releases/latest) using the [upgrade guide](../docs/upgrade.md). Folio packages do not use Plinth’s update feeds.

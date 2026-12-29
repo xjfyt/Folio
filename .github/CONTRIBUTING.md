@@ -2,7 +2,7 @@
 
 English · [简体中文](../docs/zh-CN/CONTRIBUTING.md) · [Code of conduct](CODE_OF_CONDUCT.md)
 
-Folio is a Markdown editor. Some of its most useful regression tests start as two lines of text and a keystroke. You can contribute a reproduction, a translation, a theme or a code change.
+Folio is an independent Markdown editor project. Its maintainers plan features, review contributions and release builds in [xjfyt/Folio](https://github.com/xjfyt/Folio). You can contribute a reproduction, a translation, a theme or a code change.
 
 ## Report a problem
 
@@ -29,7 +29,7 @@ For a new feature or substantial interaction change, open an issue and discuss t
 | Content | Location |
 | --- | --- |
 | Product code and test data | Put fixtures in the owning crate’s `testdata/` directory. Register readers in other crates as described below. |
-| Themes, plugins and branding | See Folio’s [schemas](../docs/schemas) and [brand assets](assets/brand). The [upstream extensions repository](https://github.com/DEEIX-AI/plinth-extensions) contains examples and author guides. |
+| Themes, plugins and branding | See Folio’s [schemas](../docs/schemas) and [brand assets](assets/brand). Use the fixtures in this repository to check compatibility. |
 | Development commands | Use `cargo xtask`. [Helper scripts](../xtask/scripts) also run directly in CI before Rust is built. |
 | Packaging and distribution | [Release guide](../release/README.md), [release tests](../release/tests) and [Scoop manifest](../bucket/folio.json). |
 
@@ -88,7 +88,8 @@ Check that the runner actually selected the test. Then cover related paths.
 | Markdown and input | Text, caret, selection and undo with LF and CRLF. For IME, check composition, commit and cancellation. | `cargo xtask markdown --quick` in Bash · [kernel tests](../crates/folio-richtext/tests/coverage_matrix) · [key replay](../crates/folio-app/src/app/snapshot/preview/replay.rs) |
 | File operations | Check the original and recovery copy after a failed write, a concurrent edit and a partial scan. Try both UI and CLI where applicable. | [Save](../crates/folio-backend/src/fs/save.rs) · [workspace locks](../crates/folio-config/src/workspace.rs) |
 | UI strings | Update [English](../crates/folio-i18n/locales/en-US) and [Simplified Chinese](../crates/folio-i18n/locales/zh-CN) Fluent messages together. Check narrow layouts in both languages. | `cargo xtask language-packs check` · `python3 -B xtask/scripts/test-language-packs.py` |
-| Themes and plugins | Check both appearances, missing fonts and malformed packages. | [Theme examples](https://github.com/DEEIX-AI/plinth-extensions/tree/main/examples/themes) · [plugin examples](https://github.com/DEEIX-AI/plinth-extensions/tree/main/examples/plugins) |
+| Menus and tabs | Check wide and narrow windows, both themes, keyboard navigation, tab dragging and window controls. Record the display scale and accessibility settings. | [Glass controls](../docs/glass.md) · [menu tests](../crates/folio-app/src/app/snapshot/input/menu_bar.rs) |
+| Themes and plugins | Check both appearances, missing fonts and malformed packages. | [Theme fixtures](../crates/folio-theme/testdata) · [plugin fixtures](../crates/folio-plugin/testdata) |
 | Web editor | Build the browser target after changing a shared crate or embedded sample. | `rustup target add wasm32-unknown-unknown` then `cargo check --locked -p folio-web --target wasm32-unknown-unknown` |
 | Performance | Record the input, hardware, display refresh rate and build profile. Compare on the same machine. | `cargo xtask bench` · [measurement protocol](../release/README.md#writing-performance) |
 
@@ -148,4 +149,6 @@ Keep version changes in [VERSION](../VERSION) for release work. Changes to publi
 
 To enable the optional local checks in a fresh clone, run `git config core.hooksPath .githooks`. The hooks check formatting and release metadata before a commit and verify commit subjects for branches being pushed. Pull requests run read-only CI when ready for review. Maintainers can request the full matrix with the `ci: full` label.
 
-Folio uses [GPL-3.0-or-later](../LICENSE). Confirm you can contribute your changes under those terms and preserve third-party credits and licenses in [NOTICE](../NOTICE). The [Folio release workflow](workflows/folio-release.yml) verifies the selected commit on `main` and creates release tags. Preserve platform identifiers, signing history and upstream feeds. See the [release guide](../release/README.md) for build and verification steps.
+Folio uses [GPL-3.0-or-later](../LICENSE). Confirm you can contribute your changes under those terms and preserve third-party credits and licenses in [NOTICE](../NOTICE).
+
+The [Folio release workflow](workflows/folio-release.yml) verifies the selected commit on `main` and creates release tags for [manual downloads](https://github.com/xjfyt/Folio/releases). Preserve platform IDs, signing history and legacy feeds for compatibility. Folio ships without Plinth update feeds. Never push tags by hand, mirror-push or replace a published release. Follow the [release guide](../release/README.md) and report source, build, distribution and upgrade results separately, including skipped or blocked checks.

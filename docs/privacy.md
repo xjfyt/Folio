@@ -4,14 +4,13 @@
 
 Folio opens your existing folders. Your notes remain ordinary Markdown files on disk. The app also
 keeps settings, recent files, recovery copies and crash logs locally. Folio includes no built-in telemetry,
-usage analytics, or automatic crash reporting; diagnostic details are only shared when you choose to
-include them in a feedback report.
+usage analytics or automatic crash reporting. You choose which diagnostic details to include in a feedback report.
 
 ## When Folio connects to the network
 
-- Installed builds with an update source check it for releases. You can turn automatic checks off in Settings, or set `"update": {"autoCheck": false}` in your user configuration.
+- [Folio releases](https://github.com/xjfyt/Folio/releases) use [manual upgrades](upgrade.md) and ship without Plinth update feeds. If you use a custom build with an update source, you can turn off automatic checks in Settings or set `"update": {"autoCheck": false}` in your user configuration.
 - Markdown previews load remote images by default. The image host receives a request when the image is downloaded. Set `"markdown": {"remoteImages": false}` in your user configuration to disable these downloads.
-- Browsing the extension catalog or downloading extensions or fonts contacts the catalog or download host. The built-in language packs work offline.
+- Opening or refreshing the online extension catalog can fetch an index from [DEEIX-AI/plinth-extensions](https://github.com/DEEIX-AI/plinth-extensions), a separate project. Search filters run locally. Downloading an extension or font contacts its download host. Built-in languages work offline. Folio development and releases are managed independently of the catalog.
 - In builds that support workspace sync, syncing a folder sends files to the service you configure.
 - Opening an external link, importing an article, or choosing a remote Git or SSH operation can contact the relevant service. In-app release notes are bundled with the app and can be read offline.
 
@@ -21,7 +20,7 @@ location is `~/Library/Application Support/Plinth` on macOS, `%APPDATA%\Plinth` 
 
 ## Local storage
 
-Folio keeps the original `Plinth` and `plinth` directory names so upgrades can find your settings, recovery copies and local history. Run `Folio config path` to check your configuration location.
+Folio keeps the original `Plinth` and `plinth` directory names so upgrades can find your settings, recovery copies and local history. Run `Folio config path` to check your configuration location. If you also use Plinth, the two installations can share data paths. For separate test data, see [test isolation](../.github/CONTRIBUTING.md#test-isolation).
 
 | Platform | Recovery copies and local history | Image cache | Crash logs |
 | --- | --- | --- | --- |
@@ -33,7 +32,7 @@ Linux defaults to `~/.local/state` and `~/.cache`. The Windows portable ZIP keep
 
 On Linux, downloaded and imported fonts and custom tags live in `$XDG_DATA_HOME/plinth/fonts` (by default `~/.local/share/plinth/fonts`). If only the older `$XDG_STATE_HOME/plinth/fonts` directory exists, Folio continues to use it.
 
-Recovery copies, discarded drafts and local history can contain note text. Workspace locks use the system runtime or temporary directory by default. Upgrading leaves old files in place. See the [test isolation guide](../.github/CONTRIBUTING.md#test-isolation) for directory overrides.
+Recovery copies, discarded drafts and local history can contain note text. Workspace locks use the system runtime or temporary directory by default. Upgrading leaves old files in place.
 
 ## Reporting a problem
 

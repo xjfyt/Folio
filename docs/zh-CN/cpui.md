@@ -24,7 +24,7 @@ Folio 基于 CPU 渲染的无状态声明式桌面界面层（CPUI 2.0）。
 
 宿主在主题或强调色变化时用 `Theme::from_palette` 生成控件配色。绘制时用 `theme.controls.primary.resolve(enabled, hovered, pressed)` 获取背景和前景，或者在声明式组件上使用 `.hover(|s| s.colors(states.hover))`。容器的交互前景会传给文本和 `custom_tinted` 图标，嵌套的可点击子节点独立决定自己的状态。
 
-[主题规范](https://github.com/DEEIX-AI/plinth-extensions/blob/main/docs/zh-CN/themes.md#按钮和标签的交互色)列出了色阶、字色校正和可选覆盖字段。
+Folio 的[交互配色实现](../../crates/folio-theme/src/interaction.rs)负责推导色阶和校正文字对比度，可覆盖字段见[主题 Schema](../schemas/theme-v1.schema.json)。文档标签和菜单的绘制与适配见[单行书签与液态玻璃](glass.md)。
 
 ## 快速上手
 

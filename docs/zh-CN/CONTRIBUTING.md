@@ -2,7 +2,7 @@
 
 [English](../../.github/CONTRIBUTING.md) · 简体中文 · [中文文档](README.md) · [行为准则](../../.github/CODE_OF_CONDUCT.md)
 
-一个最小复现、一处翻译改进、一套主题，都可以成为对 Folio 的贡献。编辑器里许多回归测试，最初只有几个字和一串按键。
+Folio 在 [xjfyt/Folio](https://github.com/xjfyt/Folio) 独立开发和维护。功能规划、代码评审和版本发布由本项目维护者负责。一个最小复现、一处翻译改进、一套主题，都可以成为对 Folio 的贡献。
 
 ## 报告问题
 
@@ -29,7 +29,7 @@
 | 内容 | 位置 |
 | --- | --- |
 | 产品代码与测试素材 | 样本放在所属 crate 的 `testdata/` 下。其他 crate 也会读取的样本按下文登记。 |
-| 主题、插件和品牌 | 参见 Folio 的 [Schema](../schemas) 和[品牌素材](../../.github/assets/brand)。[上游扩展仓库](https://github.com/DEEIX-AI/plinth-extensions)提供示例与开发指南。 |
+| 主题、插件和品牌 | 参见 Folio 的 [Schema](../schemas) 和[品牌素材](../../.github/assets/brand)。兼容性验证使用本仓库的测试样本。 |
 | 开发工具 | 日常使用 `cargo xtask`。CI 在编译 Rust 前也可以直接调用[辅助脚本](../../xtask/scripts)。 |
 | 打包与分发 | 参见[发布手册](../../release/README.md)、[发布测试](../../release/tests)和 [Scoop 清单](../../bucket/folio.json)。 |
 
@@ -90,7 +90,8 @@ cargo test --locked -p folio-richtext --lib m1_11_repeated_enter_and_backspace_a
 | Markdown 与输入 | 分别用 LF、CRLF 核对文本、光标、选区和撤销。输入法还要覆盖组字、提交和取消。 | 在 Bash 中执行 `cargo xtask markdown --quick` · [内核测试](../../crates/folio-richtext/tests/coverage_matrix) · [按键回放](../../crates/folio-app/src/app/snapshot/preview/replay.rs) |
 | 文件操作 | 模拟写入失败、并发修改和扫描中断，检查原件与恢复副本。涉及多个入口时同时走 GUI 和 CLI。 | [保存](../../crates/folio-backend/src/fs/save.rs) · [工作区锁](../../crates/folio-config/src/workspace.rs) |
 | 界面文案 | 同步更新[简体中文](../../crates/folio-i18n/locales/zh-CN)和[英文](../../crates/folio-i18n/locales/en-US) Fluent 词条，检查两种语言下的窄窗口。 | `cargo xtask language-packs check` · `python3 -B xtask/scripts/test-language-packs.py` |
-| 主题与插件 | 验证浅色和深色外观、缺字回退以及无效安装包。 | [主题开发指南](https://github.com/DEEIX-AI/plinth-extensions/blob/main/docs/zh-CN/themes.md) · [插件示例](https://github.com/DEEIX-AI/plinth-extensions/tree/main/examples/plugins) |
+| 菜单与标签 | 检查宽窄窗口、深浅色、键盘导航、标签拖放和窗口按钮。记录显示缩放和辅助功能设置。 | [液态玻璃控件](glass.md) · [菜单测试](../../crates/folio-app/src/app/snapshot/input/menu_bar.rs) |
+| 主题与插件 | 验证浅色和深色外观、缺字回退以及无效安装包。 | [主题样本](../../crates/folio-theme/testdata) · [插件样本](../../crates/folio-plugin/testdata) |
 | Web 编辑器 | 改动共用模块或编译时嵌入的样文后，检查浏览器目标。 | 先运行 `rustup target add wasm32-unknown-unknown`，再运行 `cargo check --locked -p folio-web --target wasm32-unknown-unknown` |
 | 性能 | 固定设备和样本，记录刷新率、构建方式与操作顺序，在同一台机器上复测。 | `cargo xtask bench` · [测量方法](../../release/README.md#writing-performance) |
 
@@ -150,4 +151,6 @@ Windows 测试使用 `cargo test --locked --workspace --no-fail-fast`。PowerShe
 
 在新克隆的仓库中，可用 `git config core.hooksPath .githooks` 启用本地检查。提交前检查格式和版本声明，推送前检查待推送分支的提交标题。PR 使用只读权限。标记为「可供评审」后运行相关测试，维护者可加 `ci: full` 标签运行完整矩阵。
 
-Folio 采用 [GPL-3.0-or-later](../../LICENSE)。提交前确认你有权按该许可贡献改动，并在 [NOTICE](../../NOTICE) 中保留第三方署名和原始许可。[Folio 发布工作流](../../.github/workflows/folio-release.yml) 核验 `main` 上指定的提交并创建版本标签。保留平台标识、签名历史和上游更新源。请勿手工推送标签、镜像推送或覆盖已发布的版本。构建与验证步骤见[发布手册](../../release/README.md)。发布时分别记录源码、构建、公开分发和实际升级的结果，包括跳过和受阻项。
+Folio 采用 [GPL-3.0-or-later](../../LICENSE)。提交前确认你有权按该许可贡献改动，并在 [NOTICE](../../NOTICE) 中保留第三方署名和原始许可。
+
+[Folio 发布工作流](../../.github/workflows/folio-release.yml)核验 `main` 上指定的提交，为[手动下载的安装包](https://github.com/xjfyt/Folio/releases)创建版本标签。为兼容旧版，保留平台标识、历史签名和已有更新源。Folio 的安装包不启用 Plinth 更新源。请勿手工推送标签、镜像推送或覆盖已发布的版本。构建与验证步骤见[发布手册](../../release/README.md)。发布时分别记录源码、构建、公开分发和实际升级的结果，包括跳过和受阻项。

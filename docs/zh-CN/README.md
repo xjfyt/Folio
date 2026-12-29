@@ -34,14 +34,18 @@
 </p>
 
 <p align="center">
-  <img src="../../.github/assets/folio-windows-files.png" width="100%" alt="Windows 版 Folio 中打开了三篇文稿，左侧可切换文件，右侧显示当前文稿的正文、引用、表格和代码。" />
+  <img src="../../.github/assets/folio-windows-files.png" width="100%" alt="Folio 的 Windows 布局，包含菜单、文档标签、侧栏和 Markdown 编辑区。" />
 </p>
 
 ## 为什么选择 Folio
 
 启动后可直接在空白文稿里写作。上次若有未保存的草稿，Folio 会优先恢复。双击 Markdown 文件可直接打开文稿。Folio 在本地解析 Markdown、排版并绘制文字，桌面编辑器无需 WebView。实时排版、源码和分屏预览使用同一份文档。切换视图后，仍可以撤销刚才的编辑。
 
-默认显示平铺菜单和多标签栏，动效默认开启。编辑区底部左侧可折叠侧栏、切换源码，右下角常驻字数统计，鼠标靠近时显示拼写检查。
+开发版默认采用[单行书签与液态玻璃控件](glass.md)。短线标出当前标签。空间足够时，标签和菜单共用一行。窗口较窄时，标签移到第二行。macOS 沿用系统菜单栏。
+
+Folio 保留你选过的标签样式。如果没有手动选择，且主题指定了胶囊标签，Folio 会沿用胶囊样式。要切换到新样式，请选择 **设置 → 界面与动效 → 标签页与图标 → 标签样式 → 单行书签**。
+
+编辑区底部左侧可折叠侧栏、切换源码，右下角常驻字数统计，鼠标靠近时显示拼写检查。
 
 ## 核心功能
 
@@ -71,11 +75,11 @@
 
 ## 快速开始
 
-登录 GitHub，从 [Folio 发布页](https://github.com/xjfyt/Folio/releases/latest) 选择系统和架构对应的包。Windows 提供中文 EXE、MSI 和便携 ZIP，macOS 提供 DMG 和 ZIP，Linux 提供 AppImage、DEB、RPM 和 tar.gz。Web ZIP 提供 WebAssembly 库，入口为 `folio_web.js`。Windows 包未签名，macOS 采用临时签名且未经公证。可用 SHA256SUMS.txt 核对文件。
+登录 GitHub，从 [Folio 发布页](https://github.com/xjfyt/Folio/releases/latest) 选择系统和架构对应的包，已发布的功能以该版本的更新说明为准。Windows 提供中文 EXE、MSI 和便携 ZIP，macOS 提供 DMG 和 ZIP，Linux 提供 AppImage、DEB、RPM 和 tar.gz。Web ZIP 提供 WebAssembly 库，入口为 `folio_web.js`。Windows 包未签名，macOS 采用临时签名且未经公证。可用 SHA256SUMS.txt 核对文件。
 
 Windows 安装版支持在桌面或文件夹空白处右键选择 **新建 → Markdown 文档**。若系统已有打开方式或新建模板，Folio 会保留它们，菜单名称和文件内容可能随原设置变化。没有关联时，安装程序会注册 Folio。Windows 若询问打开方式，请选择 Folio。
 
-升级前请保存文稿并退出 Folio。Windows 当前用户版使用 `-setup.exe`，所有用户版使用 `.msi`，两者分别升级。默认安装在 `Folio` 目录，保留自定义安装路径。主程序为 `Folio.exe`，终端助手为 `Folio-pty.exe`。若任务栏仍保留失效的旧图标，请从开始菜单重新固定 Folio。再次打开已经安装过的同一份 MSI 会进入维护模式。
+[手动升级](upgrade.md)前请保存文稿并退出 Folio，沿用原有的安装方式。Folio 保留旧版数据路径，以便继续读取设置、草稿和本机历史。
 
 ### 从源码运行
 
@@ -104,10 +108,10 @@ Folio mv notes/Old.md archive/New.md
 
 ### 参与开发
 
-欢迎提交 [Issue](https://github.com/xjfyt/Folio/issues/new/choose) 和 Pull Request。报告编辑问题时，附上最小示例、起始光标位置和按键顺序。请用虚构内容替代私人笔记。安全问题请走[私密报告渠道](../../.github/SECURITY.md)。
+Folio 在 [xjfyt/Folio](https://github.com/xjfyt/Folio) 独立开发和维护。项目维护者负责规划功能、评审改动和发布版本。请在这里提交 [Issue](https://github.com/xjfyt/Folio/issues/new/choose)，Pull Request 以 `main` 为目标。报告编辑问题时，附上最小示例、起始光标位置和按键顺序。请用虚构内容替代私人笔记。安全问题请走[私密报告渠道](../../.github/SECURITY.md)。
 
-[贡献指南](CONTRIBUTING.md) · [界面组件](cpui.md) · [构建与发布](../../release/README.md) · [隐私说明](privacy.md) · [旧版升级](upgrade.md) · [更新日志](../changelog/zh-CN.md)
+[贡献指南](CONTRIBUTING.md) · [界面组件](cpui.md) · [构建与发布](../../release/README.md) · [隐私说明](privacy.md) · [升级指南](upgrade.md) · [更新日志](../changelog/zh-CN.md)
 
 ## 许可证与致谢
 
-Folio 采用 [GNU GPL 第 3 版或后续版本](../../LICENSE)（`GPL-3.0-or-later`）。历史发行版沿用各自随附的许可，包括 [v0.0.8 的 Apache-2.0](https://github.com/DEEIX-AI/plinth/blob/v0.0.8/LICENSE)。Folio 基于 [Plinth](https://github.com/DEEIX-AI/plinth)，后者最初基于 [Winc](https://github.com/DEEIX-AI/Winc) 开发，上游和第三方声明见 [NOTICE](../../NOTICE)。
+Folio 采用 [GNU GPL 第 3 版或后续版本](../../LICENSE)（`GPL-3.0-or-later`）。上游历史发行版沿用各自随附的许可，包括 [Plinth v0.0.8 的 Apache-2.0](https://github.com/DEEIX-AI/plinth/blob/v0.0.8/LICENSE)。Folio 基于 [Plinth](https://github.com/DEEIX-AI/plinth)，后者最初基于 [Winc](https://github.com/DEEIX-AI/Winc) 开发，上游和第三方声明见 [NOTICE](../../NOTICE)。

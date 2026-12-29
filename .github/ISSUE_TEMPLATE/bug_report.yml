@@ -48,7 +48,8 @@ body:
     attributes:
       label: System version
       description: >-
-        The system version, and the desktop environment on Linux.
+        The system version and the desktop environment on Linux. For layout or rendering problems,
+        include window size, display scaling, theme, tab style and whether the menu bar is visible.
       placeholder: "macOS 15.1 / Ubuntu 24.04, GNOME on Wayland / Windows 11 23H2"
     validations:
       required: false
@@ -67,9 +68,11 @@ body:
       description: How Folio was installed. Needed for install and update problems.
       options:
         - macOS disk image
+        - macOS ZIP
         - Linux AppImage
         - Linux deb
         - Linux RPM
+        - Linux tar.gz
         - Arch package
         - Windows installer (NSIS)
         - Windows installer (MSI)
