@@ -133,6 +133,11 @@ pub fn run() {
         .then(folio_config::files::backups_dir)
         .flatten();
 
+    // 安装器在覆盖可执行文件前请求运行中的 Folio 保存并退出，本进程不创建窗口。
+    if args.quit {
+        instance::forward_quit_to_app();
+        return;
+    }
     // 已经有 Folio 在运行：交给它打开并切到前台，本进程不再启动。
     // 临时打开（`--wait`、`-`）要等标签关闭或读标准输入，总是自己打开；测量时、指定了
     // `--new-instance` 时也不交出去。

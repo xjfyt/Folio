@@ -122,7 +122,11 @@
     <CustomAction Id="UnregisterMarkdownNew" BinaryKey="MarkdownNew" ExeCommand="/unregister"
                   Execute="commit" Impersonate="no" Return="check"/>
     <CustomAction Id="RejectOccupiedDirectory" Error="目标目录已存在。请指定空目录或先备份并移走已有文件。"/>
+    <!-- Ask the running Folio to save backups and exit before InstallValidate checks locked files. -->
+    <CustomAction Id="RequestFolioQuit" FileKey="FolioExe" ExeCommand="--quit"
+                  Execute="immediate" Impersonate="yes" Return="ignore"/>
     <InstallExecuteSequence>
+      <Custom Action="RequestFolioQuit" Before="InstallValidate">NOT REMOVE</Custom>
       <Custom Action="RejectOccupiedDirectory" After="CostFinalize">
         WIX_UPGRADE_DETECTED AND LEGACY_EXE ~= LegacyDefault AND NOT PREVIOUS_INSTALL_DIR
         AND EXISTING_FOLIO_DIR AND INSTALLFOLDER ~= FolioDefault

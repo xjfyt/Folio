@@ -43,6 +43,8 @@ pub struct Args {
     /// 由命令行启动脚本（`bin/Folio`、`bin/Folio.cmd`）启动：窗口进程需要转到后台，命令才能立即返回
     /// （见 [`crate::shell_command::detach`]）。
     pub launcher: bool,
+    /// `--quit`：请求正在运行的 Folio 保存文稿并退出，供安装器在覆盖文件前优雅关闭旧进程。
+    pub quit: bool,
 }
 
 impl Args {
@@ -83,6 +85,11 @@ pub fn parse(args: impl IntoIterator<Item = OsString>) -> Result<Args, String> {
                 // 启动脚本传入的标记，不列入用法说明。
                 Some(LAUNCHER_FLAG) => {
                     parsed.launcher = true;
+                    continue;
+                }
+                // 安装器在覆盖可执行文件前请求优雅退出，不列入用法说明。
+                Some("--quit") => {
+                    parsed.quit = true;
                     continue;
                 }
                 Some("-") => {

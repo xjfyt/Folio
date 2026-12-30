@@ -41,6 +41,12 @@ pub(crate) struct Presenter {
     partial: bool,
     /// 当前尺寸下是否已至少成功呈现过一帧。
     has_presented: bool,
+    /// 是否向窗口提交逐像素透明度（Windows 原生玻璃底衬开启时为真）。
+    #[cfg(windows)]
+    alpha: bool,
+    /// 带 alpha 的 DIB 呈现面；只在 `alpha` 为真时创建。
+    #[cfg(windows)]
+    alpha_surface: Option<AlphaSurface>,
 }
 
 impl Presenter {
@@ -66,6 +72,10 @@ impl Presenter {
             releasable: !wayland,
             partial: !x11,
             has_presented: false,
+            #[cfg(windows)]
+            alpha: false,
+            #[cfg(windows)]
+            alpha_surface: None,
         };
         let size = window.inner_size();
         presenter.resize(size.width, size.height, window.scale_factor());
@@ -129,10 +139,31 @@ impl Presenter {
         let commit_start = timed.then(Instant::now);
         let mut rects = [UNSET; region::MAX];
         let size = (self.width, self.height);
-        let _ = match damage(painted.filter(|_| partial), size, &mut rects) {
-            Some(rects) => buffer.present_with_damage(rects),
-            None => buffer.present(),
-        };
+        #[cfg(windows)]
+        if self.alpha {
+            if self
+                .alpha_surface
+                .as_ref()
+                .is_none_or(|surface| (surface.width, surface.height) != size)
+            {
+                self.alpha_surface = AlphaSurface::new(size.0, size.1);
+            }
+            if let Some(surface) = &mut self.alpha_surface {
+                present_alpha(surface, &self.window, &buffer);
+            }
+        } else {
+            let _ = match damage(painted.filter(|_| partial), size, &mut rects) {
+                Some(rects) => buffer.present_with_damage(rects),
+                None => buffer.present(),
+            };
+        }
+        #[cfg(not(windows))]
+        {
+            let _ = match damage(painted.filter(|_| partial), size, &mut rects) {
+                Some(rects) => buffer.present_with_damage(rects),
+                None => buffer.present(),
+            };
+        }
         flush_copies();
         let present = pre_present + commit_start.map_or(Duration::ZERO, |t| t.elapsed());
         self.has_presented = true;
@@ -174,10 +205,147 @@ impl Presenter {
         false
     }
 
-    /// `softbuffer` 始终以不透明格式呈现，不支持窗口级逐像素透明。
+    /// Windows 上启用原生玻璃时通过 `AlphaBlend` 提交预乘 alpha 像素；其余平台仍为不透明。
     #[cfg_attr(all(unix, not(target_os = "macos")), allow(dead_code))]
     pub(crate) fn supports_window_alpha(&self) -> bool {
-        false
+        cfg!(windows)
+    }
+
+    /// 切换窗口呈现层是否不透明；Windows 上启用原生玻璃时设为 `false` 以透出 DWM 底衬。
+    pub(crate) fn set_opaque(&mut self, opaque: bool) -> bool {
+        #[cfg(windows)]
+        {
+            let alpha = !opaque;
+            if self.alpha == alpha {
+                return false;
+            }
+            self.alpha = alpha;
+            if !alpha {
+                self.alpha_surface = None;
+            }
+            true
+        }
+        #[cfg(not(windows))]
+        {
+            let _ = opaque;
+            false
+        }
+    }
+}
+
+/// Windows 上用于带 alpha 提交的 32 位预乘 DIB 呈现面。
+#[cfg(windows)]
+struct AlphaSurface {
+    dc: windows_sys::Win32::Graphics::Gdi::HDC,
+    bitmap: windows_sys::Win32::Graphics::Gdi::HBITMAP,
+    old: windows_sys::Win32::Graphics::Gdi::HGDIOBJ,
+    bits: *mut u32,
+    width: u32,
+    height: u32,
+}
+
+#[cfg(windows)]
+impl AlphaSurface {
+    /// 创建与窗口像素尺寸一致的自上而下 DIB，失败时返回 `None`。
+    #[allow(unsafe_code)]
+    fn new(width: u32, height: u32) -> Option<Self> {
+        use windows_sys::Win32::Graphics::Gdi::{
+            BI_RGB, BITMAPINFO, BITMAPINFOHEADER, CreateCompatibleDC, CreateDIBSection,
+            DIB_RGB_COLORS, DeleteDC, SelectObject,
+        };
+        // SAFETY: 所有 GDI 调用只使用本函数创建的句柄；信息结构按实际大小初始化，内存 DC 在出错时释放。
+        unsafe {
+            let dc = CreateCompatibleDC(std::ptr::null_mut());
+            if dc.is_null() {
+                return None;
+            }
+            let mut info: BITMAPINFO = std::mem::zeroed();
+            info.bmiHeader.biSize = size_of::<BITMAPINFOHEADER>() as u32;
+            info.bmiHeader.biWidth = width as i32;
+            info.bmiHeader.biHeight = -(height as i32);
+            info.bmiHeader.biPlanes = 1;
+            info.bmiHeader.biBitCount = 32;
+            info.bmiHeader.biCompression = BI_RGB;
+            let mut bits = std::ptr::null_mut();
+            let bitmap = CreateDIBSection(
+                dc,
+                &info,
+                DIB_RGB_COLORS,
+                &mut bits,
+                std::ptr::null_mut(),
+                0,
+            );
+            if bitmap.is_null() || bits.is_null() {
+                DeleteDC(dc);
+                return None;
+            }
+            let old = SelectObject(dc, bitmap);
+            Some(Self {
+                dc,
+                bitmap,
+                old,
+                bits: bits.cast(),
+                width,
+                height,
+            })
+        }
+    }
+}
+
+#[cfg(windows)]
+impl Drop for AlphaSurface {
+    #[allow(unsafe_code)]
+    fn drop(&mut self) {
+        use windows_sys::Win32::Graphics::Gdi::{DeleteDC, DeleteObject, SelectObject};
+        // SAFETY: 释放由本结构创建的 DIB 与内存 DC，恢复进入 DC 时替换出的原对象。
+        unsafe {
+            SelectObject(self.dc, self.old);
+            DeleteObject(self.bitmap);
+            DeleteDC(self.dc);
+        }
+    }
+}
+
+/// 把预乘 `0xAARRGGBB` 像素通过 `AlphaBlend` 提交到窗口客户区，保留逐像素透明度。
+#[cfg(windows)]
+#[allow(unsafe_code)]
+fn present_alpha(surface: &mut AlphaSurface, window: &Window, pixels: &[u32]) {
+    use windows_sys::Win32::Foundation::HWND;
+    use windows_sys::Win32::Graphics::Gdi::{
+        AC_SRC_ALPHA, AC_SRC_OVER, AlphaBlend, BLENDFUNCTION, GetDC, ReleaseDC,
+    };
+    let Ok(RawWindowHandle::Win32(handle)) = window.window_handle().map(|h| h.as_raw()) else {
+        return;
+    };
+    let hwnd = handle.hwnd.get() as HWND;
+    // SAFETY: `pixels` 与 DIB 大小一致（由 `frame` 校验），`hwnd` 来自存活窗口；
+    // 源像素为 Canvas 输出的预乘 alpha，符合 AC_SRC_ALPHA 的要求。
+    unsafe {
+        std::ptr::copy_nonoverlapping(pixels.as_ptr(), surface.bits, pixels.len());
+        let dst = GetDC(hwnd);
+        if dst.is_null() {
+            return;
+        }
+        let blend = BLENDFUNCTION {
+            BlendOp: AC_SRC_OVER as u8,
+            BlendFlags: 0,
+            SourceConstantAlpha: 255,
+            AlphaFormat: AC_SRC_ALPHA as u8,
+        };
+        let _ = AlphaBlend(
+            dst,
+            0,
+            0,
+            surface.width as i32,
+            surface.height as i32,
+            surface.dc,
+            0,
+            0,
+            surface.width as i32,
+            surface.height as i32,
+            blend,
+        );
+        ReleaseDC(hwnd, dst);
     }
 }
 

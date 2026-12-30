@@ -47,9 +47,20 @@ mod unix {
             super::soft::Presenter::new(window).map(Self::Soft)
         }
 
-        /// 当前呈现路径是否支持逐像素透明通道（用于 Wayland 真圆角裁切）。
+        /// 当前呈现路径是否支持逐像素透明通道（Wayland 真圆角与 Windows 原生玻璃）。
         pub(crate) fn supports_window_alpha(&self) -> bool {
-            matches!(self, Self::Wayland(_))
+            match self {
+                Self::Wayland(_) => true,
+                Self::Soft(p) => p.supports_window_alpha(),
+            }
+        }
+
+        /// 切换窗口呈现层是否不透明；Windows 原生玻璃与 macOS 毛玻璃下设为 `false`。
+        pub(crate) fn set_opaque(&mut self, opaque: bool) -> bool {
+            match self {
+                Self::Wayland(_) => false,
+                Self::Soft(p) => p.set_opaque(opaque),
+            }
         }
 
         pub(crate) fn resize(&mut self, width: u32, height: u32, scale: f64) {

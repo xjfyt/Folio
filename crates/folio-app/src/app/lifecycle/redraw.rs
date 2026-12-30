@@ -35,11 +35,11 @@ impl App {
 
     /// 系统「降低透明度」优先于应用偏好，全屏等临时状态不改变开关的显示。
     pub(crate) fn sidebar_vibrancy_on(&self) -> bool {
-        #[cfg(target_os = "macos")]
+        #[cfg(any(target_os = "macos", target_os = "windows"))]
         {
             !self.reduce_transparency() && self.config.ui_sidebar_vibrancy != Some(false)
         }
-        #[cfg(not(target_os = "macos"))]
+        #[cfg(not(any(target_os = "macos", target_os = "windows")))]
         {
             false
         }
@@ -47,17 +47,17 @@ impl App {
 
     /// 绘制期间只读本帧已应用的状态，避免逐行查询系统或在一帧内混用两种背景。
     pub(crate) fn sidebar_vibrancy_active(&self) -> bool {
-        #[cfg(target_os = "macos")]
+        #[cfg(any(target_os = "macos", target_os = "windows"))]
         {
             self.window.vibrancy.is_active()
         }
-        #[cfg(not(target_os = "macos"))]
+        #[cfg(not(any(target_os = "macos", target_os = "windows")))]
         {
             false
         }
     }
 
-    #[cfg(target_os = "macos")]
+    #[cfg(any(target_os = "macos", target_os = "windows"))]
     pub(in crate::app) fn wants_sidebar_vibrancy(&self) -> bool {
         let l = &self.layout;
         // 独立设置窗口始终有分类栏，与工作区侧栏的展开状态无关。
@@ -151,9 +151,26 @@ impl App {
         renderer.set_window_opaque(!active);
     }
 
+    #[cfg(target_os = "windows")]
+    fn sync_sidebar_vibrancy(&mut self, renderer: &mut Renderer) {
+        let Some(window) = &self.window.handle else {
+            return;
+        };
+        let requested = self.wants_sidebar_vibrancy();
+        let previous = self.sidebar_vibrancy_active();
+        self.window.vibrancy.set_enabled(window, requested);
+        let active = self.sidebar_vibrancy_active();
+        if previous != active {
+            self.frame.backdrop.clear();
+            self.settings.cache = None;
+            self.settings.scroll_base = None;
+        }
+        renderer.set_window_opaque(!active);
+    }
+
     /// 向渲染器声明下一帧的底色矩形（`view::base`），使其随窗口背景色一趟绘制。
     pub(in crate::app) fn declare_base(&mut self, renderer: &mut folio_render::Renderer) {
-        #[cfg(target_os = "macos")]
+        #[cfg(any(target_os = "macos", target_os = "windows"))]
         self.sync_sidebar_vibrancy(renderer);
         if self.settings.standalone {
             renderer.cover_next_frame(self.layout.window);

@@ -8,6 +8,7 @@ mod drag;
 mod jump_list;
 mod pointer;
 mod touch;
+pub(crate) mod vibrancy;
 
 pub use display_link::DisplayLink;
 #[cfg_attr(test, allow(unused_imports))]
@@ -15,6 +16,7 @@ pub use drag::drag_files;
 pub use jump_list::sync_jump_list;
 pub use pointer::mouse_location;
 pub use touch::{WindowHitTest, WindowInput};
+pub(crate) use vibrancy::WindowVibrancy;
 
 use std::io;
 use std::os::windows::ffi::OsStrExt;

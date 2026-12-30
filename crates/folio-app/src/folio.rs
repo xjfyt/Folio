@@ -919,6 +919,13 @@ impl Folio {
             let _ = answer.send(false);
             return;
         }
+        // 安装器请求退出：每个窗口走正常退出流程，写备份并释放可执行文件。
+        if launch.quit {
+            for slot in self.windows.iter_mut().chain(&mut self.settings) {
+                slot.app.request_quit();
+            }
+            return;
+        }
         // 不带目标再次启动：macOS 上切到当前窗口，与点击程序坞图标相同；其他系统上新建窗口。
         if launch.targets.is_empty() && !cfg!(target_os = "macos") {
             self.new_window_at(event_loop, None, launch.token, None, true);

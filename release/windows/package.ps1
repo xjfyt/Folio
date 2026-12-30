@@ -32,7 +32,7 @@ New-Item -ItemType Directory -Force "$stage/bin" | Out-Null
 $launcher = [IO.File]::ReadAllText("$PSScriptRoot/folio").Replace("`r`n", "`n")
 [IO.File]::WriteAllText("$stage/bin/Folio", $launcher, (New-Object Text.UTF8Encoding $false))
 Copy-Item "$PSScriptRoot/folio.cmd" "$stage/bin/Folio.cmd" -Force
-Copy-Item "$PSScriptRoot/path.ps1" $stage -Force
+Copy-Item "$PSScriptRoot/path.ps1", "$PSScriptRoot/close-folio.ps1" $stage -Force
 # Document icons for the file types, one per group of types (see installer.nsi).
 New-Item -ItemType Directory -Force "$stage/icons" | Out-Null
 Copy-Item "$PSScriptRoot/icons/*.ico" "$stage/icons" -Force

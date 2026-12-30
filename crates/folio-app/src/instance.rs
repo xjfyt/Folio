@@ -2,9 +2,10 @@
 //!
 //! 已在运行的 Folio 持有 [`AppLock`]（每个用户只有一个），等待连接的位置由 `app_socket_path`
 //! 或 `app_pipe_name` 决定，后者只在 Windows 上使用。Unix 套接字放在只有当前用户能创建的目录中，
-//! 命名管道拒绝来自其他主机的连接。消息格式为一行版本号，第 2 版在其后另有一行激活令牌（见
-//! [`launch_token`]），之后每三个（路径、行、列）一组：路径、行号、列号各占一个以 NUL 结尾的
-//! 字段。没有激活令牌时发送第 1 版消息。
+//! 命名管道拒绝来自其他主机的连接。打开消息的格式为一行版本号，第 2 版在其后另有一行激活令牌
+//! （见 [`launch_token`]），之后每三个（路径、行、列）一组：路径、行号、列号各占一个以 NUL 结尾的
+//! 字段。没有激活令牌时发送第 1 版消息。安装器还可以发送单行 `plinth-quit 1`，请求运行中的 Folio
+//! 保存文稿并退出。
 //!
 //! 持有 [`AppLock`] 的进程正在退出时回 `busy`，连接失败时新进程自己打开目标。
 
@@ -23,6 +24,9 @@ const HELLO: &str = "plinth-open 1\n";
 /// 带激活令牌的消息（第 2 版）的第一行，下一行是令牌。
 #[cfg(any(not(target_arch = "wasm32"), test))]
 const HELLO_TOKEN: &str = "plinth-open 2\n";
+/// 安装器请求运行中的应用保存并退出时发送的消息。
+#[cfg(any(not(target_arch = "wasm32"), test))]
+const HELLO_QUIT: &str = "plinth-quit 1\n";
 
 /// 新启动的 Folio 交来的内容。
 #[derive(Debug, Clone, PartialEq, Eq, Default)]
@@ -31,6 +35,8 @@ pub struct Launch {
     pub targets: Vec<Target>,
     /// 新进程收到的激活令牌（见 [`launch_token`]）；没有时为 `None`。
     pub token: Option<String>,
+    /// 是否为安装器发来的优雅退出请求。
+    pub quit: bool,
 }
 
 /// 启动本进程的程序给出的激活令牌：`XDG_ACTIVATION_TOKEN`（Wayland），其次
@@ -142,6 +148,12 @@ fn encode(targets: &[Target], token: Option<&str>) -> Vec<u8> {
 /// 解码 [`encode`] 的结果（第 1 版或第 2 版消息）；格式不对时返回 `None`。
 #[cfg(any(not(target_arch = "wasm32"), test))]
 fn decode(bytes: &[u8]) -> Option<Launch> {
+    if bytes == HELLO_QUIT.as_bytes() {
+        return Some(Launch {
+            quit: true,
+            ..Launch::default()
+        });
+    }
     let (token, body) = match bytes.strip_prefix(HELLO_TOKEN.as_bytes()) {
         Some(rest) => {
             let end = rest.iter().position(|&b| b == b'\n')?;
@@ -154,6 +166,7 @@ fn decode(bytes: &[u8]) -> Option<Launch> {
     Some(Launch {
         targets: decode_targets(body)?,
         token,
+        quit: false,
     })
 }
 
@@ -206,6 +219,12 @@ fn deliver(
     }
 }
 
+/// 经 `send` 请求正在运行的 Folio 保存并退出，返回对方是否已接收请求。
+#[cfg(any(not(target_arch = "wasm32"), test))]
+fn deliver_quit(send: impl Fn(&[u8]) -> std::io::Result<String>) -> bool {
+    send(HELLO_QUIT.as_bytes()).is_ok_and(|line| line == "ok\n")
+}
+
 /// 把 [`encode`] 写出的路径字节还原成路径。
 #[cfg(unix)]
 fn path_from_bytes(bytes: &[u8]) -> Option<PathBuf> {
@@ -230,7 +249,7 @@ mod imp {
     use std::sync::mpsc::{Sender, channel};
     use std::time::Duration;
 
-    use super::{Launch, app_socket_path, decode, deliver};
+    use super::{Launch, app_socket_path, decode, deliver, deliver_quit};
     use crate::cli::Target;
 
     /// 收到交来的目标之后等待界面线程答复的时长（毫秒）。
@@ -255,20 +274,33 @@ mod imp {
         app_socket_path().is_some_and(|path| forward_to(&path, targets, token))
     }
 
+    /// 请求正在运行的 Folio 保存并退出，返回对方是否已接收请求。
+    pub fn forward_quit_to_app() -> bool {
+        app_socket_path().is_some_and(|path| forward_quit_to(&path))
+    }
+
+    /// 向 `path` 上的 Folio 发送一条消息并读回一行答复。
+    fn send_to(path: &Path, message: &[u8]) -> std::io::Result<String> {
+        let mut stream = UnixStream::connect(path)?;
+        stream.set_read_timeout(Some(REPLY_TIMEOUT))?;
+        stream.set_write_timeout(Some(REPLY_TIMEOUT))?;
+        stream.write_all(message)?;
+        stream.shutdown(std::net::Shutdown::Write)?;
+        let mut reply = String::new();
+        BufReader::new(stream).read_line(&mut reply)?;
+        Ok(reply)
+    }
+
     /// 把 `targets` 和激活令牌 `token` 交给 `path` 上的 Folio，返回对方是否已收下。
     ///
     /// 连接失败、写入失败或对方没有回复 `ok` 时按未收下处理。
     pub(super) fn forward_to(path: &Path, targets: &[Target], token: Option<&str>) -> bool {
-        deliver(targets, token, |message| {
-            let mut stream = UnixStream::connect(path)?;
-            stream.set_read_timeout(Some(REPLY_TIMEOUT))?;
-            stream.set_write_timeout(Some(REPLY_TIMEOUT))?;
-            stream.write_all(message)?;
-            stream.shutdown(std::net::Shutdown::Write)?;
-            let mut reply = String::new();
-            BufReader::new(stream).read_line(&mut reply)?;
-            Ok(reply)
-        })
+        deliver(targets, token, |message| send_to(path, message))
+    }
+
+    /// 请求 `path` 上的 Folio 保存并退出。
+    pub(super) fn forward_quit_to(path: &Path) -> bool {
+        deliver_quit(|message| send_to(path, message))
     }
 
     /// 在整个应用的套接字上等待其他 Folio 交来的目标，丢弃时停止监听并删除套接字文件。
@@ -404,7 +436,7 @@ mod imp {
         CreateEventW, INFINITE, SetEvent, WaitForMultipleObjects, WaitForSingleObject,
     };
 
-    use super::{Launch, app_pipe_name, decode, deliver};
+    use super::{Launch, app_pipe_name, decode, deliver, deliver_quit};
     use crate::cli::Target;
 
     /// 收到交来的目标之后等待界面线程答复的时长（毫秒）。
@@ -691,19 +723,32 @@ mod imp {
         app_pipe_name().is_some_and(|pipe| forward_to(&pipe, targets, token))
     }
 
+    /// 请求正在运行的 Folio 保存并退出，返回对方是否已接收请求。
+    pub fn forward_quit_to_app() -> bool {
+        app_pipe_name().is_some_and(|pipe| forward_quit_to(&pipe))
+    }
+
+    /// 向 `pipe` 上的 Folio 发送一条消息并读回一行答复。
+    fn send_to(pipe: &Path, message: &[u8]) -> std::io::Result<String> {
+        let deadline = Instant::now() + IO_TIMEOUT;
+        let stream = open_overlapped(pipe, deadline)?;
+        allow_server_foreground(&stream);
+        let len = (message.len() as u64).to_le_bytes();
+        write_all_timeout(&stream, &len, deadline)?;
+        write_all_timeout(&stream, message, deadline)?;
+        read_line_timeout(&stream, REPLY_LIMIT, deadline)
+    }
+
     /// 把 `targets` 和激活令牌 `token` 交给 `pipe` 上的 Folio，返回对方是否已收下。
     ///
     /// 连接失败、写入失败、超时或对方没有回复 `ok` 时按未收下处理。
     pub(super) fn forward_to(pipe: &Path, targets: &[Target], token: Option<&str>) -> bool {
-        deliver(targets, token, |message| {
-            let deadline = Instant::now() + IO_TIMEOUT;
-            let stream = open_overlapped(pipe, deadline)?;
-            allow_server_foreground(&stream);
-            let len = (message.len() as u64).to_le_bytes();
-            write_all_timeout(&stream, &len, deadline)?;
-            write_all_timeout(&stream, message, deadline)?;
-            read_line_timeout(&stream, REPLY_LIMIT, deadline)
-        })
+        deliver(targets, token, |message| send_to(pipe, message))
+    }
+
+    /// 请求 `pipe` 上的 Folio 保存并退出。
+    pub(super) fn forward_quit_to(pipe: &Path) -> bool {
+        deliver_quit(|message| send_to(pipe, message))
     }
 
     /// 允许管道 `pipe` 另一端的服务进程把自己的窗口切到前台；取不到对方的进程编号时没有效果。
@@ -926,6 +971,11 @@ mod imp {
         false
     }
 
+    /// 不支持的平台上的空实现。
+    pub fn forward_quit_to_app() -> bool {
+        false
+    }
+
     /// 不支持的平台上的空实现，不会等待目标。
     pub struct Listener;
 
@@ -939,7 +989,7 @@ mod imp {
     }
 }
 
-pub use imp::{Listener, forward_to_app};
+pub use imp::{Listener, forward_quit_to_app, forward_to_app};
 
 /// 「整个应用」这一角色的持有凭据。
 ///

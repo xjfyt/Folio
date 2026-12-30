@@ -900,13 +900,13 @@ impl Renderer {
         false
     }
 
-    /// 设置窗口呈现层是否不透明（macOS 启用侧栏毛玻璃时需设为 `false` 以透出窗口后方的模糊背景）。
+    /// 设置窗口呈现层是否不透明（macOS 毛玻璃与 Windows 原生玻璃需设为 `false` 以透出系统底衬）。
     pub fn set_window_opaque(&mut self, opaque: bool) {
-        #[cfg(all(feature = "window", target_os = "macos"))]
+        #[cfg(all(feature = "window", any(target_os = "macos", target_os = "windows")))]
         if let Target::Window(_, presenter) = &mut self.target {
             self.stale |= presenter.set_opaque(opaque);
         }
-        #[cfg(not(all(feature = "window", target_os = "macos")))]
+        #[cfg(not(all(feature = "window", any(target_os = "macos", target_os = "windows"))))]
         let _ = opaque;
     }
 

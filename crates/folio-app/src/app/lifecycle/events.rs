@@ -94,7 +94,10 @@ impl ApplicationHandler<UserEvent> for App {
             #[cfg(windows)]
             {
                 use winit::platform::windows::{IconExtWindows, WindowAttributesExtWindows};
-                attributes = attributes.with_undecorated_shadow(true);
+                // 允许原生玻璃区域透出 DWM 系统底衬，其余区域仍由画布铺不透明底色。
+                attributes = attributes
+                    .with_undecorated_shadow(true)
+                    .with_transparent(true);
                 // 图标由构建脚本嵌入可执行文件；窗口类没有默认图标，需要在此处指定。
                 if let Ok(icon) = winit::window::Icon::from_resource(1, None) {
                     attributes = attributes

@@ -33,7 +33,7 @@ Press **⌘,** on macOS or **Ctrl+,** on Windows and Linux. Select **Interface &
 
 [View settings in the dark theme](../.github/assets/folio-settings-dark.png)
 
-- **Transparency on macOS** — Turn on **Liquid Glass** and drag **Glass Transparency**. The defaults are 88% for light themes and 78% for dark themes. Folio keeps saved values. Choose **Reset** to follow the current theme. The slider controls how much of the system material shows through. System blur remains at 100%. A stronger tint behind settings keeps smaller text legible.
+- **Transparency on macOS and Windows** — Turn on **Liquid Glass** and drag **Glass Transparency**. The defaults are 88% for light themes and 78% for dark themes. Folio keeps saved values. Choose **Reset** to follow the current theme. The slider controls how much of the system material shows through. System blur remains at 100%. A stronger tint behind settings keeps smaller text legible. On Windows, Folio uses DWM's Acrylic or Mica backdrop where available, falling back to system blur on older builds.
 - **Clicking and switching** — A press compresses the control and lights the contact point. The tab underline and sidebar selection move with the document. If you switch categories or select another segment mid-transition, the highlight moves to the new selection from its current position. Labels and hit areas stay in place. Turn off **Selection highlight** to remove selection transitions or disable animations to stop all motion.
 - **Keyboard navigation** — An outline marks the focused settings row. In Quick Open (**⌘P** on macOS, **Ctrl+P** on Windows and Linux), use **↑** and **↓** to select a document. Press **Enter** to open it or **⌘↩** (**Ctrl+Enter** on Windows and Linux) to open it in a new tab.
 - **Reducing transparency** — Full screen, turning off native glass or using Reduce Transparency disables the window backdrop. High contrast uses solid surfaces and keeps the tab underline.
@@ -47,7 +47,7 @@ The title area, active tab, sidebar and pop-up menus share theme colors. The wri
 | Platform | Material and fallback |
 | --- | --- |
 | macOS | Supported systems can display native glass behind the sidebar and bookmarks at the same time. Settings uses native glass behind navigation and a translucent background beneath option groups. Other configurations retain the existing backdrop or drawn controls. Reduce Transparency or Increase Contrast switches to solid surfaces. |
-| Windows | Folio draws gradients, highlights and shadows. Disabling transparency effects or enabling high contrast selects solid surfaces. A native title bar leaves the caption buttons to the system. |
+| Windows | Supported systems show DWM's Acrylic or Mica backdrop behind the sidebar, bookmarks and standalone settings navigation, layered with drawn gradients, highlights and shadows. Older builds use DWM blur behind the same regions. Disabling transparency effects, high contrast, Reduce Transparency or full screen selects solid surfaces. A native title bar leaves the caption buttons to the system. |
 | Linux | Folio draws the same materials. It observes the desktop portal’s high contrast setting where available and recognizes explicit high contrast GTK themes. Otherwise it follows the current theme. |
 | Web | The browser build shares the drawing code without desktop window APIs. The host browser supplies its window controls. |
 

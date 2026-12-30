@@ -504,6 +504,70 @@ FunctionEnd
   ${EndIf}
 !macroend
 
+; 当前 Folio 正在运行时会锁住可执行文件。用 OPEN_EXISTING 检测占用，不写入或截断文件。
+Function FolioFilesBusy
+  StrCpy $1 0
+  ${If} ${FileExists} "$INSTDIR\Folio.exe"
+    System::Call 'kernel32::CreateFileW(w "$INSTDIR\Folio.exe", i 0x40000000, i 7, p 0, i 3, i 0, p 0) p.r0'
+    ${If} $0 P= -1
+      StrCpy $1 1
+    ${Else}
+      System::Call 'kernel32::CloseHandle(p r0)'
+    ${EndIf}
+  ${EndIf}
+  ${If} ${FileExists} "$INSTDIR\Folio-pty.exe"
+    System::Call 'kernel32::CreateFileW(w "$INSTDIR\Folio-pty.exe", i 0x40000000, i 7, p 0, i 3, i 0, p 0) p.r0'
+    ${If} $0 P= -1
+      StrCpy $1 1
+    ${Else}
+      System::Call 'kernel32::CloseHandle(p r0)'
+    ${EndIf}
+  ${EndIf}
+FunctionEnd
+
+; 覆盖文件前请求运行中的 Folio 保存文稿并优雅退出，等待锁释放；超时才提示用户手动关闭。
+; 先用新版支持的 --quit，再退回 WM_CLOSE（兼容不认识 --quit 的旧版 Folio）。
+Function CloseRunningFolio
+  ${If} "$INSTDIR" == ""
+    Return
+  ${EndIf}
+  Call FolioFilesBusy
+  ${If} $1 != 1
+    Return
+  ${EndIf}
+  close_ask:
+    ExecWait '"$INSTDIR\Folio.exe" --quit' $0
+    StrCpy $2 0
+  close_wait:
+    Call FolioFilesBusy
+    ${If} $1 != 1
+      Return
+    ${EndIf}
+    IntOp $2 $2 + 1
+    ${If} $2 < 8
+      Sleep 500
+      Goto close_wait
+    ${EndIf}
+    InitPluginsDir
+    File "/oname=$PLUGINSDIR\close-folio.ps1" "${SOURCE}\close-folio.ps1"
+    nsExec::Exec 'powershell.exe -NoProfile -ExecutionPolicy Bypass -File "$PLUGINSDIR\close-folio.ps1" -Directory "$INSTDIR"'
+    Pop $0
+    StrCpy $2 0
+  close_wait_legacy:
+    Call FolioFilesBusy
+    ${If} $1 != 1
+      Return
+    ${EndIf}
+    IntOp $2 $2 + 1
+    ${If} $2 < 16
+      Sleep 500
+      Goto close_wait_legacy
+    ${EndIf}
+    MessageBox MB_RETRYCANCEL|MB_ICONEXCLAMATION "Folio 仍在运行，请先保存文稿并关闭 Folio，然后重试。" /SD IDCANCEL IDRETRY close_ask
+    SetErrorLevel 1603
+    Abort
+FunctionEnd
+
 Function CheckDestination
   ${If} $LegacyDir == ""
     Return
@@ -589,6 +653,7 @@ FunctionEnd
 
 Section "Folio" SEC_MAIN
   SectionIn RO
+  Call CloseRunningFolio
   Call CheckDestination
   SetShellVarContext current
   SetOutPath "$INSTDIR"

@@ -35,6 +35,7 @@ fn messages_round_trip() {
     let launch = |targets: &[Target], token: Option<&str>| Launch {
         targets: targets.to_vec(),
         token: token.map(str::to_owned),
+        quit: false,
     };
     assert_eq!(
         decode(&encode(&targets, None)),
@@ -61,6 +62,18 @@ fn messages_round_trip() {
         );
     }
     assert_eq!(decode(b"plinth-open 2\n"), None);
+    assert_eq!(
+        decode(HELLO_QUIT.as_bytes()),
+        Some(Launch {
+            quit: true,
+            ..Launch::default()
+        })
+    );
+    assert!(deliver_quit(|message| {
+        assert_eq!(message, HELLO_QUIT.as_bytes());
+        Ok("ok\n".to_owned())
+    }));
+    assert!(!deliver_quit(|_| Ok("busy\n".to_owned())));
     assert_eq!(decode(b"plinth-open 2\ntoken"), None);
     assert_eq!(decode(b"plinth-open 1\n/p\0x\0\0"), None);
     assert_eq!(decode(b"plinth-open 3\n"), None);

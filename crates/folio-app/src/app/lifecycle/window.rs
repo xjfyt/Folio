@@ -668,6 +668,8 @@ pub struct WindowState {
     /// 窗口当前挂载的原生材质，供整帧复用。
     #[cfg(target_os = "macos")]
     pub(in crate::app) vibrancy: crate::macos::SidebarVibrancy,
+    #[cfg(target_os = "windows")]
+    pub(in crate::app) vibrancy: crate::windows::WindowVibrancy,
     pub(in crate::app) always_on_top: bool,
     /// 是否为双击单篇文档打开的纯净独立文档窗口（默认隐藏侧栏和标签栏）。
     pub(crate) standalone_doc: bool,
@@ -707,7 +709,7 @@ impl Default for WindowState {
             #[cfg(windows)]
             document_caption: None,
             reduce_transparency: false,
-            #[cfg(target_os = "macos")]
+            #[cfg(any(target_os = "macos", target_os = "windows"))]
             vibrancy: Default::default(),
             always_on_top: false,
             standalone_doc: false,
