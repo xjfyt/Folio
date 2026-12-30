@@ -1,3 +1,23 @@
+## 0.1.5 · 2026-12-30
+
+Save your documents and quit Folio before upgrading. Match your installed architecture and package type. On Windows, use `-setup.exe` for a per-user installation or `.msi` for all users. Windows installers are unsigned. The macOS app is ad hoc signed without Apple notarization. This release does not use upstream automatic updates.
+
+### ✨ Feature
+
+- Adaptive bookmark tabs and layered glass controls are available across Windows, macOS, Linux and the browser build. Wide windows fit the menu, document tabs and window controls on one row, while narrow windows fold the menu and move tabs to a second row.
+- Settings uses the same glass material and motion. **Liquid Glass** and **Glass Transparency** control the native backdrop behind the sidebar, bookmarks and settings on macOS and Windows; on Windows, DWM's Acrylic or Mica material layers under the same areas with a system-blur fallback. Press feedback and selection highlights follow tab and category changes.
+
+### ⚡ Optimization
+
+- The Rust workspace, desktop binaries, distribution scripts and documentation now consistently use the Folio name, while retaining existing data paths, extension contracts, platform identifiers and upstream credits.
+- The external extension catalog and its publishers are identified explicitly in the extension view.
+
+### 🐛 Fixed
+
+- Active bookmarks stay visible when the tab strip scrolls or the window resizes, and glass interactions respond smoothly to quick presses and mid-transition switches.
+- Empty clip regions remain empty at fractional display scales, avoiding stray drawing artifacts on rounded surfaces.
+- Windows installers now request the running Folio to save backups and exit before replacing files, instead of failing with a file-in-use error.
+
 ## 0.1.4 · 2026-12-23
 
 Save your documents and quit Folio before upgrading. Match your installed architecture and package type. On Windows, use `-setup.exe` for a per-user installation or `.msi` for all users. If an old taskbar pin stops working, pin Folio again from Start. Windows installers are unsigned. The macOS app is ad hoc signed without Apple notarization. This release does not use upstream automatic updates.
