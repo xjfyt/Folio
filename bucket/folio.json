@@ -1,16 +1,16 @@
 {
-    "version": "0.1.4",
+    "version": "0.1.5",
     "description": "A local-first Markdown writing app",
     "homepage": "https://github.com/xjfyt/Folio",
     "license": "GPL-3.0-or-later",
     "architecture": {
         "64bit": {
-            "url": "https://github.com/xjfyt/Folio/releases/download/v0.1.4/Folio-0.1.4-windows-x64-portable.zip",
-            "hash": "d5e1e66e4325121787caa75013838614dcdaa42ba0acedf0b52e64509f6064d3"
+            "url": "https://github.com/xjfyt/Folio/releases/download/v0.1.5/Folio-0.1.5-windows-x64-portable.zip",
+            "hash": "b9d4863754302e7c0230d362bcf5884d81f89c940237f3d4511ecf018751b750"
         },
         "arm64": {
-            "url": "https://github.com/xjfyt/Folio/releases/download/v0.1.4/Folio-0.1.4-windows-arm64-portable.zip",
-            "hash": "e0f44396e45451adb128443a3b2f6149ec6ad2925ba09fdfbbbb7df7781cc9ef"
+            "url": "https://github.com/xjfyt/Folio/releases/download/v0.1.5/Folio-0.1.5-windows-arm64-portable.zip",
+            "hash": "25785fadf349577594286b07f7233c54a58d054c65741d4abc2867d6b6c5d526"
         }
     },
     "bin": [
