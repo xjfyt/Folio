@@ -56,6 +56,7 @@ mod unix {
         }
 
         /// 切换窗口呈现层是否不透明；Windows 原生玻璃与 macOS 毛玻璃下设为 `false`。
+        #[allow(dead_code)]
         pub(crate) fn set_opaque(&mut self, opaque: bool) -> bool {
             match self {
                 Self::Wayland(_) => false,

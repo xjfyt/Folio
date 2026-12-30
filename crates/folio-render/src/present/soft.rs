@@ -212,6 +212,7 @@ impl Presenter {
     }
 
     /// 切换窗口呈现层是否不透明；Windows 上启用原生玻璃时设为 `false` 以透出 DWM 底衬。
+    #[cfg_attr(all(unix, not(target_os = "macos")), allow(dead_code))]
     pub(crate) fn set_opaque(&mut self, opaque: bool) -> bool {
         #[cfg(windows)]
         {
