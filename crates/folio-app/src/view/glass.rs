@@ -2,6 +2,7 @@
 //! 不读取编辑器像素。菜单所在层保持不透明，滚动页面时不会透出字形。
 
 use super::*;
+use crate::app::animation::GlassPress;
 use folio_render::{ColorStop, GradientShape, StrokeStyle};
 
 const WHITE: Color = Color::hex(0xffffff);
@@ -179,19 +180,20 @@ pub(super) fn control(
     if visible.w <= 0.0 || visible.h <= 0.0 {
         return;
     }
-    let pressure = app.glass_press(rect.intersect(clip));
+    let contact = app.glass_contact(rect.intersect(clip));
+    let pressure = contact.strength;
     let inset = pressure * (rect.h * 0.043).min(1.35);
     let face = rect.inset(inset, inset * 0.78);
     let radius = radius.clamp(0.0, face.h.min(face.w) * 0.5);
     if app.reduce_transparency() {
         solid_control(&app.palette, frame, face, radius, active, clip);
     } else if active {
-        lens(app, frame, face, radius, clip);
+        lens(app, frame, face, radius, clip, contact);
     } else {
         let p = &app.palette;
         let weight = if p.dark { 0.13 } else { 0.08 };
         frame.rect_clipped(face, p.accent.alpha(weight + pressure * 0.10), radius, clip);
-        reflection(app, frame, face, radius, clip);
+        reflection(app, frame, face, radius, clip, contact);
     }
 }
 
@@ -215,7 +217,14 @@ fn solid_control(
 }
 
 /// 分段滑块自己处理形变，和普通按钮共用透光中心、下沿折射与接触反光。
-pub(super) fn lens(app: &App, frame: &mut Frame<'_>, rect: Rect, radius: f32, clip: Rect) {
+pub(super) fn lens(
+    app: &App,
+    frame: &mut Frame<'_>,
+    rect: Rect,
+    radius: f32,
+    clip: Rect,
+    contact: GlassPress,
+) {
     let visible = rect.intersect(clip).intersect(frame.damage_rect());
     if visible.w <= 0.0 || visible.h <= 0.0 {
         return;
@@ -261,20 +270,26 @@ pub(super) fn lens(app: &App, frame: &mut Frame<'_>, rect: Rect, radius: f32, cl
         clip,
     );
     glint(frame, rect, radius, p.dark, clip);
-    reflection(app, frame, rect, radius, clip);
+    reflection(app, frame, rect, radius, clip, contact);
 }
 
 /// 反光落在按下位置，松手时随压缩量向边缘消散。使用控件自己的圆角蒙版，不采样内容。
-pub(super) fn reflection(app: &App, frame: &mut Frame<'_>, rect: Rect, radius: f32, clip: Rect) {
-    let Some(((x, y), force)) = app.glass_contact(rect.intersect(clip)) else {
-        return;
-    };
+pub(super) fn reflection(
+    app: &App,
+    frame: &mut Frame<'_>,
+    rect: Rect,
+    radius: f32,
+    clip: Rect,
+    contact: GlassPress,
+) {
+    let (x, y) = contact.point;
+    let force = contact.strength;
     if force <= 0.002 || rect.w < 2.0 || rect.h < 2.0 {
         return;
     }
     let center = ((x - rect.x) / rect.w).clamp(0.03, 0.97);
     let reach = (rect.h / rect.w * (1.15 - force * 0.42)).clamp(0.10, 0.75);
-    let angle = 90.0 + ((y - rect.y) / rect.h - 0.5) * 29.0;
+    let angle = 90.0 + (((y - rect.y) / rect.h).clamp(0.0, 1.0) - 0.5) * 29.0;
     let light = WHITE.alpha(if app.palette.dark {
         force * 0.22
     } else {
@@ -314,14 +329,50 @@ pub(super) fn sidebar_selection(
         frame.rect_clipped(rect, fill, radius, clip);
         return;
     }
-    let force = app.glass_press(rect.intersect(clip));
+    let contact = app.glass_contact(rect.intersect(clip));
+    let force = contact.strength;
     let rect = rect.inset(force * 1.65, force * 0.65);
     frame.rect_clipped(rect, fill, radius, clip);
     let visible = rect.intersect(clip).intersect(frame.damage_rect());
     if visible.w > 0.0 && visible.h > 0.0 {
         glint(frame, rect, radius, app.palette.dark, clip);
-        reflection(app, frame, rect, radius, clip);
+        reflection(app, frame, rect, radius, clip, contact);
     }
+}
+
+pub(super) fn search_tint(app: &App) -> Color {
+    let p = &app.palette;
+    p.accent.alpha(if app.reduce_transparency() {
+        0.0
+    } else if p.dark {
+        0.16
+    } else {
+        0.08
+    })
+}
+
+/// 快速打开保留卡片出入动画的短阴影。只在搜索框一带渐变，整张卡片始终遮住文稿。
+pub(super) fn quick_open(app: &App, frame: &mut Frame<'_>, rect: Rect, radius: f32) {
+    if app.reduce_transparency() {
+        menu(app, frame, rect, radius);
+        return;
+    }
+    let p = &app.palette;
+    let base = p.popup_bg.over(p.editor_surface());
+    draw_quick_open_frame(frame, p, rect, radius);
+    frame.rounded(rect, base, radius);
+    let band = Rect::new(rect.x, rect.y, rect.w, rect.h.min(84.0));
+    frame.fill_gradient(
+        band,
+        radius,
+        GradientShape::Linear(180.0),
+        &[
+            ColorStop::new(search_tint(app), 0.0),
+            ColorStop::new(p.accent.alpha(0.0), 1.0),
+        ],
+        rect,
+    );
+    glint(frame, rect, radius, p.dark, rect);
 }
 
 /// 使用原有菜单的边界和阴影范围，叠加接触阴影。主体预合成到菜单底色，保持文字可读。
@@ -431,24 +482,26 @@ mod tests {
             app.palette = Palette::for_dark(dark).clone();
             for reduced in [false, true] {
                 app.set_reduce_transparency(reduced);
-                let mut interior = |bg| {
-                    renderer.draw(|frame| {
-                        frame.rect(frame.bounds(), bg);
-                        menu(&app, frame, card, 10.0);
-                    });
-                    let image = renderer.image().unwrap();
-                    image
-                        .pixels
-                        .chunks_exact(image.width as usize)
-                        .skip(22)
-                        .take(68)
-                        .flat_map(|row| row[28..164].iter().copied())
-                        .collect::<Vec<_>>()
-                };
-                let pixels = interior(WHITE);
-                assert!(pixels == interior(Color::hex(0)));
-                assert!(pixels.iter().all(|p| p >> 24 == 255));
-                assert_eq!(pixels.iter().all(|p| *p == pixels[0]), reduced);
+                for draw in [menu, quick_open] {
+                    let mut interior = |bg| {
+                        renderer.draw(|frame| {
+                            frame.rect(frame.bounds(), bg);
+                            draw(&app, frame, card, 10.0);
+                        });
+                        let image = renderer.image().unwrap();
+                        image
+                            .pixels
+                            .chunks_exact(image.width as usize)
+                            .skip(22)
+                            .take(68)
+                            .flat_map(|row| row[28..164].iter().copied())
+                            .collect::<Vec<_>>()
+                    };
+                    let pixels = interior(WHITE);
+                    assert!(pixels == interior(Color::hex(0)));
+                    assert!(pixels.iter().all(|p| p >> 24 == 255));
+                    assert_eq!(pixels.iter().all(|p| *p == pixels[0]), reduced);
+                }
             }
         }
     }

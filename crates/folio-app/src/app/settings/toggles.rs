@@ -854,3 +854,40 @@ impl App {
         self.request_redraw();
     }
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::app::animation::SWITCH_SLIDE;
+    use crate::app::snapshot::{blank_app, paint_once};
+
+    #[test]
+    fn reversing_a_glass_switch_keeps_its_fill_and_knob_in_place() {
+        let mut app = blank_app(false);
+        app.settings.standalone = true;
+        app.open_settings_page(Some(SettingsPage::Interface));
+        let effect = folio_config::Motion::ScrollBounce;
+        let setting = Setting::Motion(effect);
+        app.settings_scroll_setting_into_view(setting);
+        let mut sample = |on, clock| {
+            app.config.ui_motion.set(effect, Some(on));
+            app.settings.switch_slide = Some((setting, clock));
+            paint_once(&mut app);
+            let track = app.settings_layout().row(setting).unwrap().control;
+            let renderer = app.frame.renderer.as_ref().unwrap();
+            let scale = renderer.scale_factor();
+            let image = renderer.image().unwrap();
+            // 横穿滑钮和底槽，折返的第一帧应与折返前在同一行留下相同的颜色和轮廓。
+            let row = ((track.y + track.h * 0.5) * scale) as usize * image.width as usize;
+            image.pixels[row + (track.x * scale) as usize..row + (track.right() * scale) as usize]
+                .to_vec()
+        };
+        let running = Clock::stopped(SWITCH_SLIDE, SWITCH_SLIDE / 4);
+        let midway = sample(true, running);
+        assert_eq!(midway, sample(false, running.reversed()));
+        assert_ne!(
+            midway,
+            sample(false, Clock::stopped(SWITCH_SLIDE, SWITCH_SLIDE))
+        );
+    }
+}

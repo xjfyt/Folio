@@ -755,6 +755,9 @@ impl App {
 
         if self.editor.active != Some(index) {
             self.auto_save_active();
+        } else if self.bookmark_bar() {
+            // 从列表重新选中同一篇文档时，书签可能已经被手动滚出了可见范围。
+            self.tabs.revealed = None;
         }
         self.editor.active = Some(index);
         self.load_active_in_background();

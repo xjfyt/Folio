@@ -8,7 +8,7 @@
 
 ## 怎样使用
 
-- **切换文档**　点击标签或使用标签栏右侧的下拉列表。标签放不下时可以横向滚动。拖动标签可重新排列。标题相同时，Folio 会在空间允许时附上父目录名。
+- **切换文档**　点击标签或使用标签栏右侧的下拉列表。标签放不下时可以横向滚动。要找回滚出视野的当前文档，在列表里再选一次它的标题。拖动标签可重新排列。标题相同时，Folio 会在空间允许时附上父目录名。
 - **新建与管理标签**　新建、列表和更多操作紧跟最后一个标签。标签多时，这组按钮固定在可用空间右端。拖动工具按钮以外的空白处可以移动窗口。
 - **查看修改状态**　未保存的文档显示圆点。鼠标移上去才显示关闭按钮。固定文档沿用图钉标识。
 - **保留完整菜单**　在 Windows 和 Linux 中，打开“视图”菜单可切换平铺菜单栏。窗口缩小时整组标签移到下一行。菜单本身也放不下时，左上角出现菜单按钮，拉宽窗口会自动恢复。临时折叠时仍可用 Alt 加菜单助记键。
@@ -34,7 +34,8 @@ Folio 保留已保存的标签样式。没有手动选择时，明确要求卡�
 [查看深色设置](../../.github/assets/folio-settings-dark.png)
 
 - **macOS 透明度**　打开「液态玻璃」，拖动「毛玻璃透明度」。新的默认值为浅色 88%、深色 78%，已保存的值优先。选择「恢复默认」可重新跟随主题。数值控制覆盖在系统材质上的底色，100% 仍保留系统模糊。设置正文比导航栏多一层底色，避免背景影响小字阅读。
-- **点击和切换**　短按时控件边缘收紧，反光从点击处散开。标签短线和侧栏选中行一起切换。连续切换设置分类时，选中底片从当前位置继续移动，标题和点击区域保持原位。关闭「选中高亮滑动」可停用选中项过渡，关闭动效总开关可停用全部过渡。
+- **点击和切换**　短按时控件边缘收紧，反光从点击处散开。标签短线和侧栏选中行一起切换。连续切换分类或点选分段选项时，滑块从当前位置转向新目标，文字和点击区域保持原位。关闭「选中高亮滑动」可停用选中项过渡，关闭动效总开关可停用全部过渡。
+- **键盘操作**　用键盘在设置项之间移动时，外框标出当前焦点。按 **⌘P**（Windows 和 Linux 用 **Ctrl+P**）打开「快速打开」，用 **↑** 和 **↓** 选择文档。按 **Enter** 打开，或按 **⌘↩**（Windows 和 Linux 用 **Ctrl+Enter**）在新标签页打开。
 - **减少透明度**　全屏、关闭原生玻璃或系统要求降低透明度时，Folio 关闭窗后透色。增强对比度模式下使用实色底面，标签仍有短线标记。
 
 ## 外观与辅助功能
@@ -56,8 +57,11 @@ Folio 保留已保存的标签样式。没有手动选择时，明确要求卡�
 
 [材质绘制](../../crates/folio-app/src/view/glass.rs)只处理需要更新的区域。[按压反馈](../../crates/folio-app/src/app/animation/contact.rs)保留一次短按的完整压下过程，长按稳定后停止为按压申请新帧。[设置面板](../../crates/folio-app/src/view/settings/material.rs)每帧重置底色，防止多次滚动叠成实色。高光不采样笔记正文，也无需对整窗逐帧模糊。[macOS 底衬](../../crates/folio-app/src/macos/vibrancy.rs)随窗口复用，系统能力不足时保留基本样式。Folio 在本仓库维护这些代码，构建时无需其他项目的工作目录。
 
+[分段滑块](../../crates/folio-app/src/app/animation/segment.rs)记录上一次绘制的相对位置和宽度，缩放或滚动后仍跟随控件。只有窗口内菜单或快速打开的选中条移动时，Folio 复用下方的静态画面。编辑、滚动或下层动画会让这份缓存失效。
+
 ```sh
 cargo test --locked -p folio-app --lib -- bookmark_ settings_vibrancy settings_navigation_moves quick_click_keeps document_sidebar_selection
+cargo test --locked -p folio-app --lib -- animation::segment moving_menu_highlight writing_quick_open_glides closing_a_tab_does_not_press
 cargo test --locked -p folio-cpui --lib
 cargo test --locked -p folio-app --lib view::glass::tests
 cargo test --locked -p folio-render --lib empty_clips_stay_empty_when_rounded_outward

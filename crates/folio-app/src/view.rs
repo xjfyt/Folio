@@ -276,8 +276,8 @@ pub fn draw(app: &mut App, frame: &mut Frame<'_>) {
         && app.motion.dialog_card.motion.is_none()
         && app.motion.alert_card.motion.is_none()
         && app.notice.leaving.is_none()
-        && !app.animating();
-    let picker_static = app.picker_backdrop_eligible() && !app.animating();
+        && !app.backdrop_animating();
+    let picker_static = app.picker_backdrop_eligible() && !app.backdrop_animating();
     if modal_static
         && app.frame.backdrop.restore(
             frame,
@@ -346,6 +346,9 @@ pub fn draw(app: &mut App, frame: &mut Frame<'_>) {
     }
     if !dialog_open && !alert_open && !popup_open && !picker_static && languages.is_none() {
         app.frame.backdrop.clear();
+    } else if !modal_static && !picker_static && languages.is_none() {
+        // 显示刷新回调可直接绘制动画帧。底层一旦改变，停下后也不能再用先前的快照。
+        app.frame.backdrop.invalidate();
     }
     app.hits.clear();
     let layout = app.layout;

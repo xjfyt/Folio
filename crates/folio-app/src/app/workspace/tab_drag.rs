@@ -179,6 +179,7 @@ impl App {
             return;
         }
         let gather = (!drag.moving && drag.grouped).then_some(drag.id);
+        self.motion.contact = None;
         drag.moving = true;
         if let Some(id) = gather {
             self.gather_tab_group(id);

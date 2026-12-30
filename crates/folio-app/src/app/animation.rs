@@ -401,7 +401,12 @@ impl App {
         if self.motion.caret_glide.is_some() && !self.motion_on(folio_config::Motion::CaretGlide) {
             self.motion.caret_glide = None;
         }
-        settle(&mut self.panels.sidebar.view_slide, |s| s.1);
+        settle(&mut self.panels.sidebar.view_slide, |s| s.clock);
+        if self.panels.sidebar.view_slide.is_some()
+            && !self.motion_on(folio_config::Motion::Sidebar)
+        {
+            self.panels.sidebar.view_slide = None;
+        }
         let settings_closing = matches!(self.settings.motion, Some((false, _)));
         settle(&mut self.settings.motion, |m| m.1);
         self.overlays.picker.card.settle();
@@ -415,7 +420,17 @@ impl App {
             }
         }
         settle(&mut self.settings.nav_slide, |s| s.1);
-        settle(&mut self.settings.segment_slide, |s| s.2);
+        settle(&mut self.settings.segment_slide, |s| s.1.clock);
+        settle(&mut self.settings.switch_slide, |s| s.1);
+        if (self.settings.nav_slide.is_some()
+            || self.settings.segment_slide.is_some()
+            || self.settings.switch_slide.is_some())
+            && !self.motion_on(folio_config::Motion::Highlight)
+        {
+            self.settings.nav_slide = None;
+            self.settings.segment_slide = None;
+            self.settings.switch_slide = None;
+        }
         settle(&mut self.settings.preview_hover.fade, |c| *c);
         if let Some(preview) = &mut self.settings.preview
             && let Some((entering, clock)) = preview.transition
@@ -431,7 +446,6 @@ impl App {
         if let Some(bar) = &mut self.disk.loads.bar {
             bar.settle();
         }
-        settle(&mut self.settings.switch_slide, |s| s.1);
         settle(&mut self.settings.key_slide, |s| s.1);
         self.motion.sidebar_pill.get_mut().settle();
         {
@@ -498,8 +512,22 @@ impl App {
         self.motion.caret_glide.is_some() || self.non_caret_animating()
     }
 
+    /// 菜单和快速打开共享底图。仅忽略当前浮层自己的选中条，菜单下的面板仍属于底图。
+    pub(crate) fn backdrop_animating(&self) -> bool {
+        self.motion.caret_glide.is_some()
+            || self.content_animating()
+            || (self.motion.popup_pill.get().animating() && self.popup().is_none())
+            || (self.motion.picker_pill.get().animating() && !self.picker_backdrop_eligible())
+    }
+
     // 仅光标移动时，仍可使用 macOS 独立光标层。
     pub(super) fn non_caret_animating(&self) -> bool {
+        self.motion.picker_pill.get().animating()
+            || self.motion.popup_pill.get().animating()
+            || self.content_animating()
+    }
+
+    fn content_animating(&self) -> bool {
         self.contact_moving()
             || self.panels.sidebar.motion.is_some()
             || self.panels.tree.motion.is_some()
@@ -520,8 +548,6 @@ impl App {
             || self.scroll.fling.is_some()
             || self.scroll_input_live()
             || self.overlays.picker.motion.is_some()
-            || self.motion.picker_pill.get().animating()
-            || self.motion.popup_pill.get().animating()
             || self.motion.sidebar_pill.get().animating()
             || self.preview.pdf.zoom_motion.is_some()
             || self.preview.picture_view.zoom_motion.is_some()
@@ -573,8 +599,11 @@ impl App {
 pub(crate) mod bookmark;
 pub(crate) mod caret;
 mod contact;
+pub(crate) use contact::GlassPress;
 mod presence;
+mod segment;
 pub use presence::*;
+pub(crate) use segment::SegmentSlide;
 
 /// 工具栏按钮悬停提示的计时状态。
 #[derive(Default)]

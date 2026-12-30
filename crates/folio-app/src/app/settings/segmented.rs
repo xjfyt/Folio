@@ -1,6 +1,7 @@
 //! 设置页分段控件的状态读取与切换分发。
 
 use super::*;
+use crate::app::animation::SegmentSlide;
 
 impl App {
     /// 返回分段控件 `setting` 当前选中段的下标（从 0 起）。
@@ -207,7 +208,7 @@ impl App {
         }
     }
 
-    /// 快速点回原段时从当前位置折返，滑块的伸展幅度沿原动画反向过渡。
+    /// 同一控件连续改选时承接当前形状，切换到另一控件则独立起步。
     pub(super) fn slide_setting(&mut self, setting: Setting, from: usize, to: usize) {
         if from == to {
             return;
@@ -218,11 +219,11 @@ impl App {
                 crate::app::animation::VIEW_SLIDE,
             )
             .map(|fresh| {
-                let clock = match self.settings.segment_slide {
-                    Some((s, old, running)) if s == setting && old == to => running.reversed(),
-                    _ => fresh,
+                let running = match &self.settings.segment_slide {
+                    Some((s, slide)) if *s == setting => Some(slide),
+                    _ => None,
                 };
-                (setting, from, clock)
+                (setting, SegmentSlide::retarget(from, to, running, fresh))
             });
     }
 
@@ -430,6 +431,57 @@ impl App {
                 self.request_redraw();
             }
             _ => {}
+        }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::app::snapshot::{blank_app, paint_once};
+    use folio_render::Color;
+
+    #[test]
+    fn unselected_segment_labels_stay_readable_on_the_glass_track() {
+        let scale = 1.25;
+        for dark in [false, true] {
+            let mut app = blank_app(dark);
+            app.settings.standalone = true;
+            app.frame
+                .renderer
+                .as_mut()
+                .unwrap()
+                .resize_offscreen(804.0, 620.0, scale);
+            app.open_settings_page(Some(SettingsPage::Interface));
+            let setting = Setting::LayoutPreset;
+            for reduced in [false, true] {
+                app.set_reduce_transparency(reduced);
+                paint_once(&mut app);
+                let layout = app.settings_layout();
+                let image = app.frame.renderer.as_ref().unwrap().image().unwrap();
+                let pixel = |x: usize, y: usize| {
+                    Color::hex(image.pixels[y * image.width as usize + x] & 0xffffff)
+                };
+                for (i, segment) in layout.segment_rects(setting).unwrap().iter().enumerate() {
+                    if app.segmented_index(setting) == i {
+                        continue;
+                    }
+                    // 取底槽内边缘的底色和文字最实的笔画，避开圆角和邻段高光。
+                    let r = segment.inset(4.0, 4.0);
+                    let left = (r.x * scale) as usize;
+                    let bg = pixel(left, ((r.y + r.h * 0.5) * scale) as usize);
+                    let mut contrast = 1.0_f32;
+                    for y in (r.y * scale) as usize..(r.bottom() * scale) as usize {
+                        for x in left..(r.right() * scale) as usize {
+                            contrast = contrast.max(bg.contrast(pixel(x, y)));
+                        }
+                    }
+                    assert!(
+                        contrast >= 4.5,
+                        "dark={dark} reduced={reduced} i={i} contrast={contrast}"
+                    );
+                }
+            }
         }
     }
 }

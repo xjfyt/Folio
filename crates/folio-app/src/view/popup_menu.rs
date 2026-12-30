@@ -118,15 +118,12 @@ pub(super) fn draw(app: &mut App, frame: &mut Frame<'_>) {
         level.scroll =
             crate::ui::ScrollMetrics::new(rect.h, content, level.scroll).clamp(level.scroll);
         let mut top = rect.y + POPUP_PAD - drawn_scroll(level.scroll);
-        level.row_rects = level
-            .rows
-            .iter()
-            .map(|row| {
-                let row_rect = Rect::new(rect.x, top, rect.w, row_height(row, row_base));
-                top += row_rect.h;
-                row_rect
-            })
-            .collect();
+        level.row_rects.clear();
+        level.row_rects.extend(level.rows.iter().map(|row| {
+            let row_rect = Rect::new(rect.x, top, rect.w, row_height(row, row_base));
+            top += row_rect.h;
+            row_rect
+        }));
         let entries: &[MenuEntry] = app
             .overlays
             .context_menu

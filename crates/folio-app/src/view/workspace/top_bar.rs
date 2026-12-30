@@ -618,7 +618,13 @@ fn draw_tabs(app: &mut App, frame: &mut Frame<'_>) {
     if let Some(active) = app.editor.active {
         let id = app.editor.documents[active].id;
 
-        if tabs.revealed != Some(id) {
+        // 连续关闭时锁定宽度以保持关闭按钮不动。解除锁定后，长标题右端可能超出视口。
+        let expanded = bookmark
+            && tabs
+                .widths
+                .get(active)
+                .is_some_and(|w| labels[active].width > *w);
+        if tabs.revealed != Some(id) || expanded {
             let start = offsets[active];
             let end = start + labels[active].width;
             let margin = if overflow {
@@ -885,18 +891,29 @@ fn draw_tabs(app: &mut App, frame: &mut Frame<'_>) {
         ));
     }
 
-    let fade_h = Rect::new(view.x, area.y, TAB_FADE, area.h);
+    // 保留 glass::title_bar 顶部 1 px 和底部 8 px 的高光，只淡回中间的玻璃底色。
+    let (fade_y, fade_h, fade_bg) =
+        if bookmark && app.sidebar_vibrancy_active() && !app.reduce_transparency() {
+            (
+                area.y + 1.0,
+                area.h - 9.0,
+                crate::view::sidebar_vibrancy_tint(app),
+            )
+        } else {
+            (area.y, area.h, strip_bg)
+        };
 
     // 渐隐的强度随离两端的距离在 `TAB_FADE` 内线性变化，滚到两端附近时不突然出现或消失。
     let left = (scroll / TAB_FADE).min(1.0);
     if left > 0.0 {
-        frame.with_opacity(left, |frame| fade(frame, fade_h, strip_bg, true));
+        let edge = Rect::new(view.x, fade_y, TAB_FADE, fade_h);
+        frame.with_opacity(left, |frame| fade(frame, edge, fade_bg, true));
     }
 
     let rest = ((max_scroll - scroll) / TAB_FADE).min(1.0);
     if rest > 0.0 {
-        let right = Rect::new(view.right() - TAB_FADE, area.y, TAB_FADE, area.h);
-        frame.with_opacity(rest, |frame| fade(frame, right, strip_bg, false));
+        let right = Rect::new(view.right() - TAB_FADE, fade_y, TAB_FADE, fade_h);
+        frame.with_opacity(rest, |frame| fade(frame, right, fade_bg, false));
     }
 
     if bookmark && new_tab.w > 0.0 {

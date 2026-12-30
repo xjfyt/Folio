@@ -314,7 +314,8 @@ pub(super) fn draw_pick_row(app: &App, frame: &mut Frame<'_>, row: Rect, i: usiz
 
 fn draw_picker_selected_pill(app: &App, frame: &mut Frame<'_>, parts: &PickerParts) {
     let picker = &app.overlays.picker;
-    if picker.hits.is_empty() || picker.selected >= picker.hits.len() {
+    if picker.selected >= picker.hits.len() {
+        app.motion.picker_pill.set(Default::default());
         return;
     }
     let mode_key: u64 = if picker.is_folders() {
@@ -335,7 +336,12 @@ fn draw_picker_selected_pill(app: &App, frame: &mut Frame<'_>, parts: &PickerPar
         9 + picker.filter as u64
     };
     let scroll = drawn_scroll(picker.scroll);
-    let target = parts.row(picker.selected, scroll).inset(6.0, 1.0);
+    let row = parts.row(picker.selected, scroll);
+    let (target, radius) = if app.product_search_dialog() {
+        (row.inset(8.0, 2.0), search_dialog::ROW_RADIUS)
+    } else {
+        (row.inset(6.0, 1.0), RADIUS_ROW)
+    };
     let mut pill = app.motion.picker_pill.get();
     let selected = pill.step_row(
         mode_key,
@@ -344,12 +350,10 @@ fn draw_picker_selected_pill(app: &App, frame: &mut Frame<'_>, parts: &PickerPar
         app.motion_on(folio_config::Motion::Highlight),
     );
     app.motion.picker_pill.set(pill);
-    frame.rect_clipped(
-        selected,
-        app.palette.selected_inactive,
-        RADIUS_ROW,
-        parts.list,
-    );
+    frame.rect_clipped(selected, app.palette.selected_inactive, radius, parts.list);
+    if !app.reduce_transparency() {
+        glass::glint(frame, selected, radius, app.palette.dark, parts.list);
+    }
 }
 
 /// 绘制快速打开卡片（⌘P）：上方是输入框，下方是结果列表，整体是一张带阴影的圆角卡片。

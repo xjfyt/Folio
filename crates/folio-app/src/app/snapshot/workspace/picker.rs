@@ -689,3 +689,23 @@ fn quick_search_recent_rows_keep_their_target_and_clear_marks_on_refresh() {
     assert_eq!(doc.text().pos_to_line_col(doc.selection.head), (1, 0));
     let _ = std::fs::remove_dir_all(root);
 }
+
+#[test]
+fn writing_quick_open_glides_over_a_cached_editor_and_honors_reduced_motion() {
+    let mut app = blank_app(false);
+    app.panels.sidebar.legacy_chrome = false;
+    app.config.ui_animations = Some(true);
+    app.open_palette();
+    assert!(app.product_search_dialog());
+    paint_once(&mut app);
+    let hits = app.frame.backdrop.reuses();
+    app.picker_move(true);
+    paint_once(&mut app);
+    assert!(app.motion.picker_pill.get().animating());
+    paint_once(&mut app);
+    assert_eq!(app.frame.backdrop.reuses(), hits + 2);
+    app.config.ui_animations = Some(false);
+    app.picker_move(true);
+    paint_once(&mut app);
+    assert!(!app.motion.picker_pill.get().animating());
+}

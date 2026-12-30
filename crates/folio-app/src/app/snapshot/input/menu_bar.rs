@@ -155,6 +155,77 @@ fn bookmark_app() -> App {
 }
 
 #[test]
+fn bookmark_reselect_from_list_reveals_current_document_after_scrolling() {
+    let mut app = bookmark_app();
+    app.activate_tab(9);
+    paint(&mut app);
+    assert!(app.tabs.scroll > 0.0);
+    app.tabs.scroll = 0.0;
+    paint(&mut app);
+    assert!(!app.hits.tabs.iter().any(|h| h.index == 9));
+
+    app.open_tab_list_menu();
+    app.run_menu_command(MenuCommand::ShowTab(9));
+    paint(&mut app);
+    let active = app.hits.tabs.iter().find(|h| h.index == 9).unwrap();
+    assert!(active.tab.x >= app.tabs.view.x - 0.5);
+    assert!(active.tab.right() <= app.tabs.view.right() + 0.5);
+}
+
+#[test]
+fn bookmark_closing_short_tab_keeps_long_successor_in_view_after_unlock() {
+    let mut app = bookmark_app();
+    app.editor.new_empty_tab("A");
+    let short = app.editor.active.unwrap();
+    app.editor.new_empty_tab("B");
+    app.editor
+        .new_empty_tab("Folio — A much longer document title");
+    app.editor.new_empty_tab("Folio — Another long title");
+    app.activate_tab(short);
+    paint(&mut app);
+    let slot = |app: &App| *app.hits.tabs.iter().find(|h| h.index == short).unwrap();
+    let close = slot(&app).close;
+    for _ in 0..2 {
+        click(&mut app, (close.x + 8.0, close.y + 8.0));
+        paint(&mut app);
+        assert_eq!(app.editor.active, Some(short));
+        assert_eq!(slot(&app).close, close);
+    }
+
+    app.on_mouse_move(close.x, app.layout.editor.y + 20.0);
+    paint(&mut app);
+    assert!(app.tabs.width_lock.is_none());
+    assert!(slot(&app).tab.right() <= app.tabs.view.right() + 0.5);
+}
+
+#[cfg(target_os = "macos")]
+#[test]
+fn bookmark_overflow_fades_preserve_native_glass() {
+    let mut app = bookmark_app();
+    app.window.controls = false;
+    app.window.app_menu = false;
+    app.window.vibrancy = crate::macos::SidebarVibrancy::Simulated;
+    app.activate_tab(9);
+    for transparency in [60, 100] {
+        app.config.ui_sidebar_transparency = Some(transparency);
+        paint(&mut app);
+        let view = app.tabs.view;
+        assert!(app.tabs.scroll > 24.0 && app.tabs.max_scroll() - app.tabs.scroll > 24.0);
+        let renderer = app.frame.renderer.as_ref().unwrap();
+        let image = renderer.image().unwrap();
+        let scale = renderer.scale_factor();
+        let pixel = |x: f32| {
+            image.pixels
+                [((view.y + 3.0) * scale) as usize * image.width as usize + (x * scale) as usize]
+        };
+        let glass = pixel(view.x + view.w * 0.5);
+        assert!(glass >> 24 < 255);
+        assert_eq!(pixel(view.x + 1.0), glass);
+        assert_eq!(pixel(view.right() - 2.0), glass);
+    }
+}
+
+#[test]
 fn bookmark_resize_preserves_active_tab_drag_space_and_menu_shortcuts() {
     let mut app = bookmark_app();
     app.activate_tab(9);

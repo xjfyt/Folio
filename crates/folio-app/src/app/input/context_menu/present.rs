@@ -1141,6 +1141,8 @@ impl App {
                 min_width: f64::from(min_width) * zoom,
             };
             let picked = crate::macos::popup_menu(&window, &items, place);
+            // AppKit 跟踪菜单时可能消费松开事件，返回后不能把按压留在触发按钮上。
+            self.end_glass_press();
             if !picked {
                 // 系统菜单被取消（Esc 或点击菜单外）时不会派发 `MenuCommand`，立即清理状态并刷新悬停。
                 self.overlays.context_menu = None;

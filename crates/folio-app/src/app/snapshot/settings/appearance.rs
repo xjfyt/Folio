@@ -347,6 +347,10 @@ fn settings_vibrancy_tints_the_canvas_and_lifts_groups_over_it() {
             (false, Some(0)),
         ] {
             app.config.ui_sidebar_transparency = value;
+            // 最通透时，键盘选中的第一行也应保留卡片透光。
+            app.focus = Focus::Settings;
+            app.settings.selected = Setting::LayoutPreset;
+            app.settings.keyboard = value == Some(100);
             // 离屏渲染器没有原生窗口，模拟材质挂载后的状态。
             app.window.vibrancy = if active {
                 SidebarVibrancy::Simulated
@@ -394,17 +398,22 @@ fn settings_vibrancy_tints_the_canvas_and_lifts_groups_over_it() {
     }
 }
 
+fn interface_surface(dark: bool, scale: f32) -> App {
+    let mut app = blank_app(dark);
+    app.settings.standalone = true;
+    app.frame
+        .renderer
+        .as_mut()
+        .unwrap()
+        .resize_offscreen(804.0, 620.0, scale);
+    app.open_settings_page(Some(SettingsPage::Interface));
+    app
+}
+
 #[test]
 fn settings_surfaces_keep_their_bounds_and_respond_to_contrast() {
     for dark in [false, true] {
-        let mut app = blank_app(dark);
-        app.settings.standalone = true;
-        app.frame
-            .renderer
-            .as_mut()
-            .unwrap()
-            .resize_offscreen(804.0, 620.0, 1.25);
-        app.open_settings_page(Some(SettingsPage::Interface));
+        let mut app = interface_surface(dark, 1.25);
         let theme = if dark { "dark" } else { "light" };
         shoot(&mut app, &format!("settings-interface-{theme}"));
         let layout = app.settings_layout();
@@ -429,6 +438,88 @@ fn settings_surfaces_keep_their_bounds_and_respond_to_contrast() {
             assert_eq!(regular >> 24, 255);
             assert_eq!(reduced >> 24, 255);
             assert_ne!(regular, reduced);
+        }
+    }
+}
+
+#[cfg(target_os = "macos")]
+#[test]
+fn settings_transparency_readout_stays_legible_when_disabled() {
+    use crate::layout::SliderParts;
+    use folio_render::Color;
+
+    for dark in [false, true] {
+        let mut app = interface_surface(dark, SCALE);
+        app.config.ui_sidebar_transparency = Some(100);
+        for (enabled, reduced) in [(true, false), (false, false), (true, true)] {
+            app.config.ui_sidebar_vibrancy = Some(enabled);
+            app.set_reduce_transparency(reduced);
+            paint_once(&mut app);
+            let layout = app.settings_layout();
+            let parts = SliderParts::new(layout.row(Setting::SidebarTransparency).unwrap().control);
+            let image = app.frame.renderer.as_ref().unwrap().image().unwrap();
+            // 避开滑块最右端的阴影，以行内空白为底色，取文字覆盖率最高的笔画。
+            let reset_min = if enabled && !reduced { 4.5 } else { 3.0 };
+            for (rect, minimum) in [(parts.value, 4.5), (parts.reset, reset_min)] {
+                let pixel = |x: usize, y: usize| {
+                    Color::hex(image.pixels[y * image.width as usize + x] & 0xffffff)
+                };
+                let left = ((rect.x + 4.0) * SCALE) as usize;
+                let bg = pixel(
+                    (rect.right() * SCALE) as usize,
+                    ((rect.y + rect.h * 0.5) * SCALE) as usize,
+                );
+                let mut contrast = 1.0_f32;
+                for y in (rect.y * SCALE) as usize..(rect.bottom() * SCALE) as usize {
+                    for x in left..(rect.right() * SCALE) as usize {
+                        contrast = contrast.max(bg.contrast(pixel(x, y)));
+                    }
+                }
+                assert!(
+                    contrast >= minimum,
+                    "dark={dark} enabled={enabled} reduced={reduced} {contrast} < {minimum}"
+                );
+            }
+        }
+    }
+}
+
+#[test]
+fn settings_keyboard_focus_ring_stands_out_on_the_same_row() {
+    use folio_render::Color;
+
+    for dark in [false, true] {
+        let mut app = interface_surface(dark, 1.25);
+        app.focus = Focus::Settings;
+        app.settings.selected = Setting::LayoutPreset;
+        let row = app
+            .settings_layout()
+            .row(app.settings.selected)
+            .unwrap()
+            .row;
+        // 同一行上沿避开文字和控件，在分数缩放下取轮廓中覆盖率最高的像素。
+        let sample = |app: &mut App, keyboard| {
+            app.settings.keyboard = keyboard;
+            paint_once(app);
+            let image = app.frame.renderer.as_ref().unwrap().image().unwrap();
+            let x = ((row.x + row.w * 0.32) * 1.25) as usize;
+            let y = ((row.y + 2.0) * 1.25) as usize;
+            [0, 1, 2, 3, 4, 5]
+                .map(|dy| Color::hex(image.pixels[(y + dy) * image.width as usize + x] & 0xffffff))
+        };
+        for reduced in [false, true] {
+            app.set_reduce_transparency(reduced);
+            let base = sample(&mut app, false);
+            let focus = sample(&mut app, true);
+            let theme = if dark { "dark" } else { "light" };
+            let mode = if reduced { "solid" } else { "glass" };
+            shoot(&mut app, &format!("settings-focus-{theme}-{mode}"));
+            let contrast = base
+                .into_iter()
+                .zip(focus)
+                .map(|(bg, fg)| bg.contrast(fg))
+                .fold(1.0, f32::max);
+            assert!(contrast >= 3.0, "dark={dark} reduced={reduced} {contrast}");
         }
     }
 }

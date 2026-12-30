@@ -7,6 +7,7 @@
 
 use std::collections::HashMap;
 
+use super::animation::SegmentSlide;
 use super::*;
 
 pub(super) mod background_save;
@@ -69,8 +70,8 @@ pub struct Sidebar {
     pub(crate) view: SidebarView,
     /// 写作侧栏文件区域当前显示文件树还是平铺笔记列表。
     pub(crate) file_mode: SidebarFileMode,
-    /// 切换侧栏视图时，视图切换器中选中的一段从上一个视图滑入：记录上一个视图和动画时钟。
-    pub(in crate::app) view_slide: Option<(SidebarView, crate::app::animation::Clock)>,
+    /// 切换侧栏视图时，选中条从当前可见位置滑入目标段。
+    pub(in crate::app) view_slide: Option<SegmentSlide<SidebarView>>,
     pub(crate) navigation: notebook::Navigation,
     pub(crate) browser: Option<folder_browser::Folder>,
     pub(crate) flat_notes: flat_list::FlatNotes,
@@ -89,27 +90,21 @@ pub struct Sidebar {
 impl Sidebar {
     /// 快速来回切换时沿用当前选中条的位置，避免先跳到上一次的终点。
     pub(in crate::app) fn select_view(&mut self, view: SidebarView, clock: Option<Clock>) {
-        let from = self.view;
-        self.view_slide = clock.map(|fresh| {
-            let clock = match self.view_slide {
-                Some((previous, running)) if previous == view => running.reversed(),
-                _ => fresh,
-            };
-            (from, clock)
-        });
+        self.view_slide = clock
+            .map(|fresh| SegmentSlide::retarget(self.view, view, self.view_slide.as_ref(), fresh));
         self.view = view;
     }
 
     /// 按当前帧的布局插值，侧栏移动或改变宽度时仍与标签对齐。
     pub(crate) fn selected_tab(&self, tabs: &[(Rect, SidebarView)]) -> Option<Rect> {
         let at = |view| tabs.iter().find(|t| t.1 == view).map(|t| t.0);
-        let mut slot = at(self.view)?;
-        if let Some((from, clock)) = self.view_slide
-            && let Some(old) = at(from)
-        {
-            slot = folio_cpui::widgets::sliding_pill(old, slot, clock.progress());
-        }
-        Some(slot)
+        let to = at(self.view)?;
+        let Some(slide) = &self.view_slide else {
+            return Some(to);
+        };
+        let first = tabs.first()?.0;
+        let track = Rect::new(first.x, first.y, tabs.last()?.0.right() - first.x, first.h);
+        Some(slide.sample(track, to, at))
     }
 }
 

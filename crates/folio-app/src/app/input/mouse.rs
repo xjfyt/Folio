@@ -94,6 +94,8 @@ impl App {
                     .get(index)
                     .is_some_and(|d| d.id == id && !d.is_pinned())
             {
+                // 锁宽后相邻标签的关闭按钮会移到同一点，不能把松手的反光交给它。
+                self.motion.contact = None;
                 self.tabs.width_lock = self.tabs.widths.get(index).map(|&w| (index, w));
                 self.close_tab(index);
             }

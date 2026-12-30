@@ -65,7 +65,14 @@ pub(super) fn segment_glass(
         };
         frame.rect_clipped(face, fill, r, clip);
     }
-    glass::lens(app, frame, face, r, clip);
+    glass::lens(
+        app,
+        frame,
+        face,
+        r,
+        clip,
+        app.glass_contact(slot.intersect(clip)),
+    );
     bed
 }
 

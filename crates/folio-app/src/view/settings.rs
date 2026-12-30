@@ -243,7 +243,7 @@ fn draw_nav(app: &App, frame: &mut Frame<'_>, layout: &SettingsLayout, nav: &Set
             rect,
             nav.palette,
             layout.nav,
-            app.glass_press(row),
+            app.glass_contact(row),
         );
     }
     for &(page, row) in &layout.pages {
@@ -589,13 +589,7 @@ fn draw_row(
         && app.settings.selected == row.setting
         && matches!(app.focus, Focus::Settings | Focus::Setting);
     if selected {
-        // 内缩 4 逻辑像素，使圆角在组的底色上清晰可见。
-        frame.rect_clipped(
-            row.row.inset(4.0, 4.0),
-            p.selected_inactive,
-            RADIUS_ROW,
-            clip,
-        );
+        material::row_focus(app, frame, row.row, clip);
     }
 
     let x = row.row.x + SETTINGS_INSET;
@@ -648,7 +642,7 @@ fn draw_row(
     let label_color = if result_hovered {
         p.accent
     } else if dimmed {
-        p.text_muted
+        widgets::desc_color(p)
     } else {
         widgets::title_color(p)
     };
@@ -828,9 +822,8 @@ fn draw_row(
             None
         }
         SettingControl::Slider => {
-            frame.with_opacity(if dimmed { 0.42 } else { 1.0 }, |frame| {
-                widgets::transparency_slider(app, frame, row.control, clip);
-            });
+            // 停用时仅将轨道和滑块改为中性色，保留用户设定的读数和复位文字。
+            widgets::transparency_slider(app, frame, row.control, clip);
             None
         }
         SettingControl::Stepper => widgets::stepper(app, frame, row.control, row.setting, clip),

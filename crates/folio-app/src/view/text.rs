@@ -247,10 +247,9 @@ pub(in crate::view) fn fit<'a>(
     crate::layout::fit_text(text, max, middle, |s| frame.measure(FontKind::Ui, size, s))
 }
 
-/// 绘制横向渐隐：从 `rect` 一端的 `color` 渐变到另一端的透明。
+/// 横向渐隐，将内容逐渐淡回 `color`，包括毛玻璃底色原有的透明度。
 ///
-/// `opaque_left` 为真时左端不透明、右端透明，否则相反。逐列绘制 1 逻辑像素宽的竖条，不透明度
-/// 按平方曲线变化，中段变化更快。
+/// `opaque_left` 为真时左端渐隐，否则右端渐隐。每列宽 1 逻辑像素，强度按平方曲线变化。
 pub(in crate::view) fn fade(frame: &mut Frame<'_>, rect: Rect, color: Color, opaque_left: bool) {
     let steps = rect.w.round().max(1.0) as usize;
 
@@ -258,6 +257,6 @@ pub(in crate::view) fn fade(frame: &mut Frame<'_>, rect: Rect, color: Color, opa
         let t = (i as f32 + 0.5) / steps as f32;
         let a = if opaque_left { 1.0 - t } else { t };
         let strip = Rect::new(rect.x + i as f32, rect.y, 1.0, rect.h);
-        frame.rect(strip, color.alpha(color.a * a * a));
+        frame.fade_rect_to(strip, color, a * a);
     }
 }

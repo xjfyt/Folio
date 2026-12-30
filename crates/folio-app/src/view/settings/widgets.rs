@@ -8,7 +8,7 @@ use std::borrow::Cow;
 
 use folio_cpui::widgets::{
     Button, ButtonVariant, Disableable, IconButton, Select, Stepper, Switch, paint_badge,
-    paint_search_chrome, paint_segment_labels, sliding_pill,
+    paint_search_chrome, paint_segment_labels,
 };
 use folio_cpui::{ButtonVariants, FrameInput, InputModality, Widget, render_with_input};
 use folio_render::{Color, Faux, FontKind, Frame, Rect};
@@ -134,7 +134,10 @@ pub(super) fn canvas_bg(p: &Palette) -> Color {
 
 /// 设置行下方说明文字颜色：轻盈柔和，不抢标题重心。
 pub(super) fn desc_color(p: &Palette) -> Color {
-    p.text.mix(card_bg(p), if p.dark { 0.76 } else { 0.66 })
+    let base = card_bg(p);
+    p.text
+        .mix(base, if p.dark { 0.78 } else { 0.73 })
+        .readable(base, 5.2)
 }
 
 /// 分组小标题颜色：安静贴合画布上方。
@@ -147,11 +150,14 @@ pub(super) fn nav_label_color(p: &Palette) -> Color {
     over(sidebar_bg(p), p.text.alpha(0.86))
 }
 
-/// 左侧分类栏图标颜色。
+/// 当前分类的图标和文字共用一种颜色。深色下滑块自身已有较亮的蓝色反光。
 pub(super) fn nav_icon_color(p: &Palette, current: bool) -> Color {
     if current {
-        p.accent
-            .mix(title_color(p), if p.dark { 0.37 } else { 0.70 })
+        if p.dark {
+            p.accent.mix(Color::hex(0xffffff), 0.27)
+        } else {
+            p.accent.mix(title_color(p), 0.60)
+        }
     } else if p.dark {
         over(sidebar_bg(p), p.text.alpha(0.68))
     } else {
@@ -217,6 +223,7 @@ pub(super) fn close_button(
 /// 滑块和命中测试共用轨道坐标，读数区宽度固定，避免数字变化带动滑块跳动。
 pub(super) fn transparency_slider(app: &App, frame: &mut Frame<'_>, rect: Rect, clip: Rect) {
     let p = &app.palette;
+    let enabled = app.sidebar_vibrancy_on();
     let parts = SliderParts::new(rect);
     let value = app.sidebar_transparency();
     let y = center(rect).1;
@@ -227,7 +234,7 @@ pub(super) fn transparency_slider(app: &App, frame: &mut Frame<'_>, rect: Rect, 
     if fill > 0.0 {
         frame.rect_clipped(
             Rect::new(track.x, track.y, fill, track.h),
-            p.accent,
+            if enabled { p.accent } else { p.text_muted },
             2.0,
             clip,
         );
@@ -235,7 +242,7 @@ pub(super) fn transparency_slider(app: &App, frame: &mut Frame<'_>, rect: Rect, 
     let radius = SliderParts::RADIUS;
     let knob = Rect::new(x - radius, y - radius, radius * 2.0, radius * 2.0);
     let handle = Rect::new(track.x, rect.y, track.w, rect.h);
-    super::material::slider_thumb(app, frame, knob, handle, clip);
+    super::material::slider_thumb(app, frame, knob, handle, enabled, clip);
 
     let text = format!("{value}%");
     let w = frame.measure(FontKind::Ui, app.fonts.ui_small, &text);
@@ -245,7 +252,7 @@ pub(super) fn transparency_slider(app: &App, frame: &mut Frame<'_>, rect: Rect, 
         parts.value.right() - 4.0 - w,
         parts.value,
         &text,
-        p.text_muted,
+        desc_color(p),
         clip,
     );
     reset_link(
@@ -253,7 +260,7 @@ pub(super) fn transparency_slider(app: &App, frame: &mut Frame<'_>, rect: Rect, 
         frame,
         parts.reset,
         t!("settings-sidebar-transparency-reset"),
-        app.sidebar_vibrancy_on() && app.config.ui_sidebar_transparency.is_some(),
+        enabled && app.config.ui_sidebar_transparency.is_some(),
         clip,
     );
 }
@@ -273,7 +280,14 @@ pub(super) fn reset_link(
     }
     let w = frame.measure(FontKind::Ui, app.fonts.ui_small, label);
     let tx = rect.right() - 8.0 - w;
-    let color = if enabled { p.accent } else { p.text_dim };
+    let color = if enabled {
+        p.accent.readable(card_bg(p), 5.4)
+    } else {
+        p.text_dim.readable(
+            card_bg(p),
+            if app.reduce_transparency() { 5.0 } else { 3.8 },
+        )
+    };
     ui_text_small(frame, app, tx, rect, label, color, clip);
 }
 
@@ -361,12 +375,13 @@ fn control_face(
     if !enabled {
         return (rect, 0.0);
     }
-    let pressure = app.glass_press(rect.intersect(clip));
+    let contact = app.glass_contact(rect.intersect(clip));
+    let pressure = contact.strength;
     if app.reduce_transparency() {
         return (rect, pressure);
     }
     let face = rect.inset(1.1 * pressure, 0.75 * pressure);
-    glass::lens(app, frame, face, face.h * 0.5, clip);
+    glass::lens(app, frame, face, face.h * 0.5, clip, contact);
     (face, pressure)
 }
 
@@ -535,16 +550,12 @@ pub(super) fn segmented(
         return;
     }
     let active = app.segmented_index(setting).min(segs.len() - 1);
-    let slot = segs
-        .get(active)
-        .copied()
-        .map(|to| match app.settings.segment_slide {
-            Some((s, from_idx, clock)) if s == setting => match segs.get(from_idx).copied() {
-                Some(from) => sliding_pill(from, to, clock.progress()),
-                None => to,
-            },
-            _ => to,
-        });
+    let slot = match &app.settings.segment_slide {
+        Some((s, slide)) if *s == setting => {
+            Some(slide.sample(track, segs[active], |i| segs.get(i).copied()))
+        }
+        _ => None,
+    };
     if setting == Setting::Theme {
         segmented_pills(
             app,
@@ -593,7 +604,9 @@ pub(super) fn segmented_pills(
     let slot = slot_override.or_else(|| segs.get(active).copied());
     let bed = super::controls::segment_glass(app, frame, track, slot, clip);
     let mut theme = control_theme(app, track.h);
-    theme.text_muted = theme.text_muted.readable(bed.over(theme.surface), 4.5);
+    // 半透明卡片的实际底色会被高光提亮，深色下需为小字号的抗锯齿多留些余量。
+    let minimum = if app.palette.dark { 6.0 } else { 5.2 };
+    theme.text_muted = theme.text_muted.readable(bed.over(theme.surface), minimum);
     paint_segment_labels(
         frame,
         &theme,
@@ -847,7 +860,14 @@ pub(super) fn stepper(
     let theme = control_theme(app, rect.h);
     let ctx = app.ui_ctx(&theme);
     if !app.reduce_transparency() {
-        glass::lens(app, frame, rect, rect.h * 0.5, clip);
+        glass::lens(
+            app,
+            frame,
+            rect,
+            rect.h * 0.5,
+            clip,
+            app.glass_contact(clipped),
+        );
     }
     let pressed = [(&-1, parts.minus, at_min), (&1, parts.plus, at_max)]
         .into_iter()
@@ -952,6 +972,6 @@ pub(super) fn search_field(
     let area = Rect::new(text_x, search.y, (right_limit - text_x).max(0.0), search.h);
     let mut style = fields::BarFieldStyle::ui(app, area, app.fonts.ui, p);
     // 透明搜索框需要比普通禁用文字更深的占位提示。
-    style.placeholder_ink = p.text.mix(sidebar_bg(p), if p.dark { 0.76 } else { 0.67 });
+    style.placeholder_ink = p.text.mix(sidebar_bg(p), if p.dark { 0.87 } else { 0.74 });
     fields::draw_bar_field_styled(app, frame, area, field, placeholder, focused, style)
 }

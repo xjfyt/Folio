@@ -8,7 +8,7 @@ use super::*;
 use crate::app::{Focus, PickerPart, Recent};
 use crate::layout::{FOLDER_POPOVER_HEADER_H, FOLDER_POPOVER_ROW_H, PickerParts};
 
-const ROW_RADIUS: f32 = 8.0;
+pub(super) const ROW_RADIUS: f32 = 8.0;
 const POPOVER_RADIUS: f32 = 8.0;
 const PAD_X: f32 = 14.0;
 const ICON_CENTER_OFFSET: f32 = 22.0;
@@ -16,11 +16,7 @@ const TEXT_OFFSET: f32 = 42.0;
 
 pub(super) fn draw(app: &mut App, frame: &mut Frame<'_>, rect: Rect) {
     let parts = crate::app::workspace::picker::picker_parts(app, rect);
-    let p = &app.palette;
-
-    let radius = Card::QuickOpen.radius();
-    draw_quick_open_frame(frame, p, rect, radius);
-    frame.rounded(rect, p.popup_bg, radius);
+    glass::quick_open(app, frame, rect, Card::QuickOpen.radius());
 
     let mut next_hits: Vec<(Rect, PickerPart)> = Vec::new();
     let mut caret = draw_search_bar(app, frame, parts.bar, &mut next_hits);
@@ -125,14 +121,20 @@ fn draw_search_bar(
             app_mut.focus == Focus::Picker && !app_mut.overlays.picker.folder_dropdown_open;
         let mut field = std::mem::take(&mut app_mut.overlays.picker.input);
         let size = (app_mut.fonts.ui + 1.0).min(16.0);
-        let caret = draw_bar_field_sized(
+        let p = &app_mut.palette;
+        let mut style = fields::BarFieldStyle::ui(app_mut, text_area, size, p);
+        let base = p.popup_bg.over(p.editor_surface());
+        style.placeholder_ink = p
+            .text_dim
+            .readable(glass::search_tint(app_mut).over(base), 4.5);
+        let caret = fields::draw_bar_field_styled(
             app_mut,
             frame,
             text_area,
             &mut field,
             &placeholder,
             focused,
-            size,
+            style,
         );
         app_mut.overlays.picker.input = field;
         caret
@@ -298,7 +300,7 @@ fn draw_results(app: &mut App, frame: &mut Frame<'_>, rect: Rect, parts: &Picker
         return;
     }
 
-    draw_selection_pill(app, frame, parts);
+    draw_picker_selected_pill(app, frame, parts);
 
     if app.picker_lists_commands() {
         draw_palette_rows(app, frame, parts);
@@ -510,16 +512,6 @@ fn draw_dialog_row_hover(app: &App, frame: &mut Frame<'_>, row: Rect, i: usize, 
     }
 }
 
-fn draw_selection_pill(app: &App, frame: &mut Frame<'_>, parts: &PickerParts) {
-    let picker = &app.overlays.picker;
-    if picker.selected >= picker.hits.len() {
-        return;
-    }
-    let scroll = drawn_scroll(picker.scroll);
-    let pill = parts.row(picker.selected, scroll).inset(8.0, 2.0);
-    frame.rect_clipped(pill, app.palette.selected_inactive, ROW_RADIUS, parts.list);
-}
-
 fn draw_footer(app: &App, frame: &mut Frame<'_>, footer: Rect) {
     use crate::ui::{Sizable, Widget};
 
@@ -549,11 +541,20 @@ fn draw_footer(app: &App, frame: &mut Frame<'_>, footer: Rect) {
     } else {
         t!("workspace-search-dialog-footer-open")
     };
+    // 与 on_key_picker 对主修饰键的判断一致。
+    let (accept, new_tab) = if cfg!(target_os = "macos") {
+        ("↩", "⌘↩")
+    } else {
+        ("Enter", "Ctrl+Enter")
+    };
     let hints = [
         ("↑↓", t!("workspace-search-dialog-footer-select")),
-        ("↵", enter),
-        ("⌘↵", t!("workspace-search-dialog-footer-new-tab")),
+        (accept, enter),
+        (new_tab, t!("workspace-search-dialog-footer-new-tab")),
     ];
+    let ink = p
+        .text_dim
+        .readable(p.popup_bg.over(p.editor_surface()), 4.5);
     let mut row = crate::ui::hstack::<()>()
         .w(footer.w)
         .h(footer.h)
@@ -582,7 +583,7 @@ fn draw_footer(app: &App, frame: &mut Frame<'_>, footer: Rect) {
                 crate::ui::text(desc)
                     .text_size(app.fonts.ui_small)
                     .line_height(footer.h)
-                    .color(p.text_dim)
+                    .color(ink)
                     .flex_shrink(0.0),
             );
         row = row.child(pair);
@@ -599,7 +600,7 @@ fn draw_folder_popover(
 ) -> Option<Rect> {
     let pop = app.search_dialog_folder_popover_rect(card, anchor_x);
     let p = &app.palette;
-    draw_card(frame, p, pop, POPOVER_RADIUS, p.popup_bg);
+    glass::menu(app, frame, pop, POPOVER_RADIUS);
 
     let mut pop_hits: Vec<(Rect, PickerPart)> = Vec::new();
     // 保留外层下拉触发按钮本身，使再次点击它可关闭下拉列表。

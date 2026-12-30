@@ -126,6 +126,23 @@ fn lift(frame: &mut Frame<'_>, rect: Rect, radius: f32, shade: Color, clip: Rect
     });
 }
 
+fn group_radius(app: &App) -> f32 {
+    app.palette.cpui_theme().card_radius + if app.reduce_transparency() { 0.0 } else { 5.0 }
+}
+
+/// 焦点线与卡片同心，内缩避开分隔线，保留卡片的透光和高光。
+pub(super) fn row_focus(app: &App, frame: &mut Frame<'_>, row: Rect, clip: Rect) {
+    let p = &app.palette;
+    let inset = 4.0;
+    frame.stroke_rounded(
+        row.inset(inset, inset),
+        (group_radius(app) - inset).max(0.0),
+        StrokeStyle::new(if app.reduce_transparency() { 2.0 } else { 1.6 }),
+        p.accent.readable(widgets::card_bg(p), 4.0),
+        clip,
+    );
+}
+
 /// 分组内不再预合成白底。只在小范围添加高光，长列表不会构造整页纹理。
 pub(super) fn group(app: &App, frame: &mut Frame<'_>, rect: Rect, clip: Rect) {
     let visible = rect
@@ -141,7 +158,7 @@ pub(super) fn group(app: &App, frame: &mut Frame<'_>, rect: Rect, clip: Rect) {
         return;
     }
 
-    let radius = (p.cpui_theme().card_radius + 5.0).min(0.5 * rect.w.min(rect.h));
+    let radius = group_radius(app).min(0.5 * rect.w.min(rect.h));
     let shade = if p.dark {
         Color::hex(0x030918).alpha(0.20)
     } else {
@@ -199,7 +216,7 @@ pub(super) fn field(app: &App, frame: &mut Frame<'_>, rect: Rect, p: &Palette, f
         rect,
     );
     edge(frame, rect, radius, p, rect);
-    glass::reflection(app, frame, rect, radius, rect);
+    glass::reflection(app, frame, rect, radius, rect, app.glass_contact(rect));
 }
 
 /// 导航指示器独立于文字绘制，切换时只移动玻璃底座，文字和命中区域不动。
@@ -209,8 +226,9 @@ pub(super) fn navigation(
     rect: Rect,
     p: &Palette,
     clip: Rect,
-    press: f32,
+    contact: crate::app::animation::GlassPress,
 ) {
+    let press = contact.strength;
     if rect.h < 2.0 || rect.w < 2.0 {
         return;
     }
@@ -262,20 +280,27 @@ pub(super) fn navigation(
         clip,
     );
     edge(frame, rect, radius, p, clip);
-    glass::reflection(app, frame, rect, radius, clip);
+    glass::reflection(app, frame, rect, radius, clip, contact);
 }
 
 /// 透明度滑块沿轨道拉伸，文字及命中区域保持原位。
-pub(super) fn slider_thumb(app: &App, frame: &mut Frame<'_>, knob: Rect, track: Rect, clip: Rect) {
+pub(super) fn slider_thumb(
+    app: &App,
+    frame: &mut Frame<'_>,
+    knob: Rect,
+    track: Rect,
+    enabled: bool,
+    clip: Rect,
+) {
     let p = &app.palette;
+    if !enabled {
+        frame.rect_clipped(knob, p.text_muted, knob.h * 0.5, clip);
+        frame.rect_clipped(knob.inset(1.0, 1.0), p.frame_bg, knob.h * 0.5 - 1.0, clip);
+        return;
+    }
     let pressure = app.glass_press(track);
     let rect = knob.inset(-2.5 - 2.0 * pressure, -0.75 * pressure);
     let radius = rect.h * 0.5;
-    if app.reduce_transparency() {
-        frame.rect_clipped(rect, p.text, radius, clip);
-        frame.rect_clipped(rect.inset(1.0, 1.0), p.frame_bg, radius - 1.0, clip);
-        return;
-    }
     lift(frame, rect, radius, Color::hex(0x001a43).alpha(0.22), clip);
     frame.fill_gradient(
         rect,

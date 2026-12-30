@@ -253,3 +253,37 @@ fn tree_tools_created_order_dir_hover_actions_non_active_export_and_merge_notes(
 
     let _ = std::fs::remove_dir_all(&dir);
 }
+
+#[test]
+fn moving_menu_highlight_reuses_only_a_still_backdrop() {
+    use winit::keyboard::{Key, NamedKey};
+
+    let mut app = blank_app(false);
+    app.window.app_menu = true;
+    app.config.ui_animations = Some(false);
+    app.new_file();
+    paint(&mut app);
+    app.config.ui_animations = Some(true);
+    app.toggle_app_menu();
+    for _ in 0..2 {
+        assert!(app.popup_logical_key(&Key::Named(NamedKey::ArrowDown)));
+        paint_once(&mut app);
+    }
+    assert!(app.motion.popup_pill.get().animating());
+    let reuses = app.frame.backdrop.reuses();
+    paint_once(&mut app);
+    assert_eq!(app.frame.backdrop.reuses(), reuses + 1);
+    app.request_redraw();
+    paint_once(&mut app);
+    assert_eq!(app.frame.backdrop.reuses(), reuses + 1);
+    assert!(app.frame.backdrop.is_valid());
+
+    // 菜单覆盖正在移动的搜索选区时，选区属于底图。模拟系统刷新直接驱动重绘。
+    let pill = app.motion.picker_pill.get_mut();
+    pill.step(1, 0.0, 28.0, true);
+    pill.step(1, 28.0, 28.0, true);
+    assert!(app.backdrop_animating());
+    paint_once(&mut app);
+    assert!(!app.frame.backdrop.is_valid());
+    assert_eq!(app.frame.backdrop.reuses(), reuses + 1);
+}

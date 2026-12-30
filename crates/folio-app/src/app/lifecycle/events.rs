@@ -986,7 +986,15 @@ impl App {
         if let Some(at) = self.frame.next_frame {
             if now >= at {
                 self.frame.next_frame = None;
-                self.request_redraw();
+                if self.frame.backdrop.is_valid()
+                    && (self.motion.popup_pill.get().animating()
+                        || self.motion.picker_pill.get().animating())
+                    && !self.backdrop_animating()
+                {
+                    self.request_overlay_redraw();
+                } else {
+                    self.request_redraw();
+                }
             } else {
                 earliest(&mut wake, Some(at));
             }

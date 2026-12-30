@@ -8,7 +8,7 @@ Bookmarks is the default tab style in the development build. Wide Windows and Li
 
 ## Working with tabs
 
-- **Switch documents** by clicking a tab or using the list at the right end of the strip. Scroll horizontally to see more tabs. Drag to reorder. If two documents have the same name, Folio shows their parent folders when space permits.
+- **Switch documents** by clicking a tab or using the list at the right end of the strip. Scroll horizontally to see more tabs. If the active tab scrolls out of view, select it again in the list to bring it back. Drag to reorder. If two documents have the same name, Folio shows their parent folders when space permits.
 - **Add and manage tabs** with the controls just after the last document. When the tabs overflow, the controls stay at the right edge of the available space. Drag the empty area to move the window.
 - **Check unsaved changes** by looking for a dot. Hover to reveal the close button. Pinned documents retain their pin.
 - **Keep the menu visible** with the menu bar option in View on Windows and Linux. When space runs short, tabs move together to a second row. If the menu itself no longer fits, it folds into a button. The full menu returns when you widen the window. Alt shortcuts keep working during automatic folding.
@@ -34,7 +34,8 @@ Press **⌘,** on macOS or **Ctrl+,** on Windows and Linux. Select **Interface &
 [View settings in the dark theme](../.github/assets/folio-settings-dark.png)
 
 - **Transparency on macOS** — Turn on **Liquid Glass** and drag **Glass Transparency**. The defaults are 88% for light themes and 78% for dark themes. Folio keeps saved values. Choose **Reset** to follow the current theme. The slider controls how much of the system material shows through. System blur remains at 100%. A stronger tint behind settings keeps smaller text legible.
-- **Clicking and switching** — A press compresses the control and lights the contact point. The tab underline and sidebar selection move with the document. Switching settings categories again during a transition redirects the highlight from its current position. Labels and hit areas stay in place. Turn off **Selection highlight** to remove selection transitions or disable animations to stop all motion.
+- **Clicking and switching** — A press compresses the control and lights the contact point. The tab underline and sidebar selection move with the document. If you switch categories or select another segment mid-transition, the highlight moves to the new selection from its current position. Labels and hit areas stay in place. Turn off **Selection highlight** to remove selection transitions or disable animations to stop all motion.
+- **Keyboard navigation** — An outline marks the focused settings row. In Quick Open (**⌘P** on macOS, **Ctrl+P** on Windows and Linux), use **↑** and **↓** to select a document. Press **Enter** to open it or **⌘↩** (**Ctrl+Enter** on Windows and Linux) to open it in a new tab.
 - **Reducing transparency** — Full screen, turning off native glass or using Reduce Transparency disables the window backdrop. High contrast uses solid surfaces and keeps the tab underline.
 
 ## Appearance and accessibility
@@ -56,8 +57,11 @@ The [layout code](../crates/folio-app/src/app/lifecycle/bookmark.rs) measures th
 
 The [material renderer](../crates/folio-app/src/view/glass.rs) clips its work to damaged areas. [Press feedback](../crates/folio-app/src/app/animation/contact.rs) completes the downstroke even for quick taps and stops scheduling animation frames once a held press settles. The [settings panel](../crates/folio-app/src/view/settings/material.rs) clears its background to prevent opacity accumulating during scrolling. Folio draws highlights without sampling document pixels or blurring the entire window every frame. The [macOS backdrop](../crates/folio-app/src/macos/vibrancy.rs) reuses views across frames and checks system capabilities at runtime. Folio maintains the implementation here and builds without a sibling checkout.
 
+The [segmented control](../crates/folio-app/src/app/animation/segment.rs) records the last rendered position and size relative to its track so it follows scrolling and zoom changes. When only the selection highlight in an in-app menu or Quick Open moves, Folio reuses the static background. Edits, scrolling in the editor and animation underneath the overlay invalidate that snapshot.
+
 ```sh
 cargo test --locked -p folio-app --lib -- bookmark_ settings_vibrancy settings_navigation_moves quick_click_keeps document_sidebar_selection
+cargo test --locked -p folio-app --lib -- animation::segment moving_menu_highlight writing_quick_open_glides closing_a_tab_does_not_press
 cargo test --locked -p folio-cpui --lib
 cargo test --locked -p folio-app --lib view::glass::tests
 cargo test --locked -p folio-render --lib empty_clips_stay_empty_when_rounded_outward

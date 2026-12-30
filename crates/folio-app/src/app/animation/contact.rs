@@ -12,6 +12,13 @@ pub(in crate::app) struct Contact {
     up: Option<Clock>,
 }
 
+/// 以原始点击区域取样一次。表面收缩后仍使用同一接触点和同一帧的压力。
+#[derive(Clone, Copy, Default)]
+pub(crate) struct GlassPress {
+    pub point: (f32, f32),
+    pub strength: f32,
+}
+
 impl Contact {
     fn release(&mut self) {
         // 很快的点按也画完压下这段。按住后不再请求帧，松开时才启动恢复。
@@ -70,15 +77,20 @@ impl App {
 
     /// 只对按下位置所在的控件生效。弹层关闭后不把反馈传到原位置下面的文档。
     pub(crate) fn glass_press(&self, rect: Rect) -> f32 {
-        self.glass_contact(rect)
-            .map_or(0.0, |(_, strength)| strength)
+        self.glass_contact(rect).strength
     }
 
-    pub(crate) fn glass_contact(&self, rect: Rect) -> Option<((f32, f32), f32)> {
-        let press = self.motion.contact?;
-        let (x, y) = press.point;
-        (self.settings.open == press.settings && rect.contains(x, y))
-            .then(|| (press.point, press.pressure()))
+    pub(crate) fn glass_contact(&self, rect: Rect) -> GlassPress {
+        if let Some(press) = self.motion.contact
+            && self.settings.open == press.settings
+            && rect.contains(press.point.0, press.point.1)
+        {
+            return GlassPress {
+                point: press.point,
+                strength: press.pressure(),
+            };
+        }
+        GlassPress::default()
     }
 
     pub(super) fn contact_moving(&self) -> bool {
@@ -101,6 +113,37 @@ impl App {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use winit::event::MouseButton;
+
+    #[test]
+    fn closing_a_tab_does_not_press_the_neighbor_underneath() {
+        let mut app = crate::app::snapshot::blank_app(false);
+        app.new_file();
+        app.new_file();
+        let index = 0;
+        let id = app.editor.documents[index].id;
+        crate::app::snapshot::paint_once(&mut app);
+        let close = app
+            .hits
+            .tabs
+            .iter()
+            .find(|t| t.index == index)
+            .unwrap()
+            .close;
+        app.on_mouse_move(close.x + close.w * 0.5, close.y + close.h * 0.5);
+        app.on_mouse_down(MouseButton::Left);
+        assert_eq!(app.pointer.close_pressed, Some(id));
+        // 离屏窗口没有系统时钟，模拟仍按住关闭键的最后一帧。
+        app.motion.contact = Some(Contact {
+            point: app.pointer.mouse,
+            settings: false,
+            down: Clock::stopped(DOWN, DOWN),
+            up: None,
+        });
+        app.on_mouse_up(MouseButton::Left);
+        assert!(app.editor.document(id).is_none());
+        assert!(app.motion.contact.is_none());
+    }
 
     #[test]
     fn quick_click_keeps_the_attack_and_a_held_press_can_idle() {

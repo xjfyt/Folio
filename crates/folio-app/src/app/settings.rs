@@ -122,8 +122,8 @@ pub struct SettingsState {
     pub motion: Option<(bool, super::animation::Clock)>,
     /// 导航滑块相对当前项的起始偏移，以行距为单位，缩放时无需重设。
     pub(crate) nav_slide: Option<(f32, super::animation::Clock)>,
-    /// 分段控件切换以后，凸起的那一段从上一个段下标（`usize`）滑过去。
-    pub segment_slide: Option<(Setting, usize, super::animation::Clock)>,
+    /// 分段控件切换时，滑块从当前可见位置滑入目标段。
+    pub(crate) segment_slide: Option<(Setting, super::animation::SegmentSlide<usize>)>,
     /// 「随机主题」临时预览状态。
     pub(crate) theme_mixer: themes::ThemeMixerState,
     pub(crate) colorway_preview: Option<(String, crate::layout::settings::themes::ColorwayAction)>,
